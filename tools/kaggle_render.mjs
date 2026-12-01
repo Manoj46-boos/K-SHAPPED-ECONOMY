@@ -43,6 +43,9 @@ if (flag('rebuild') || !fs.existsSync(path.join(BUILD, 'director.js'))) {
     '--outDir', BUILD, '--module', 'commonjs', '--moduleResolution', 'node',
     '--target', 'es2022', '--skipLibCheck', '--esModuleInterop', '--resolveJsonModule'].join(' '),
     { stdio: 'inherit', cwd: REPO });
+  // the repo ships "type": "module" — the compiled CJS build needs its own
+  // commonjs marker or Node throws ERR_AMBIGUOUS_MODULE_SYNTAX on require()
+  fs.writeFileSync(path.join(BUILD, 'package.json'), JSON.stringify({ type: 'commonjs' }));
 }
 
 // 2. fonts + browser shims (identical to tools/render-check.mjs)
