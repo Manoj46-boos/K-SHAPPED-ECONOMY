@@ -1046,7 +1046,15 @@ export function drawFrame(
     if (rf) {
       ctx.save();
       if (chromeA < 1) ctx.globalAlpha = chromeA;
-      drawRoomRail(ctx, 1920, 1080, rf, opts.channelName);
+      // G16v2 (review round 2): the label owns the top band — the room
+      // rail's tag chips stacked behind the chapter-entry label pill (the
+      // pixel-identical pair the reviewer caught). While the label is live,
+      // the rail stands down; it returns the moment the label leaves.
+      const railLabelLive = (() => {
+        const ci = tl.chapters.findIndex((c) => t >= c.startMs && t < c.endMs);
+        return ci > 0 && t - tl.chapters[ci].startMs < 5000 && !tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
+      })();
+      if (!railLabelLive) drawRoomRail(ctx, 1920, 1080, rf, opts.channelName);
       // P2 U12 (ONE DESIGNED ROOM PER CHAPTER FAMILY): the wall object, the
       // horizon prop and the desk surface — the fundSplit grade — land right
       // after the rail, same screen-space call site, same fixed relationship
@@ -1216,7 +1224,10 @@ export function drawFrame(
   if (chIdx >= 0) {
     const chT = t - tl.chapters[chIdx].startMs;
     const inCard = tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
-    if (!inCard && chT < 5000 && chIdx > 0) {
+    // U5 (upgrade pack): when the beat's own staging carries a kicker chip,
+    // the chapter label stands down — one brand voice in the top band.
+    const beatHasKicker = Boolean((beat.beat.scene as Record<string, unknown>).kicker);
+    if (!inCard && chT < 5000 && chIdx > 0 && !beatHasKicker) {
       // C3 FIX: the chapter label rides the sparse-frame chrome fade.
       if (chromeA < 1) {
         ctx.save();
@@ -1243,8 +1254,18 @@ export function drawFrame(
   // caption class — its SUBSCRIBE strip owns the below-pill band, and a
   // 2-row caption pill descended into it (the audit frame caught both
   // texts fighting). One row keeps the pill high; the strip keeps its band.
-  const isOneRowScene =
-    isHostScene || beat.beat.scene.type === 'splitNumbers' || beat.beat.scene.type === 'endScreen';
+  // R5 (upgrade pack): every side-host staging joins the 1-row class — the
+  // D-02 fix covered host/splitNumbers/endScreen only, and the 2-row pill's
+  // top edge still crossed the side hosts' feet+shadow band on wide-caption
+  // frames (the Magnificent Seven evidence). One row everywhere a figure
+  // stands in the lower third; the caption law is unchanged otherwise.
+  const ONE_ROW_TYPES = new Set([
+    'host', 'splitNumbers', 'endScreen',
+    'magChips', 'pieChart', 'statCards', 'barsCompare', 'oddsSpread', 'dotGrid',
+    'gasPump', 'recessionGauge', 'aiDatacenter', 'kDef', 'credibilityChips',
+    'trioConverge', 'fundSplit', 'chartTwin', 'chartJourney',
+  ]);
+  const isOneRowScene = isHostScene || ONE_ROW_TYPES.has(beat.beat.scene.type);
   drawCaptions(ctx, W, H, t, tl.captionLines, {
     mode: opts.captions,
     maxRows: isOneRowScene ? 1 : 2,

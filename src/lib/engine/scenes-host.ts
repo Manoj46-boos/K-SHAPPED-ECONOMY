@@ -1246,7 +1246,11 @@ export function splitNumbersScene(g: SceneCtx): void {
     // presenter column at the right edge — the host stands BESIDE the mood
     // panel, palm ON its right edge (the contact verb the scene never had).
     // v4's mirror-break rides on: the market panel keeps its 44px lift.
-    const vsW = W * 0.36;
+    // G13 (report): the mood panel narrows to free the presenter column —
+    // at 0.36W the panel's right margin extended under the host's torso
+    // (the "figure parked on card" feed read). 0.32W keeps both panels'
+    // content and restores the beside-the-data staging.
+    const vsW = W * 0.32;
     const delay = 300;
     // B1 FIX (deepening): the panels key to SCENE time, not group time —
     // the director's 12s cap re-split resets the group clock mid-scene and
@@ -1277,7 +1281,11 @@ export function splitNumbersScene(g: SceneCtx): void {
     // (torso 84, head 0.78) widened the right-side figure ~30px and the
     // old x crossed the frame edge by 29px under the guard camera. The
     // palm contact target is unchanged (the reach covers the extra 48px).
-    drawStickmanV2(ctx, W * 0.845, H * 0.645, 1.5, t, {
+    // G13 (report): the host steps right of the panel edge — 0.845W put his
+    // body core INSIDE the mood panel's right margin; 0.875W with the
+    // narrower panel restores the palm-on-edge contact (the contact target
+    // rides vsW, so the solve follows automatically).
+    drawStickmanV2(ctx, W * 0.875, H * 0.645, 1.5, t, {
       pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
       alpha: clamp01((t - 500) / 500),
       look: -0.8,
@@ -2478,7 +2486,11 @@ export function recapSplitScene(g: SceneCtx): void {
   const kp = clamp01((t - 900) / 900);
   if (kp > 0) {
     ctx.save();
-    ctx.globalAlpha = easeInOutSine(kp);
+    // G11 (report): the = sign hands off to the K — it used to persist at
+    // 0.9 alpha UNDER the landing letter (a doubled glyph read).
+    // G11v3 (review round 3): the = hands off FASTER — at 50% morph it still
+    // read as two opaque gold bars beside the K (the panel's "stray ticks").
+    ctx.globalAlpha = easeInOutSine(kp) * (1 - clamp01((t - 1500) / 450));
     ctx.textAlign = 'center';
     setFont(ctx, 160, 400);
     ctx.fillStyle = rgba(PALETTE.goldDeep, 0.9);
@@ -2488,7 +2500,14 @@ export function recapSplitScene(g: SceneCtx): void {
   const morph = clamp01((t - 1600) / 800);
   if (morph > 0) {
     ctx.save();
-    ctx.globalAlpha = morph;
+    // G11 (report): the mid-rotation K stays faint — the full-alpha letter
+    // sweeping -90° across the panels printed as stray gold strokes for
+    // ~0.8s. The alpha now ramps with the rotation (faint while turning,
+    // full at the landing), so the transition reads as a morph, not noise.
+    // G11v2 (review round 2): the ramp is steeper — at 60% rotation the
+    // letter's joint ticks still ghosted at ~50% alpha; pow 4 keeps the
+    // morph near-invisible until the letter resolves.
+    ctx.globalAlpha = Math.pow(morph, 4);
     ctx.translate(W / 2, py + ph * 0.6);
     ctx.rotate(-Math.PI / 2 * (1 - morph));
     // V7 FIX (market review §2.2 — TWO K ALPHABETS): the recap's thin

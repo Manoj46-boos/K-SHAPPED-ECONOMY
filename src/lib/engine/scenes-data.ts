@@ -11,7 +11,7 @@ import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, im
 import { SceneCtx } from './scene-context';
 import { REACTIONS, reactionAt, reactionStart } from './scene-context';
 import { pivotTakeStart } from './pivots';
-import { lineChart, lineChartYBounds, pieChart, barRow, dotGrid, gauge, statCard, sourceTag, sceneTitle, wrapText, chartDebug } from './charts';
+import { lineChart, lineChartYBounds, pieChart, barRow, dotGrid, gauge, statCard, sourceTag, sceneTitle, wrapText, chartDebug, journeyChipFmt } from './charts';
 import { Stickman, POSES, blendPose, accentPulse, take, walkIn } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { walkStrike, walkPush } from './scenes-host';
@@ -349,11 +349,15 @@ function hostSmall(
   // 900ms on the keyed stride (the editorial host's walkIn grammar — the
   // film's best asset): he enters one step outside his station and plants
   // on it, plant squash and push-off stretch riding the D1 stride defaults.
-  const walkInP = clamp01(g.beatT / 900);
-  const walking = walkInP < 1 && !sitAt;
+  // U3 (upgrade pack): the planted-foot entrance. walkIn keys the stride
+  // phase to EASED DISTANCE TRAVELED, so the planted foot has zero screen
+  // slide during contact — the keyed walk the editorial host already runs.
   const walkDir = x < g.W / 2 ? 1 : -1; // approaches from his own side
-  const enterX = walking ? x - walkDir * (1 - easeOutCubic(walkInP)) * 240 : x;
-  const walkPhase = walking ? g.beatT / 520 : undefined;
+  const walkFrom = x - walkDir * 240;
+  const wr = walkIn(g.beatT, walkFrom, x, 900, undefined, scale, seed);
+  const walking = wr.walking && !sitAt;
+  const enterX = walking ? wr.x : x;
+  const walkPhase = walking ? wr.phase : undefined;
   drawStickmanV2(
     g.ctx, enterX, groundY2, scale, g.t,
     {
@@ -367,13 +371,15 @@ function hostSmall(
       // BEAT time (the count restarts per beat; the host arrives with it —
       // a 12s-cap re-split group no longer replays the fade mid-count) and
       // commits to the 0.85 floor / 180ms ramp: arrive, don't condense.
-      pose, alpha: walking ? 0.55 + 0.45 * clamp01(g.beatT / 300) : 0.85 + 0.15 * clamp01((g.beatT - 20) / 180), look: dir === 'right' ? 0.5 : -0.5, talk, smear,
+      pose: walking ? wr.pose : pose, alpha: walking ? 0.55 + 0.45 * clamp01(g.beatT / 300) : 0.85 + 0.15 * clamp01((g.beatT - 20) / 180), look: dir === 'right' ? 0.5 : -0.5, talk, smear,
       // PHASE 3: the drawn three-speedline arm smear — same two-tier
       // accent envelope (accentPulse, content-word strikes, reaction-
       // paused): the audit's restored smear rides the film's real strikes.
       armSmear: smear,
       // PHASE-5: the chart-satchel — the data chapters' signature silhouette
-      scarf: false, hostBody: true,
+      // U7 (upgrade pack): the two-tone knot reads at every certified rig now,
+      // so the signature stays on the side hosts (one character, all stagings).
+      scarf: scale >= 1.0, hostBody: true,
       // PHASE 1 round 5 (the panel's four-round diagnosis, confirmed): the
       // diagonal chart-satchel strap crosses the chest exactly where the
       // folded forearms read — on the crossed-refusal hosts the strap
@@ -863,10 +869,9 @@ export function chartJourneyScene(g: SceneCtx): void {
       // unit-aware: percentage-like series print '+X.X%', index-level
       // series (the Nasdaq's 33,430) print the level with a thousands
       // separator — never a wrong unit on the film's data.
-      const fmt = (v: number): string => {
-        if (Math.abs(v) <= 100) return `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
-        return `${v > 0 ? '+' : ''}${Math.round(v).toLocaleString('en-US')}`;
-      };
+      // U1 (upgrade pack): the chip speaks the chart's own unit — an index
+      // at 96 prints "96", an idx100 prints "+12% vs base". Never "+96.0%".
+      const fmt = (v: number): string => journeyChipFmt(v, s.yFormat as string | undefined);
       const colX = 1190;
       const colW = 236;
       const chipsJ: Array<{ y: number; txt: string; tone: string; when: number }> = [
@@ -1864,6 +1869,11 @@ export function barsCompareScene(g: SceneCtx): void {
   // by 14px on the sweep (stickman@187 edge): the figure read as CUT OFF,
   // and at feed scale as absent. The stage moves to x 232: the full
   // silhouette owns the frame, the fist contact still lands inside reach.
+  // S1v2 (review round 2): the held card covered the row labels from this
+  // stage (the label column starts at the same x as the fist target), so the
+  // carried number retires here — the fist ON the bar cap is the stronger
+  // contact verb, and the carried-number upgrade stays on the bigText /
+  // fundSplit / gasPump beats.
   hostSmall(g, 232, 'present', 13, H * 0.66, heroRig(t, 1.9, 4800, 2.35), 0, 'aha', 1.4, 1, true, 0.4,
     undefined, undefined, { x: 366, y: 458, hand: 'fist' as const }, 'right');
 }
@@ -1933,48 +1943,29 @@ export function trioConvergeScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = cp;
     const cx = W / 2;
-    const cy = H * 0.78;
-    // three lines converge to a point
-    ctx.lineWidth = 6;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 3; i++) {
-      const sx = W * 0.06 + W * 0.095 + i * (W * 0.24);
-      ctx.strokeStyle = rgba(PALETTE.grid, 0.8);
-      ctx.beginPath();
-      ctx.moveTo(sx, H * 0.6);
-      ctx.lineTo(cx + lerp(-60, 0, cp) * (i - 1), cy - 40);
-      ctx.stroke();
-    }
+    // G14 (report — TEXT STRUCK THROUGH BY ITS OWN CONVERGE LINES): the
+    // leader lines crossed the caption-safe text band (728-762) on their
+    // way to the 0.78H check, and the checkmark grazed the motto band. The
+    // cluster raises into the free slot between the cards (bottom 648) and
+    // the motto band (top 714): the check lands at 0.635H scaled 0.75, and
+    // the leader lines retire — the three aligned cards already read as the
+    // convergence, and the transient caption line retires with them (the
+    // motto owns the slot it was crossfading into).
+    const cy = H * 0.635;
     // checkmark draws
     ctx.strokeStyle = PALETTE.up;
-    ctx.lineWidth = 16;
+    ctx.lineWidth = 12;
     ctx.beginPath();
-    ctx.moveTo(cx - 46, cy);
-    ctx.lineTo(cx - 12, cy + 32 * easeOutCubic(cp));
+    ctx.moveTo(cx - 35, cy);
+    ctx.lineTo(cx - 9, cy + 24 * easeOutCubic(cp));
     ctx.stroke();
     if (cp > 0.4) {
       const p2 = clamp01((cp - 0.4) / 0.6);
       ctx.beginPath();
-      ctx.moveTo(cx - 12, cy + 32);
-      ctx.lineTo(cx + 52, cy - 44 * p2);
+      ctx.moveTo(cx - 9, cy + 24);
+      ctx.lineTo(cx + 39, cy - 33 * p2);
       ctx.stroke();
     }
-    // v3 (panel P0-2): was cy+96 (y≈938) — inside the caption pill band.
-    // Shares the below-the-pill slot with the motto via a crossfade (the
-    // line hands off to the motto as the beat lands).
-    // B2 FIX (100-JUDGE PANEL REPORT §2.2 — GHOST TEXT IN THE CAPTION ZONE):
-    // this line — and the motto/sub pair that takes over its slot — drew at
-    // y 1000-1035, INSIDE the caption pill band (CAPTION_ZONE_TOP 800):
-    // half-swallowed by the pill, it read as a rendering error. The report's
-    // zone-clamp law: route the string through the caption-safe bound and
-    // register the rect. The whole hand-off block now sits ABOVE the zone
-    // (754/788), one legal slot, still centered.
-    registerText('trio:motto', W / 2 - 330, safeY - 44, 660, 44);
-    setFont(ctx, 34, 700);
-    ctx.fillStyle = PALETTE.ink;
-    ctx.textAlign = 'center';
-    ctx.globalAlpha = cp * (1 - mottoIn);
-    ctx.fillText('same shape · same time', cx, safeY);
     ctx.restore();
   }
   // crossfade target — the motto uses the same (now caption-safe) slot the
@@ -2184,7 +2175,18 @@ export function credibilityChipsScene(g: SceneCtx): void {
   bg(g, 141, 0.6);
   sceneTitle(ctx, 'This isn\u2019t an internet theory', 180, 220, clamp01(t / 600));
   const chipsList = (s.chips as string[]) || [];
-  const cw = 640;
+  // G5 (report): the plate fits its longest chip — measured at each chip's
+  // fitted size (44 shrinking to the 34 floor), the stack widens just
+  // enough instead of the text running past the card edge under the host.
+  let cw = 640;
+  {
+    setFont(ctx, 44, 600);
+    for (const c of chipsList) {
+      let fsM = 44;
+      while (fsM > 34 && ctx.measureText(c).width > 640 - 72) { fsM -= 2; setFont(ctx, fsM, 600); }
+      cw = Math.max(cw, ctx.measureText(c).width + 88);
+    }
+  }
   chipsList.forEach((c, i) => {
     const ap = clamp01((t - 400 - i * 340) / 650);
     if (ap <= 0) return;
@@ -2200,7 +2202,12 @@ export function credibilityChipsScene(g: SceneCtx): void {
     roundRect(ctx, W / 2 - cw / 2, y, 14, 84, 7);
     ctx.fill();
     // V4 FIX: the credibility chip text rides the read-text band (34 → 44).
+    // G5 (report): the chip text must FIT its plate — measure and shrink
+    // toward the floor (34) instead of overflowing past the card edge
+    // (the engine's own fitText law; the plate itself grew in G5a).
     setFont(ctx, 44, 600);
+    let chipFs = 44;
+    while (chipFs > 34 && ctx.measureText(c).width > cw - 72) { chipFs -= 2; setFont(ctx, chipFs, 600); }
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'center';
     ctx.fillText(c, W / 2, y + 54);
@@ -2753,6 +2760,10 @@ export function gasPumpScene(g: SceneCtx): void {
         pose,
         alpha: 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180),
         look: 0.6, scarf: true, talk, hostBody: true, satchel: resolveProp(g.beat.scene.type, 'satchel', true),
+        // S1 (upgrade pack): the host leaning on the pump carries the price
+        // shock in his hand — the number rides the figure, not the frame.
+        prop: 'holdCard' as const,
+        holdCardData: { value: '-7%', label: 'driving' },
         // The host rides the PUMP's own plane (parallax off — he LEANS on
         // the machine; the ch4 truck moves pump and presenter as ONE
         // transform, so the resting palm never drifts off the flank).
@@ -3516,7 +3527,13 @@ export function aiDatacenterScene(g: SceneCtx): void {
       // 3-LED status rail — the audit's "LEDs" promoted to per-unit state:
       // phases run per (unit, led), OFF LEDs print as dim sockets
       for (let led = 0; led < 3; led++) {
-        const on = Math.sin(t / (150 + led * 70) + u * 2.3 + led * 1.1) > 0.1;
+        // S2 (upgrade pack): one unit-by-unit LED sweep fires around beatP
+        // 0.8 — the datacenter's third content event after the stat row and
+        // the share panel (the long hold re-stages instead of parking).
+        const sweepU = g.beatP > 0.8 && g.beatP < 0.94
+          ? Math.floor(((g.beatP - 0.8) / 0.14) * 8) + 1
+          : -1;
+        const on = Math.sin(t / (150 + led * 70) + u * 2.3 + led * 1.1) > 0.1 || u === sweepU;
         const lx = hx + hw / 2 - 30 - led * 11;
         const ly = uy + unitH / 2;
         ctx.fillStyle = on ? (led === 0 ? PALETTE.gold : PALETTE.upVivid) : rgba('#FFFFFF', 0.13);
@@ -4586,6 +4603,20 @@ export function fundSplitScene(g: SceneCtx): void {
         ctx.moveTo(gx - 10, fl); ctx.lineTo(gx - 10, fl + 14);
         ctx.moveTo(slR - 26, fl); ctx.lineTo(slR - 26, fl + 14);
         ctx.stroke();
+        // S2 (upgrade pack): the axis re-announces itself on each sentence
+        // boundary — one 380ms gold ring from the baseline's midpoint (pure
+        // function of sentenceT; the long hold re-stages instead of parking).
+        {
+          const stAx = g.sentenceT ?? 1e9;
+          if (stAx < 380) {
+            const ringA = 1 - stAx / 380;
+            ctx.strokeStyle = rgba(PALETTE.gold, 0.55 * ringA);
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.ellipse((gx - 10 + slR - 26) / 2, fl, 90 * (1 + 0.5 * (1 - ringA)), 14 * (1 + 0.5 * (1 - ringA)), 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
         // the hairline border — the block becomes a framed instrument
         ctx.strokeStyle = rgba(PALETTE.ink, 0.40);
         ctx.lineWidth = 2;
@@ -4800,7 +4831,10 @@ export function fundSplitScene(g: SceneCtx): void {
   // wall is background-grade (unregistered); the reaction pivot follows
   // him (REACTIONS['c8-fund'] px 1700 → 1420, scene-context.ts).
   hostSmall(g, 1420, 'pointL', 24, 585, 1.75, reactionAt(g.s.sceneKey, g.t, g.d), 'shock', 1.8, 2, false,
-    undefined, undefined, undefined, { x: 1350, y: 438, hand: 'palm', bend: 1 }, 'left'); // P2-4: parallax=false — he stands INSIDE the data (the wall's plane)
+    undefined, undefined, undefined, { x: 1350, y: 438, hand: 'palm', bend: 1 }, 'left',
+    // S1 (upgrade pack): the host braces the 493-wall WITH the beat's own
+    // number in his other hand — "42% of the 2025 return" rides the figure.
+    undefined, 'holdCard', { value: '42%', label: 'of the 2025 return' }); // P2-4: parallax=false — he stands INSIDE the data (the wall's plane)
 }
 
 // ── oddsSpread scene ─────────────────────────────────────────────────────────
@@ -4860,6 +4894,24 @@ export function oddsSpreadScene(g: SceneCtx): void {
       ctx.moveTo(x0, trackY);
       ctx.lineTo(x0 + drawW, trackY);
       ctx.stroke();
+      // R2c/S2 (upgrade pack): the rope RE-ANNOUNCES itself on each sentence
+      // boundary — a 700ms width/alpha pulse over the span's mid third (the
+      // same sentence-keyed re-stage the marker pins already run; pure
+      // function of sentenceT, scrub-safe).
+      {
+        const stRope = g.sentenceT ?? 1e9;
+        if (stRope < 700 && drawW > 60) {
+          const rf = 1 - stRope / 700;
+          const m0 = x0 + drawW * 0.3;
+          const m1 = x0 + drawW * 0.7;
+          ctx.globalAlpha = 0.55 * rf;
+          ctx.lineWidth = 12;
+          ctx.beginPath();
+          ctx.moveTo(m0, trackY);
+          ctx.lineTo(m1, trackY);
+          ctx.stroke();
+        }
+      }
       // the end rings + bracket terminals pop once the rope reaches each pin
       const ring1 = clamp01((ropeP - 0.1) / 0.25);
       const ring2 = clamp01((ropeP - 0.85) / 0.15);
@@ -4918,7 +4970,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
   const bandsY = {
     above: (h: number): number => trackY - 100 - h,   // bottom rail at trackY-100
     below1: (h: number): number => trackY + 66,        // top rail under the % ticks
-    below2: (h: number): number => trackY + 66 + 106,  // second below rail (crowded beats)
+    below2: (h: number): number => trackY + 176,  // R2v2 (review round 2): second rail below the freed kicker band
   };
   const BAND_ORDER_ABOVE = ['above', 'below1', 'below2'] as const;
   const BAND_ORDER_BELOW = ['below1', 'below2', 'above'] as const;
@@ -4936,17 +4988,21 @@ export function oddsSpreadScene(g: SceneCtx): void {
     // bands (a tall below-1 card no longer prints through a below-2
     // neighbour), and any below-band placement that would cross the closer's
     // band flips to the next band like every other conflict.
-    const CLOSER_TOP = 712;
+    // R2v2 (review round 2): the second rail's 1-line cards end at 719.6 —
+    // the closer's reserved top moves with them (its own glyphs start ~754).
+    const CLOSER_TOP = 724;
     const order = preferBelow ? BAND_ORDER_BELOW : BAND_ORDER_ABOVE;
     for (const band of order) {
-      for (let s2 = 0; s2 <= 400; s2 += 40) {
+      for (let s2 = 0; s2 <= 560; s2 += 40) { // R2v2 (review round 2): the slide widens
         for (const dir of s2 === 0 ? [1] : [1, -1]) {
           const cx = Math.min(CX_MAX, Math.max(CX_MIN, pinX + dir * s2));
           const x0 = cx - w / 2;
           const x1 = cx + w / 2;
           const top = band === 'above' ? trackY - 100 - h : bandsY[band](0);
           const bottom = top + h;
-          const hits = placedSpans.some((p) => x1 > p.x0 + 6 && p.x1 > x0 + 6 && bottom > p.top + 6 && p.bottom > top + 6);
+          // R2v2 (review round 2): the 6px tolerance let two rails touch
+          // exactly 6px apart and print edge-through-edge — exact rects, 2px.
+          const hits = placedSpans.some((p) => x1 > p.x0 + 2 && p.x1 > x0 + 2 && bottom > p.top + 2 && p.bottom > top + 2);
           const hitsHost = band !== 'above' && x1 > HOST_RESERVE[0] && x0 < HOST_RESERVE[1];
           const hitsCloser = band !== 'above' && bottom > CLOSER_TOP;
           if (!hits && !hitsHost && !hitsCloser) {
@@ -4961,9 +5017,28 @@ export function oddsSpreadScene(g: SceneCtx): void {
   // measure every card first (lines + heights), then place
   setFont(ctx, 34, 600);
   const cardMetas = markers.map((m: any) => {
-    const lines = wrapText(ctx, m.label, 330, 24, 600);
+    // R2v3 (review round 3): wrap at the DRAW size — the labels wrapped at
+    // 24px but drew at the stale 34px font, ~40% wider than the wrap box,
+    // printing past the card edge (the text-through-text the panel kept
+    // catching on this beat).
+    const lines = wrapText(ctx, m.label, 330, 34, 600);
     return { lines, h: 30 + lines.length * 32 + 18 };
   });
+  // R2 (upgrade pack — THE KICKER JOINS THE MEASURED PACKER): the fixed
+  // H*0.585 slot sat inside the below-row card bands (a 2-line below-1
+  // card's bottom reached ~632 where the kicker's glyphs live 602-644) —
+  // the four-layer text pile-up the report exhibits on this beat. The
+  // kicker now packs FIRST as an above-band item: its reserved span makes
+  // every marker card slide clear by construction; the fixed slot survives
+  // only as the crowded fallback.
+  const kickerTxt = String(s.kicker ?? '');
+  let kickerPos: { band: BandName; cx: number; top: number } | null = null;
+  if (kickerTxt) {
+    setFont(ctx, 40, 700);
+    const kw = ctx.measureText(kickerTxt).width + 56;
+    setFont(ctx, 34, 600);
+    kickerPos = placeCard(W / 2, kw, 54, false);
+  }
   // the spread chip measures into the same system (rope midpoint)
   const spread = markers.length >= 5 ? {
     txt: '1\u201380% \u00b7 79-point spread',
@@ -4976,7 +5051,9 @@ export function oddsSpreadScene(g: SceneCtx): void {
   const cardPos: Array<{ band: BandName; cx: number; top: number } | null> = [];
   markers.forEach((m: any, i: number) => {
     const x = trackX + (clamp01(m.at / 100)) * trackW;
-    const belowRow = i === 1 || i === 3 || i === 4; // pins clear the % ticks below
+    // R2v3 (review round 3): the 25% card joins the below rows — its above
+    // slot was stolen by the kicker's wide reserved span.
+    const belowRow = i >= 1; // pins clear the % ticks below
     cardPos.push(placeCard(x, CARD_W, cardMetas[i].h, belowRow));
   });
   // the chip packs LAST — it yields the rows to the data cards
@@ -5072,6 +5149,9 @@ export function oddsSpreadScene(g: SceneCtx): void {
       ctx.stroke();
       ctx.fillStyle = c.main;
       ctx.textAlign = 'center';
+      // R2v3 (review round 3): the draw font is PINNED to the wrap size —
+      // a stale font between measure and draw was the whole defect.
+      setFont(ctx, 34, 600);
       m2.lines.forEach((ln: string, j: number) => ctx.fillText(ln, cx2, cy2 + 42 + j * 32));
     }
     ctx.restore();
@@ -5143,13 +5223,15 @@ export function oddsSpreadScene(g: SceneCtx): void {
     ctx.textAlign = 'center';
     setFont(ctx, 40, 700);
     ctx.fillStyle = PALETTE.goldDeep;
-    // P9 (DEFECT FIX — TEXT ON TEXT): the kicker sat at H*0.68 (baseline
-    // ≈734) and the closer landed at CAPTION_ZONE_TOP-48 (baseline ≈752) —
-    // from 5.2s on, two centered text layers printed through each other
-    // (the audit's exhibit: "an average ≠ a consensus" struck through by
-    // the closer). The kicker lifts to H*0.585 (baseline ≈632) — a clean
-    // 120px gap to the closer, clear of the below-row marker cards.
-    ctx.fillText(s.kicker as string, W / 2, H * 0.585);
+    // R2 (upgrade pack): the kicker renders where the MEASURED packer put it
+    // (above-band, packed FIRST — guaranteed clear of every marker card and
+    // of the closer); the fixed H*0.585 slot survives as the fallback.
+    if (kickerPos) {
+      const kTop = kickerPos.band === 'above' ? trackY - 100 - 54 : bandsY[kickerPos.band](0);
+      ctx.fillText(String(s.kicker), kickerPos.cx, kTop + 44);
+    } else {
+      ctx.fillText(String(s.kicker), W / 2, H * 0.585);
+    }
     ctx.restore();
   }
   const cl = clamp01((t - 5200) / 800);
@@ -5161,7 +5243,10 @@ export function oddsSpreadScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.ink;
     // v3 (panel P0-2): was H*0.78 (y≈842) — inside the caption band, hidden
     // behind the pill. Sit ≥48px above CAPTION_ZONE_TOP.
-    ctx.fillText(s.closer as string, W / 2, ((CAPTION_ZONE_TOP - 48) / 1080) * H);
+    // R2v2 (review round 2): the closer anchors 20px above the caption zone
+    // (oddsSpread joined the 1-row class in R5 — its pill top sits ~860, so
+    // the 780 baseline keeps 80px of daylight to the pill).
+    ctx.fillText(s.closer as string, W / 2, ((CAPTION_ZONE_TOP - 20) / 1080) * H);
     ctx.restore();
   }
   // ── 4.1 (continued) — the rope's LABEL: a '1–80% · 79-point spread' chip

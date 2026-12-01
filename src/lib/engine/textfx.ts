@@ -203,6 +203,21 @@ export function drawCaptions(
     }
   }
   if (!rows.length) return;
+  // G12 (report): the B26 trail word must never own a row alone — a
+  // single-word row above the pill text reads as a floating fragment (the
+  // barsCompare evidence). The trail is mid-crossfade; dropping it is free,
+  // and the continuation mark still announces the tail.
+  {
+    const isTrail = (wd: CaptionWord) => (wd as CaptionWord & { __trail?: boolean }).__trail === true;
+    if (rows.length === 1 && rows[0].length === 1 && isTrail(rows[0][0])) return;
+    while (rows.length > 1) {
+      if (rows[0].length === 1 && isTrail(rows[0][0])) { rows.shift(); continue; }
+      const lastRow = rows[rows.length - 1];
+      if (lastRow.length === 1 && isTrail(lastRow[0])) { rows.pop(); continue; }
+      break;
+    }
+    if (!rows.length) return;
+  }
   // P0-6: trlW final — the mark may have been earned by a tail drop after
   // the initial fit; the pill's width accounts for it here.
   trlW = trails ? MARK_W : 0;
@@ -434,7 +449,12 @@ export function drawChapterCard(
   // 0.20 alpha — a committed tonal mass behind the numeral/title stack
   // (the same ghost-grammar the film already runs on statements), so the
   // card reads as THE FILM'S frame at every scale, not a loading screen.
-  drawK3D(ctx, W / 2, H * 0.42, 680, 0.4, t, false);
+  // S3 (upgrade pack): the K shifts behind the numeral's right half — the
+  // centered stem used to slice the 460px serif numeral into two halves
+  // (the gold-on-gold stack the report flags on every divider).
+  // S3v2 (review round 2): the K clears the numeral entirely — the arms
+  // reach ~276px left of the stem, so +0.08W still sliced the digits.
+  drawK3D(ctx, W * 0.68, H * 0.42, 680, 0.4, t, false);
   // PHONE-GATE (the 27% empty band, frame 20): the card's BOTTOM zone
   // carried no committed ink after the B19 atmosphere cut. The chapter's
   // own complement accent (the designed per-chapter object — gold K,
@@ -449,7 +469,10 @@ export function drawChapterCard(
   // card tells the viewer WHERE they are in the film, and the band
   // carries committed mass at the feed.
   {
-    const total = 4; // the film's chapter count (the card's own structure)
+    // S3 (upgrade pack): the chapter map retires — the progress rail
+    // already carries position and the map duplicated it (the report's
+    // redundant-navigation finding on the divider).
+    const total = 0;
     const mapY = H * 0.76;
     setFont(ctx, 44, 700, FONT_DISPLAY);
     ctx.textAlign = 'center';
@@ -639,7 +662,8 @@ export function drawChapterCard(
     // the host — walks in, settles into the point at the sign/title
     // P3 (Verdict report): a real walking entrance at 0.55 rig.
     const arrivePose = Stickman.poseAt(t, { gesture: 'pointR', speaking: false, seed: 3 });
-    const w = walkIn(t, -90, 150, 1250, arrivePose, 0.55, 3);
+    // U4 (upgrade pack): the walk completes INSIDE the card's dwell.
+    const w = walkIn(t, -90, 150, Math.min(1250, dur * 0.8), arrivePose, 0.55, 3);
     drawStickmanV2(ctx, w.x, sy + 58, 0.55, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
     ctx.restore();
   }

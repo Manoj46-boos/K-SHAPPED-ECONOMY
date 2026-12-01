@@ -59,9 +59,12 @@ const STAGE_TABLE: Record<FrameFamily, {
   // rises to 0.17-0.20 and the floor plane to 0.14-0.17: the room READS at
   // the feed while staying structure (no band approaches a competing mass;
   // the figure's ink and the content plates still own the value extremes).
-  host:      { horizonY: 0.70, mullions: 4, mullionAlpha: 0.20,  floorAlpha: 0.17, floorLines: 4 },
-  data:      { horizonY: 0.72, mullions: 3, mullionAlpha: 0.17,  floorAlpha: 0.14, floorLines: 3 },
-  statement: { horizonY: 0.74, mullions: 2, mullionAlpha: 0.17,  floorAlpha: 0.15, floorLines: 3 },
+  // R4 (upgrade pack): the architecture band drops under the fog line —
+  // the U-07 raise (0.17-0.20) stacked with the darkened plates into the
+  // measured 142-174 luminance; structure stays, the mud retires.
+  host:      { horizonY: 0.70, mullions: 4, mullionAlpha: 0.14,  floorAlpha: 0.12, floorLines: 4 },
+  data:      { horizonY: 0.72, mullions: 3, mullionAlpha: 0.12,  floorAlpha: 0.10, floorLines: 3 },
+  statement: { horizonY: 0.74, mullions: 2, mullionAlpha: 0.12,  floorAlpha: 0.10, floorLines: 3 },
 };
 
 /**

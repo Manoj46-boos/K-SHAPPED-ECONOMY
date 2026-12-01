@@ -476,7 +476,10 @@ export function lightVignette(ctx: CanvasRenderingContext2D, W: number, H: numbe
   // B6 (market review — TRANSCODE-SAFE VIGNETTE): 0.42 → 0.30 — on the
   // light ivory palette the 0.42 ring reads as dirt after the platform
   // re-encode; 0.30 keeps the pushed-in focus without the fog.
-  g.addColorStop(1, rgba(PALETTE.shadow, 0.30 * strength));
+  // R4 (upgrade pack): 0.30 → 0.20 — the measured mean luminance sat
+  // 25+ points under the engine's own 200-215 target; the vignette was
+  // the largest single darkener after the room plates.
+  g.addColorStop(1, rgba(PALETTE.shadow, 0.20 * strength));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 }

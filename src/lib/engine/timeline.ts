@@ -71,7 +71,7 @@ const BEAT_LEAD_IN = 70;
 // v2 (PATCH 8): 1250ms hid the host while the next VO had already started —
 // words with no face. 900ms + the built-in 380ms fade keeps the pace up and
 // the presenter visible sooner.
-const CHAPTER_CARD_DUR = 900;
+const CHAPTER_CARD_DUR = 1500; // U4 (upgrade pack): the divider's full choreography needs the dwell
 const END_SCREEN_HOLD = 6500;
 
 /**

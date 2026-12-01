@@ -7,6 +7,7 @@
 import { clamp01, easeInOutCubic, easeOutBack, easeOutCubic, easeOutQuad, hashStr, lerp, springTo, landPulse } from './easing';
 import { PALETTE, TONE, card, chip, rgba, roundRect, setFont, fitText, TYPE_FLOOR, LABEL_FLOOR, toneRoom, deskRule, ValuePlane, mixHex, roomInk, roomLookNow, LINE_WEIGHTS, FONT_UI, FONT_DISPLAY } from './theme';
 import { registerRect, registerFixed, registerText } from './collision';
+import { declareOnScreenHeadline } from './scene-context';
 // P4 (100-judge audit §13 — CHART IMPACT GRAMMAR): bars and lines land as
 // EVENTS — the engine's own shake + ring + sparkle vocabulary, fired at the
 // exact instant the data arrives. Imports are stateless (pure functions of
@@ -165,6 +166,12 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     x, y, w, h, series, p, t, yFormat = 'index',
     gridLines = 4, lineWidth = LINE_WEIGHTS.chart, showYAxis = true,
   } = opts;
+  // R1 (upgrade pack): chartDebug claimed to "refresh on every call" but only
+  // pushed — entries accumulated across frames, so the annotation gates
+  // measured stale rectangles and a live collision drowns in history (the
+  // root cause that let the pill x peak-chip overlap ship). Reset per frame.
+  chartDebug.pills.length = 0;
+  chartDebug.reveal.length = 0;
   const [yMin, yMax] = yBounds(opts);
   // v10.1 (panel 11 re-review): the plot frame is CONTENT — a side host's
   // full-body envelope must never plate the data area (the chartJourney
@@ -884,6 +891,16 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
           break outer;
         }
       }
+      // U6 (upgrade pack): the occupied set includes the PEAK-BAND CHIP (the
+      // 'all-time-high zone' plate) — chip-sized, not band-sized — so the
+      // resolver's clear-space test covers every plate the chart draws.
+      if (opts.peakBand) {
+        const allPB = series[0].points;
+        const pxFrac0 = opts.peakBand.from / allPB[allPB.length - 1][0];
+        const pxFrac1 = opts.peakBand.to / allPB[allPB.length - 1][0];
+        const pbW = opts.peakBand.label.length * 22 + 32;
+        annOccupied.push({ x: x + ((pxFrac0 + pxFrac1) / 2) * w - pbW / 2, y: y + 4, w: pbW, h: 44 });
+      }
       if (lyT === -Infinity) {
         // degenerate chart — the stroke spans every reachable band. Ship the
         // candidate with the smallest residual overlap (the v1 behaviour was
@@ -1019,6 +1036,22 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
           lyCrown = best.ly;
         }
         annOccupied.push({ x: lx2 - half - 16, y: lyCrown - pillTop, w: pillW, h: pillH });
+      }
+      // U6 (upgrade pack): the last guard — if the shipped placement still
+      // intersects a plate already on the chart, the pill YIELDS ENTIRELY
+      // (the anchor dot persists; the VO carries the label). A chart that
+      // plates its own labels is worse than a chart that trusts its narration.
+      {
+        const wSelf = tw + 32;
+        const rSelf = { x: lx2 - wSelf / 2, y: lyCrown - pillTop, w: wSelf, h: pillH };
+        // the resolver's own push for THIS pill is the set's last entry — skip it
+        const others = annOccupied.slice(0, Math.max(0, annOccupied.length - 1));
+        const hit = others.some((o) => rSelf.x < o.x + o.w && o.x < rSelf.x + rSelf.w && rSelf.y < o.y + o.h && o.y < rSelf.y + rSelf.h);
+        if (hit) {
+          chartDebug.pills.push({ label: a.label + ' (yielded)', rect: [0, 0, 0, 0], alpha: 0, strokeOverlapPx: 0 });
+          prevLy = lyC;
+          return;
+        }
       }
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -1367,14 +1400,20 @@ export function barRow(
       // track end, registered either way.
       const capX = x + Math.max(30, bw);
       const chipW = tw + 30;
-      const fitsRight = capX + 126 + chipW <= x + w;
+      // R3 (upgrade pack): the chip clears the value numeral by LAW, not by
+      // luck — the slot right of the value is measured (value drawn at
+      // capX+18), and the under-cap fallback clamps inside the row band so
+      // the chip can never reach the next row's label zone either.
+      const valW = ctx.measureText(`+${value}${suffix}`).width;
+      const valClear = 18 + valW + 16;
+      const fitsRight = capX + Math.max(126, valClear) + chipW <= x + w;
       let chipX: number;
       let chipY: number;
       if (fitsRight) {
-        chipX = capX + 126;
+        chipX = capX + Math.max(126, valClear);
         chipY = by - 1;
       } else {
-        chipX = capX - chipW;
+        chipX = Math.max(x + 4, capX - chipW);
         chipY = by + 40;
       }
       ctx.globalAlpha = ap;
@@ -1826,6 +1865,21 @@ export function statCard(
   void t;
 }
 
+/**
+ * U1 (upgrade pack) — THE JOURNEY CHIP UNIT LAW. The peak/low/now chips must
+ * speak the chart's own unit: an index at 96 is "96", never "+96.0%". Only a
+ * true percent-format series prints a signed percentage.
+ */
+export function journeyChipFmt(v: number, yFormat?: string): string {
+  if (yFormat === 'pct') return `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+  if (yFormat === 'idx100') {
+    const d = v - 100;
+    return `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}% vs base`;
+  }
+  if (yFormat === 'ndx' || yFormat === 'index' || yFormat === 'eci') return Math.round(v).toLocaleString('en-US');
+  return `${v > 0 ? '+' : ''}${Math.round(v).toLocaleString('en-US')}`;
+}
+
 export function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -1913,6 +1967,9 @@ export function sceneTitle(
   maxW = 1500
 ): void {
   const ap = clamp01(p / 0.35);
+  // U2 (upgrade pack): the scene title DECLARES itself into the caption dedup
+  // registry — the karaoke pill stops printing the words already on screen.
+  declareOnScreenHeadline(text);
   ctx.save();
   ctx.globalAlpha = ap;
   // U12 (market review §3.3): the headline serif weight rises 600 → 700 —

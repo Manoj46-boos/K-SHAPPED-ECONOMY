@@ -353,8 +353,11 @@ export function card(
   // (depth + mass), and the frame's mid-dark fraction rises across all
   // 29 card sites at once.
   const sh = tint ?? PALETTE.shadow;
-  const a1 = tint ? 0.25 : 0.2;
-  const a2 = tint ? 0.17 : 0.14;
+  // R4 (upgrade pack): the shadow pair returns to the pre-V1 register — the
+  // measured frames ran 142-174 mean luminance against the engine's own
+  // 200-215 target; the V1 raise overshot on the darkened rooms.
+  const a1 = tint ? 0.18 : 0.13;
+  const a2 = tint ? 0.12 : 0.09;
   ctx.fillStyle = rgba(sh, a1);
   roundRect(ctx, x - 6, y + 12, w, h, r);
   ctx.fill();
@@ -544,9 +547,12 @@ export function valuePlaneFor(chapterIdx: number): ValuePlane {
  *  room-plane fill (toneRoom + the statCards chips). */
 export function roomFill(tone: string): string {
   const tn = TONE(tone);
+  // R4 (upgrade pack): the room slab mixes one register lighter (0.48 →
+  // 0.34 toward the deep tone) — measured frames ran under the register
+  // target; ink on the slab still clears 4.5:1.
   return tone === 'gold'
-    ? mixHex(PALETTE.goldWash, PALETTE.goldDeep, 0.48)
-    : mixHex(tn.soft, tn.main, 0.48);
+    ? mixHex(PALETTE.goldWash, PALETTE.goldDeep, 0.34)
+    : mixHex(tn.soft, tn.main, 0.34);
 }
 
 /** The ROOM plane slab — the chapter cards' material at value-block size:
@@ -690,13 +696,18 @@ export function setRoomLook(look: RoomLook): void { roomLook = look; }
 export function roomLookNow(): RoomLook { return roomLook; }
 /** The LAB plate tone — mid-deep slate-teal (the film's own dark datacenter
  *  register, lifted two steps off black): committed, feed-proof, still light. */
-export const LAB_PLATE = '#40635B';
+// R4 (upgrade pack): the lab plate lightens two registers — the measured
+// frames ran 142-174 mean luminance against the engine's own 180-205
+// data-room gate (audit fix 6.3). The teal-sage hue stays; the mud leaves.
+export const LAB_PLATE = '#93AA9F';
 // V1 FIX (market review §2.2 — THE WASHED VALUE STRUCTURE): the ink mass
 // must rise, not the room count. The data-lab plate deepens one step
 // (0.42 → 0.50 multiply): every data room gains ~6 luminance points of
 // committed mid-dark mass, the white cards separate harder, and the frame
 // stops trending toward one pale tone at the 320px gate.
-export const LAB_PLATE_STRENGTH = 0.5;
+// R4 (upgrade pack): 0.5 → 0.32 — with the lighter plate the blend lands
+// the committed room inside the 180-205 gate instead of ~25 under it.
+export const LAB_PLATE_STRENGTH = 0.32;
 /** Plate-level ink per look: on the DATA LAB the reading ink is warm ivory;
  *  on the STUDIO it is the film's dark ink. Text ON cards/chips keeps the
  *  dark ink everywhere (cream surfaces never flip). */

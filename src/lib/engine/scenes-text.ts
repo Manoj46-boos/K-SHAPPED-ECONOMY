@@ -294,7 +294,9 @@ export function bigTextScene(g: SceneCtx): void {
     // gesture is work; the sleeves roll. Driven inside drawStickmanV2
     // from the pose's own rHand count glyph (cuff at the forearm, on
     // the body's ivory) so every count host inherits it.
-      drawStickmanV2(ctx, 1310, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1160, y: 632, hand: 'palm' } }, 31);
+      // S1 (upgrade pack): the statement host carries the beat's own number —
+      // "7 of 500" rides IN his hand at the film's loudest frame.
+      drawStickmanV2(ctx, 1310, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1160, y: 632, hand: 'palm' }, prop: 'holdCard' as const, holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
   }
 }
 
