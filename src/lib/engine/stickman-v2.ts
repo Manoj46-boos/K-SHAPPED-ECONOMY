@@ -1937,7 +1937,15 @@ export function drawStickmanV2(
   // widths rising with it (below), and the arms shorten 58/54 -> 52/48 so
   // reach stays honest. Total stack lands ~4.6 heads — inside the playbook
   // band — and the legs finally carry visible mass at every rig.
-  const U_LEG = 40, L_LEG = 37, TORSO = 96, U_ARM = 52, L_ARM = 48;
+  // V3 PATCH (the silhouette law, verified on the hero renders): the shipped
+  // 40/37/96 stack still read LEGGY at every rig — two thin columns under a
+  // small head (the audit's "scaIr" read survived five register passes
+  // because the HEAD stayed small while the legs stayed long). The caricature
+  // band the film's own audit prescribed (5.1 heads → ~4.5 heads) lands here:
+  // legs shorten again (36/33), the torso trims (96→92) and the egg grows
+  // (HEAD_SHRINK 0.78 → 0.88) — the head:body ratio finally reads "character",
+  // and the shorter stack adds headroom at every ground line.
+  const U_LEG = 36, L_LEG = 33, TORSO = 92, U_ARM = 52, L_ARM = 48;
   const pelvisY = -U_LEG - L_LEG + pose.rootY;
   // BLUEPRINT Phase 2: the hip anchors ride the pelvis tilt — right hip
   // rises when pelvisTilt is positive (weight onto the left leg), left
@@ -3241,7 +3249,7 @@ export function drawStickmanV2(
   // one step bigger inside the same egg silhouette; the screen-space
   // feature floors keep the feed safe and the head stays in the playbook's
   // 4.5-5.2-head caricature band (the drawn stack is ~4.7 heads now).
-  const HEAD_SHRINK = 0.78;
+  const HEAD_SHRINK = 0.88;
   ctx.scale(faceS * HEAD_SHRINK * (1 - 0.12 * yawMag) * (1 + jawOpen * 0.04), faceS * HEAD_SHRINK * (1 - jawOpen * 0.04));
   // Panel round 2: the head outline yaws ±14° about the neck; the FACE
   // rotates an additional fraction of the same term about the head's own

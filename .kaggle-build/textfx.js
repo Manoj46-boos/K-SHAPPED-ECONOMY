@@ -382,7 +382,11 @@ tone = 'up' // P1-2: the incoming chapter's room
     // gold in the frame per the audit's prescription — at 0.88 effective
     // alpha, still behind every element (z-order unchanged).
     ctx.globalAlpha = a * 0.88 * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(t / 400));
-    (0, theme_1.setFont)(ctx, 460, 700, theme_1.FONT_DISPLAY);
+    // V3b FIX (bench-caught): the numeral was a fixed 460px — the studio's
+    // 720p path threw the B6 assert (capTop went negative at H<1040). The
+    // numeral scales with H; at 1080 the size is identical (460).
+    const numeralSize = Math.round(460 * H / 1080);
+    (0, theme_1.setFont)(ctx, numeralSize, 700, theme_1.FONT_DISPLAY);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = theme_1.PALETTE.goldNumeral;
@@ -408,7 +412,7 @@ tone = 'up' // P1-2: the incoming chapter's room
     // (The draw is the layout contract; this guard trips a build-gate
     // regression the same way the collision guard does.)
     {
-        const capTop = H * 0.335 - 460 * 0.73; // Fraunces cap-height ~0.73em
+        const capTop = H * 0.335 - numeralSize * 0.73; // Fraunces cap-height ~0.73em (V3b: scaled size)
         if (capTop < 12) {
             throw new Error('chapterCard: ghost numeral cap enters the top crop-safe area (B6 regression)');
         }
@@ -427,7 +431,14 @@ tone = 'up' // P1-2: the incoming chapter's room
     // (the gold-on-gold stack the report flags on every divider).
     // S3v2 (review round 2): the K clears the numeral entirely — the arms
     // reach ~276px left of the stem, so +0.08W still sliced the digits.
-    (0, effects_1.drawK3D)(ctx, W * 0.68, H * 0.42, 680, 0.4, t, false);
+    // V3 PATCH (verified on the ch8 card render): the watermark K drew at FULL
+    // alpha with its gold walls + AO — two giant vertical gold bars slicing
+    // the card. It now draws at a true watermark register (0.22) and one step
+    // smaller so the numeral + title own the frame.
+    ctx.save();
+    ctx.globalAlpha *= 0.22;
+    (0, effects_1.drawK3D)(ctx, W * 0.72, H * 0.40, 520, 0.4, t, false);
+    ctx.restore();
     // PHONE-GATE (the 27% empty band, frame 20): the card's BOTTOM zone
     // carried no committed ink after the B19 atmosphere cut. The chapter's
     // own complement accent (the designed per-chapter object — gold K,
@@ -566,23 +577,11 @@ tone = 'up' // P1-2: the incoming chapter's room
     // a 20%-alpha gold outline scaled to fill the zone, drawing on with the
     // card. The transition becomes a designed poster with content in every
     // quadrant; the walk-in signpost host (below) owns the left.
+    // V3 PATCH (RETIRED — verified): with the watermark K at 0.22 plus the
+    // accent object, this second full-height outline K made THREE brand
+    // letters on one divider — the card's most-muddled defect class. One K.
     {
-        ctx.save();
-        ctx.globalAlpha = a * 0.20 * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)((t - 150) / 600));
-        ctx.strokeStyle = theme_1.PALETTE.gold;
-        ctx.lineWidth = 24;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        const kS = H * 0.44;
-        const kx = W * 0.74, ky = H * 0.60;
-        ctx.beginPath();
-        ctx.moveTo(kx - kS * 0.40, ky - kS);
-        ctx.lineTo(kx - kS * 0.40, ky + kS);
-        ctx.moveTo(kx + kS * 0.30, ky - kS);
-        ctx.lineTo(kx - kS * 0.16, ky - kS * 0.04);
-        ctx.lineTo(kx + kS * 0.38, ky + kS);
-        ctx.stroke();
-        ctx.restore();
+        void a;
     }
     // v5 (audit P1-5): the host WALKS IN from the left edge with a signpost
     // pointing at the chapter — a guide arriving IN MOTION, not a decal

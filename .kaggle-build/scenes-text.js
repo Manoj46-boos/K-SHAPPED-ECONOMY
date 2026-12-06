@@ -444,7 +444,9 @@ function stampCardScene(g) {
         // below it dead) to cy+180 with its own fade-in clock — it fills the
         // pre-host gap; the checkmark keeps its position (outside the word).
         (0, theme_1.setFont)(ctx, 40, 600);
-        ctx.fillStyle = theme_1.PALETTE.inkSoft;
+        // V3 PATCH (verified): the verdict sub-line drew inkSoft and washed to a
+        // ghost on the toned plate — the frame's second read now draws in ink.
+        ctx.fillStyle = theme_1.PALETTE.ink;
         ctx.fillText(s.sub, cx, cy + 180);
         ctx.restore();
         // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
@@ -479,8 +481,10 @@ function stampCardScene(g) {
                 ctx.fillStyle = theme_1.PALETTE.up;
                 ctx.textAlign = 'left';
                 ctx.fillText(chip.big, chx + 30, chy + 52);
-                (0, theme_1.setFont)(ctx, 30, 600);
-                ctx.fillStyle = theme_1.PALETTE.inkSoft;
+                // V3b PATCH: 30/inkSoft -> 34/ink — the verdict chip's second read
+                // no longer washes on the toned plate.
+                (0, theme_1.setFont)(ctx, 34, 600);
+                ctx.fillStyle = theme_1.PALETTE.ink;
                 ctx.fillText(chip.label, chx + 30 + bw + 24, chy + 47);
                 ctx.restore();
             }
@@ -960,9 +964,9 @@ function takeawaysScene(g) {
         const pts = s.points || [];
         const dn = s.dataNumber;
         const titleLines = (0, charts_1.wrapText)(ctx, s.title, cw - 260, 44, 700);
-        const pointLines = pts.map((pt) => (0, charts_1.wrapText)(ctx, pt, cw - 260, 30, 600));
+        const pointLines = pts.map((pt) => (0, charts_1.wrapText)(ctx, pt, cw - 260, 34, 600)); // V3b: 30 -> 34 — the card's own READ floor
         let ptGap = 36;
-        let lineStep = 40;
+        let lineStep = 44; // V3b: 40 -> 44 with the 34px points
         const stackH = (gap, step) => 182 + titleLines.length * 56 +
             pointLines.reduce((a, ls) => a + ls.length * step, 0) +
             Math.max(0, pointLines.length - 1) * gap +

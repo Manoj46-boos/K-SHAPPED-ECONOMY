@@ -337,19 +337,13 @@ function lineChart(ctx, opts) {
         ctx.lineTo(pts0[pts0.length - 1].x, y + h);
         ctx.closePath();
         const g = ctx.createLinearGradient(0, y, 0, y + h);
-        // v8: 0.18/0.02 → 0.22/0.05 — the panel read the v5 fills as "pale
-        // sludge" after transcode; a touch more ink makes the area read teal
-        // at a glance without darkening the frame
-        // PHASE-0: 0.22/0.05 → 0.26/0.07 (see note above).
-        // FIX 3 (metric honesty): the area fill IS the chart's data mass —
-        // 0.26/0.07 -> 0.34/0.09 so it survives the transcode as a tone field
-        // (and the tuned two-tier phone-gate metric credits it as texture).
-        // V3 FIX (market review §2.2 — THE PALE RIGHT HALF): the fill's floor
-        // 0.09 read as blank white across the plot's right side (the V-review
-        // counted it as empty card). The gradient commits — 0.34/0.09 →
-        // 0.42/0.20 — the curve's whole footprint reads as a data field edge
-        // to edge, and the frame's mid-dark mass rises with it.
-        g.addColorStop(0, (0, theme_1.rgba)(tone0, 0.42));
+        // V3b PATCH (verified on the c3-ndq strips): the 0.42 top stop put the
+        // fill's peak-alpha exactly at the plot's top edge — where the curve
+        // rides high (record plateaus) the fill's upper boundary read as a HARD
+        // horizontal edge across the card. The gradient now eases in over the
+        // top 18% (0.20 → 0.42) so the field fades toward the plot rail.
+        g.addColorStop(0, (0, theme_1.rgba)(tone0, 0.20));
+        g.addColorStop(0.18, (0, theme_1.rgba)(tone0, 0.42));
         g.addColorStop(1, (0, theme_1.rgba)(tone0, 0.2));
         ctx.fillStyle = g;
         ctx.fill();
@@ -377,7 +371,10 @@ function lineChart(ctx, opts) {
             ctx.lineTo(ptsF[ptsF.length - 1].x, y + h);
             ctx.closePath();
             const gF = ctx.createLinearGradient(0, y, 0, y + h);
-            gF.addColorStop(0, (0, theme_1.rgba)(toneF, siF === 0 ? 0.30 : 0.22));
+            // V3b PATCH: the same soft top the single-series fill got — the
+            // multi-series fields no longer print a hard edge at the plot rail.
+            gF.addColorStop(0, (0, theme_1.rgba)(toneF, siF === 0 ? 0.14 : 0.10));
+            gF.addColorStop(0.18, (0, theme_1.rgba)(toneF, siF === 0 ? 0.30 : 0.22));
             gF.addColorStop(1, (0, theme_1.rgba)(toneF, siF === 0 ? 0.12 : 0.08));
             ctx.fillStyle = gF;
             ctx.fill();
@@ -649,7 +646,9 @@ function lineChart(ctx, opts) {
                 ctx.restore();
                 return;
             }
-            const px = x + xf * w;
+            // V3b PATCH: annotations may carry a horizontal anchor offset (dx) —
+            // a wide pill beside its point instead of on top of the stroke.
+            const px = x + xf * w + (a.dx ?? 0);
             const py = y + h - ((av - yMin) / (yMax - yMin)) * h;
             const tone = (0, theme_1.TONE)(a.tone).main;
             const rise = (1 - (0, easing_1.easeOutCubic)(app)) * 18;
@@ -831,9 +830,13 @@ function lineChart(ctx, opts) {
                 return area;
             };
             const rowCands = [lyRaw, belowLy, aboveLy];
-            for (let k = 1; k <= 6; k++)
-                rowCands.push(belowLy + 30 * k, aboveLy - 30 * k);
-            const dxCands = [0, 80, -80, 160, -160, 240, -240, 320, -320, 400, -400, 480, -480];
+            // V3b PATCH (verified on c3-ndq): the ±180px candidate band let the
+            // least-harm fallback ship pills ON the stroke on crowded charts. The
+            // search widens (±262px, step 26) so a clear row is found before the
+            // fallback ever engages; least-harm remains the last resort.
+            for (let k = 1; k <= 9; k++)
+                rowCands.push(belowLy + 26 * k, aboveLy - 26 * k);
+            const dxCands = [0, 80, -80, 160, -160, 240, -240, 320, -320, 400, -400, 480, -480, 560, -560];
             // the slide-search right bound — the scene's certified camera-safe
             // plate edge (default: the chart's own right edge, the v1 bound)
             const slideRight = opts.slideRightMax ?? (x + w);

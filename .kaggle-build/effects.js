@@ -899,11 +899,15 @@ diverge = false) {
         ctx.restore();
         // U-16 (THE K IS THE DATA): the divergence tint rides ON the painted
         // face — after the lit zone so the arms own their color at rest.
+        // V3b PATCH (verified on the naming-beat render): the 0.55 blend read
+        // as two FULLY recolored arms — the brand letter stopped reading as
+        // ONE gold letter. 0.30 keeps the data semantics visible while the
+        // silhouette stays the brand's gold K.
         if (diverge) {
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             if (upArm > 0) {
-                ctx.strokeStyle = (0, theme_1.hexLerp)(theme_1.PALETTE.goldDisplay, theme_1.PALETTE.upVivid, 0.55);
+                ctx.strokeStyle = (0, theme_1.hexLerp)(theme_1.PALETTE.goldDisplay, theme_1.PALETTE.upVivid, 0.30);
                 ctx.lineWidth = W_K;
                 ctx.beginPath();
                 ctx.moveTo(x, y + s * 0.1);
@@ -911,7 +915,7 @@ diverge = false) {
                 ctx.stroke();
             }
             if (dnArm > 0) {
-                ctx.strokeStyle = (0, theme_1.hexLerp)(theme_1.PALETTE.goldDisplay, theme_1.PALETTE.downVivid, 0.55);
+                ctx.strokeStyle = (0, theme_1.hexLerp)(theme_1.PALETTE.goldDisplay, theme_1.PALETTE.downVivid, 0.30);
                 ctx.lineWidth = W_K;
                 ctx.beginPath();
                 ctx.moveTo(x, y + s * 0.1);

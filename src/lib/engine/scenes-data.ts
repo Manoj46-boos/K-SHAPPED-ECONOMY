@@ -759,7 +759,7 @@ export function chartJourneyScene(g: SceneCtx): void {
   // transiently crosses during the entrance walk (the search ran under the
   // entrance camera and the parked walker's grip hand then plated the
   // '−45 · May' pill by 39-59px — the arbitration sweep's kind:hand hits).
-  const X_PARK_J = 1660; // U-04 (VISUAL MARKET REVIEW — THE CONTACT LAW): the park moves OUTSIDE the card's right edge (1580) — the figure stands on the room floor beside the plate and his fist REACHES IN to grip the line's endpoint; the body no longer overlaps the card's border line
+  const X_PARK_J = 1680; // V3b: +20px — the parked body's satchel no longer grazes the card's right border (1580) // U-04 (VISUAL MARKET REVIEW — THE CONTACT LAW): the park moves OUTSIDE the card's right edge (1580) — the figure stands on the room floor beside the plate and his fist REACHES IN to grip the line's endpoint; the body no longer overlaps the card's border line
   let walkerXNow = 815;
   {
     // C8 FIX (market review §2.1 — NEVER TANGLE THE DATA): the station set
@@ -1003,7 +1003,8 @@ export function chartJourneyScene(g: SceneCtx): void {
       ctx.fill();
       setFont(ctx, 34, 600);
       ctx.fillStyle = PALETTE.ink;
-      wrapText(ctx, quote, qw - 80, 27, 600).forEach((ln, i) => {
+      // V3b: 27 -> 34 — the quote card's own READ floor
+      wrapText(ctx, quote, qw - 60, 34, 600).forEach((ln, i) => {
         ctx.fillText(ln, qx + 56, qy + 64 + i * 38);
       });
       ctx.restore();
@@ -1064,8 +1065,14 @@ export function chartJourneyScene(g: SceneCtx): void {
     // (scale 1.15, drift +17) and convicted 32px deep. The camera-exact
     // floor: screen(rb) = 540+17+1.15*(rb-540) <= 760 → rb <= 715.
     const STACK_RIGHT = 1445; // U8: the row yields to the parked walker's lane
-    const STACK_BOTTOM = 715;
-    const STACK_TOP_CAP = 610; // below the walker's stage zone
+    // V3b PATCH (review round 2): on beats that ALSO carry the quote card
+    // (c4-umich: card x 908-1408 × y 540-730), the bottom-anchored stack
+    // printed straight through it. When a quote is present the stack packs
+    // BELOW the card (bottom 786 — camera-mapped ~840, still clear of the
+    // beat's 1-row caption pill top 864).
+    const hasQuote = Boolean(s.quote);
+    const STACK_BOTTOM = hasQuote ? 788 : 715;
+    const STACK_TOP_CAP = hasQuote ? 714 : 610; // below the walker's stage zone (V3b: quote beats pack 714-788)
     // B12 compress-to-fit: the bottom band carries ~1260px. If the measured
     // furniture overflows it, the labels shrink first (stat labels 34 -> 28,
     // the TYPE_FLOOR; chips 24 -> 20) and the widths re-measure — a complete
@@ -1374,7 +1381,10 @@ export function chartJourneyScene(g: SceneCtx): void {
 export function pieChartScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   bg(g, 81, 0.6, 'gold'); // v10: the data room plate (gold — the wealth scene)
-  sceneTitle(ctx, s.title as string, 180, 220, clamp01(t / 600));
+  // V3 PATCH (verified: the host's head plated the title's last word at the
+  // 2.3 hero rig — "Who owns the stock mar|ket"). The title column clamps
+  // short of the host's head band.
+  sceneTitle(ctx, s.title as string, 180, 220, clamp01(t / 600), 620);
   // AUDIT-ROUND-2 (fix 4): the pie yields the left third's margin so the
   // host can stand beside the legend — cx W*0.34 → W*0.30.
   const cx = W * 0.30;
@@ -1801,7 +1811,10 @@ export function magChipsScene(g: SceneCtx): void {
 export function barsCompareScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   bg(g, 111, 0.4, 'gold'); // v10: the data room plate (gold — the winner chart)
-  sceneTitle(ctx, s.title as string, 180, 220, clamp01(t / 600));
+  // V3 PATCH (verified: the 2.35 hero rig's head band (172-292) printed over
+  // the title's first word — "S|tocks as a share"). The title shifts right
+  // of the host column.
+  sceneTitle(ctx, s.title as string, 360, 220, clamp01(t / 600));
   const bars = (s.bars as any[]) || [];
   // B11 FIX (100-Judge report — THE SIDE-HOST PRESENCE GAP): the data
   // column re-frames right (labels 190 -> 340) to pay for the host's
@@ -2063,7 +2076,7 @@ export function trioConvergeScene(g: SceneCtx): void {
     ctx.globalAlpha = mp;
     ctx.textAlign = 'center';
     setFont(ctx, 40, 700);
-    ctx.fillStyle = PALETTE.goldDeep;
+    ctx.fillStyle = PALETTE.inkDeep; // V3b: goldDeep washed on the mint room — display ink
     ctx.fillText(motto, W / 2, safeY);
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.inkSoft;
@@ -2170,7 +2183,7 @@ export function kDefScene(g: SceneCtx): void {
     // A6.8k: the turn caps at 0.35 — at 1.0 (80°) the extrusion read as
     // the brand letter FALLING OVER. A 30->52° swing keeps the mass event
     // without toppling the glyph.
-    const turnP = clamp01((t - 2800) / 900) * 0.35;
+    const turnP = clamp01((t - 2800) / 900) * 0.55; // V3b: 0.35 -> 0.55 — the mass event reads
     drawK3D(ctx, kx, ky, S, 1, t, true, turnP, true); // U-16: the arms carry the divergence
     ctx.restore();
   }
@@ -2691,7 +2704,7 @@ export function gasPumpScene(g: SceneCtx): void {
       const ap = clamp01((t - walkAt) / 600); // the walker EXISTS from his sentence on
       if (ap <= 0) return;
       const arrive = opts.pose as import('./stickman').Pose;
-      const wr = walkIn(Math.max(0, t - walkAt), from, to, dur, arrive, 0.8, seedN);
+      const wr = walkIn(Math.max(0, t - walkAt), from, to, dur, arrive, 0.95, seedN); // V3b: 0.8 -> 0.95 — the two-roads figures clear the marker floor at the feed
       const gx = wr.x;
       const gy = roadAt(roadPts, gx);
       const slope = (roadAt(roadPts, gx + 40) - roadAt(roadPts, gx - 40)) / 80;
@@ -2954,14 +2967,17 @@ export function recessionGaugeScene(g: SceneCtx): void {
       const x = cx0 - tw / 2 - 28;
       const y = 626;
       registerRect('gauge:promptChip', x, y, tw + 56, 56);
-      ctx.fillStyle = PALETTE.upSoft;
+      // V3b PATCH (verified): the teal-on-teal chip washed to a ghost on the
+      // mint room — the engagement prompt now uses the film's gold-plate
+      // register with ink text.
+      ctx.fillStyle = PALETTE.goldWash;
       roundRect(ctx, x, y, tw + 56, 56, 28);
       ctx.fill();
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = rgba(PALETTE.up, 0.7);
+      ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.7);
       roundRect(ctx, x, y, tw + 56, 56, 28);
       ctx.stroke();
-      ctx.fillStyle = PALETTE.up;
+      ctx.fillStyle = PALETTE.inkDeep;
       ctx.textAlign = 'left';
       ctx.fillText(promptChip, x + 28, y + 37);
       ctx.restore();
@@ -3001,14 +3017,16 @@ export function recessionGaugeScene(g: SceneCtx): void {
         const gx0 = W * 0.545 - lw / 2 - 30;
         const gy0 = 268;
         registerRect('gauge:livePop', gx0, gy0, lw + 44, 42);
-        ctx.fillStyle = rgba(PALETTE.upSoft, 0.92);
+        // V3b PATCH (review round 2): the teal-on-teal pop washed to a ghost
+        // — it joins the film's gold-plate register with ink text.
+        ctx.fillStyle = PALETTE.goldWash;
         roundRect(ctx, gx0, gy0, lw + 44, 42, 21);
         ctx.fill();
-        ctx.strokeStyle = rgba(PALETTE.up, 0.7);
+        ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.7);
         ctx.lineWidth = 2.5;
         roundRect(ctx, gx0, gy0, lw + 44, 42, 21);
         ctx.stroke();
-        ctx.fillStyle = PALETTE.up;
+        ctx.fillStyle = PALETTE.inkDeep;
         ctx.textAlign = 'left';
         ctx.fillText(lbl, gx0 + 22, gy0 + 29);
         ctx.restore();
@@ -3947,7 +3965,17 @@ export function statCardsScene(g: SceneCtx): void {
       heroMaterial: true,
     });
   } else {
-    // the desk plane — no plate; the ledger rule draws itself above the numeral
+    // the desk plane — V3b PATCH (verified on the c7-debt render): the bare
+    // ledger rule + floating numeral read as an unfinished frame. The desk
+    // entry gains the fundSplit instrument's finish: a framed ledger panel
+    // (white wash + ink hairline) with the rule above the numeral.
+    ctx.fillStyle = rgba(PALETTE.white, 0.5);
+    roundRect(ctx, hx0, hy0, hw, hh, 26);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.30);
+    roundRect(ctx, hx0, hy0, hw, hh, 26);
+    ctx.stroke();
     deskRule(ctx, hx0 + 72, hy0 + 52, hw - 144, easeOutCubic(heroP0), 1);
   }
   const heroP = heroP0;
@@ -3975,7 +4003,7 @@ export function statCardsScene(g: SceneCtx): void {
     // clear of the 40px plate pad), two lines max — the tag chip sits at
     // the card's TOP right (y≈hy0+62), the label at y≥hy0+306: no overlap.
     setFont(ctx, 40, 600);
-    ctx.fillStyle = valuePlane === 'room' ? PALETTE.ink : PALETTE.inkSoft;
+    ctx.fillStyle = valuePlane === 'card' ? PALETTE.inkSoft : PALETTE.ink; // V3b: desk reads ink
     const labelLines = wrapText(ctx, String(hero.label ?? ''), hw - 140, 40, 600).slice(0, 2);
     labelLines.forEach((ln, j) => ctx.fillText(ln, hx0 + 72, hy0 + 306 + j * 48));
     // the tag — a tone chip at the card's top right, RIGHT-ALIGNED so it
@@ -4060,7 +4088,7 @@ export function statCardsScene(g: SceneCtx): void {
     // baselines y+40/y+70; a label that cannot fit two rows inside the
     // column yields (the VO carries the full text).
     setFont(ctx, 34, 600);
-    ctx.fillStyle = valuePlane === 'room' ? PALETTE.ink : PALETTE.inkSoft;
+    ctx.fillStyle = valuePlane === 'card' ? PALETTE.inkSoft : PALETTE.ink; // V3b: desk reads ink
     const short = String(c.label ?? '').split(' · ')[0];
     const maxLW = cx2 + (hw / 2 - 40) - 24 - (cx2 + 34 + bw + 22);
     if (maxLW > 140) {
@@ -4654,7 +4682,7 @@ export function fundSplitScene(g: SceneCtx): void {
     // crossfade — this base draw fades out as the seam arrives).
     const seamP = clamp01((g.beatP - 0.552) / 0.008);
     setFont(ctx, 40, 700);
-    ctx.fillStyle = PALETTE.goldDeep;
+    ctx.fillStyle = PALETTE.inkDeep; // V3b: goldDeep washed on the mint room — display ink
     ctx.textAlign = 'left';
     ctx.globalAlpha = 1 - seamP;
     ctx.fillText('7 stocks', gx, gy + 356);
@@ -4681,11 +4709,16 @@ export function fundSplitScene(g: SceneCtx): void {
       const p2 = clamp01((t - 1900 - i * 12) / 520);
       // PHASE-0 (Fix 3): 0.62 -> 0.72 (see note above — the wall reads as mass).
       const colS = grayX + (i % 20) * 27 + 10;
-      ctx.fillStyle = scanOn && Math.abs(colS - scanX) < 34 ? rgba(PALETTE.gold, 0.85) : rgba(PALETTE.grid, 0.72);
       const col = i % 20;
       const row = Math.floor(i / 20);
       const jitter = (hash01(i * 3.71 + 0.5) - 0.5) * 7;
       const h = Math.max(12, (34 - (col / 19) * 15 + jitter) * easeOutCubic(p2));
+      // V3 PATCH (verified in the twist reaction render): the wall's pale
+      // grid fill washed to ghost dashes under the reaction veil + DOF — the
+      // beat's whole argument (the 493) disappeared in the film's most
+      // important close-up. The wall commits to a sage-ink register that
+      // survives the veil at full opacity.
+      ctx.fillStyle = scanOn && Math.abs(colS - scanX) < 34 ? rgba(PALETTE.gold, 0.85) : rgba(mixHex(PALETTE.sage, PALETTE.ink, 0.30), 0.92);
       roundRect(ctx, grayX + col * 27, gy + 132 + row * 46, 20, h + 4, 3);
       ctx.fill();
     }
@@ -5350,7 +5383,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
     ctx.globalAlpha = kp;
     ctx.textAlign = 'center';
     setFont(ctx, 40, 700);
-    ctx.fillStyle = PALETTE.goldDeep;
+    ctx.fillStyle = PALETTE.inkDeep; // V3b: goldDeep washed on the mint room — display ink
     // R2 (upgrade pack): the kicker renders where the MEASURED packer put it
     // (above-band, packed FIRST — guaranteed clear of every marker card and
     // of the closer); the fixed H*0.585 slot survives as the fallback.

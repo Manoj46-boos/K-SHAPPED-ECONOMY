@@ -598,7 +598,11 @@ export function hostSceneV2(g: SceneCtx): void {
   paintBg(ctx, W, H, t, g.chapterTone);
   // P1-2 (report §12.2): the editorial host's room — same plate, his tone.
   scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.95, chapterFamily(g.chapterIdx));
-  kMotifs(ctx, W, H, t, 0.18);
+  // V3 PATCH (one mascot per frame, verified): the 0.18 ghost K watermark sat
+  // exactly under the serif headline column — on the mint rooms the headline
+  // rendered THROUGH it and read as washed gold noise. The editorial frame's
+  // brand object is the K-fig panel; the watermark stands down here.
+  kMotifs(ctx, W, H, t, 0);
   // P1-6 (report): the editorial host's halo — the close-up composition
   // gets the strongest lift (his face is the film's recurring close shot)
   subjectHalo(ctx, W * 0.28, H * 0.46, 520, 0.85) // AUDIT-ROUND-3 (Fix 3): the bright value plane behind the host;
@@ -983,7 +987,12 @@ export function hostSceneV2(g: SceneCtx): void {
     // D9 companion: up to THREE headline lines (ink / gold / ink) — the
     // VO-derived pull-quotes wrap wider than the two-line props; the
     // hairline and sub copy anchor below the LAST line.
-    const lineCols = [PALETTE.ink, PALETTE.goldDeep, PALETTE.ink];
+    // V3 PATCH (headline contrast, verified): the v5 palette put line 2 in
+    // goldDeep — on the mint rooms a 88px gold serif measured under 2:1 and
+    // the film's main editorial headline read as washed gold noise. Every
+    // headline line now draws in display ink; the gold rule under it carries
+    // the brand accent instead.
+    const lineCols = [PALETTE.inkDeep, PALETTE.inkDeep, PALETTE.ink];
     lines.slice(0, 3).forEach((l, i) => {
       ctx.fillStyle = lineCols[Math.min(i, lineCols.length - 1)];
       ctx.fillText(l, hx2, 330 + i * hSize * 1.11);
@@ -994,7 +1003,10 @@ export function hostSceneV2(g: SceneCtx): void {
     roundRect(ctx, hx2, hairY, 96, 6, 3);
     ctx.fill();
     setFont(ctx, 34, 400);
-    ctx.fillStyle = PALETTE.inkSoft;
+    // V3 PATCH (sub copy contrast, verified): inkSoft at 34px washed to ghost
+    // text on the toned rooms — the sub line carries real information and
+    // now draws in full ink.
+    ctx.fillStyle = PALETTE.ink;
     // PHASE-6 (report Table 2 receipt 1): the derived sub-copy ran off the
     // right frame edge, clipped mid-word, no wrap. Each explicit line now
     // WRAPS to the text column (the same wrapText the cards use); the
@@ -1555,7 +1567,7 @@ function drawNumberPanel(
   const LBL_OFF = 94;  // label baseline below the row origin
   const DESC = 8;      // 34px Inter descender allowance
   setFont(ctx, 34, 600); // measure at the RENDER size (was 25 — see note)
-  const statLines = stats.map((st) => wrapText(ctx, st.label, w - 88, 34, 600).slice(0, 2));
+  const statLines = stats.map((st) => wrapText(ctx, st.label, w - 64, 34, 600).slice(0, 2)); // V3b: wrap +24px — no orphan quote line
   const maxLines = Math.max(1, ...statLines.map((ls) => ls.length));
   const rowH = LBL_OFF + (maxLines - 1) * 32 + DESC;
   const nStats = stats.length;
@@ -1684,7 +1696,13 @@ export function divergeKScene(g: SceneCtx): void {
   // naming mode it covers the growth clock's first beat. It hands off to
   // the real K as the arms grow.
   const ghostA = opening
-    ? (t < 5150 ? 0.13 + 0.10 * clamp01((t - 3200) / 1600) : 0)
+    // V3b PATCH (verified on the t≈5.2s render): the ghost died at 5150ms
+    // but the first arm stroke only lands ~5500ms — the slide-to-spot
+    // second sampled as a lone flailing figure on an empty field. The
+    // whisper now holds through the gap and fades into the arms' arrival.
+    ? (t < 5490
+      ? (0.13 + 0.10 * clamp01((t - 3200) / 1600)) * (1 - clamp01((t - 5300) / 190))
+      : 0)
     // V2 FIX (market review §2.2 — THE DEAD SECOND MINUTE): the naming
     // beat's ghost K was a 0.16 whisper gone by 900ms — the beat's first
     // second sampled as "one small figure beside one small marker on an
@@ -1766,13 +1784,14 @@ export function divergeKScene(g: SceneCtx): void {
       setFont(ctx, 200, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.upVivid;
       ctx.globalAlpha = dim;
-      // the numeral rides ABOVE the 'SAME COUNTRY.' serif band (0.40H) —
-      // the round-3 self-review caught the label plating the serif
-      ctx.fillText('+18%', xL, H * 0.31);
+      // V3b PATCH (verified stack): the +18% band lifts to 0.26H so its label
+      // (baseline 0.26H+50) clears the serif conflict block's cap band — the
+      // label and "SAME COUNTRY." used to share the 389px baseline.
+      ctx.fillText('+18%', xL, H * 0.26);
       setFont(ctx, 34, 700);
       ctx.fillStyle = PALETTE.up;
       ctx.globalAlpha = 0.95;
-      ctx.fillText('THE MARKET · PAST YEAR', xL, H * 0.31 + 54);
+      ctx.fillText('THE MARKET · PAST YEAR', xL, H * 0.26 + 50);
     }
     if (bP > 0) {
       const xR = slam(bP, 2350, 1450) + recoil;
@@ -1780,11 +1799,14 @@ export function divergeKScene(g: SceneCtx): void {
       setFont(ctx, 200, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.downVivid;
       ctx.globalAlpha = dim;
-      ctx.fillText('16%', xR, H * 0.62);
+      // V3b: the 16% band drops to 0.70H — the serif block owns 0.40–0.545,
+      // the gold rule sweeps at 0.545, and the numeral's cap top (0.70H−146)
+      // stays clear of all three.
+      ctx.fillText('16%', xR, H * 0.70);
       setFont(ctx, 34, 700);
       ctx.fillStyle = PALETTE.down;
       ctx.globalAlpha = 0.95;
-      ctx.fillText('AMERICANS CALL THE ECONOMY GOOD', xR, H * 0.62 + 54);
+      ctx.fillText('AMERICANS CALL THE ECONOMY GOOD', xR, H * 0.70 + 54);
       ctx.globalAlpha = dim;
     }
     ctx.restore();
@@ -1806,8 +1828,11 @@ export function divergeKScene(g: SceneCtx): void {
         ctx.textAlign = 'left';
         setFont(ctx, 84, 700, FONT_DISPLAY);
         ctx.fillStyle = PALETTE.ink;
+        // V3b PATCH (verified stack): the serif conflict block owns the
+        // 0.40–0.545 band — clear of the +18% label above (baseline 0.26H+50)
+        // and of the 16% numeral below (cap top 0.70H−146).
         ctx.fillText('SAME COUNTRY.', 1150 - wob, H * 0.40);
-        ctx.fillText('SAME YEAR.', 1150 - wob * 0.6, H * 0.52);
+        ctx.fillText('SAME YEAR.', 1150 - wob * 0.6, H * 0.515);
         // the gold rule sweeps under the words
         ctx.fillStyle = PALETTE.gold;
         roundRect(ctx, 1150, H * 0.545, 620 * easeOutCubic(wP), 7, 3.5);

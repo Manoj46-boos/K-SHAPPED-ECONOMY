@@ -69,21 +69,42 @@ const { splitSentences } = req('easing');
 const { buildTimeline } = req('timeline');
 const { drawFrame } = req('director');
 
-// 3. timeline — pass a real TTS manifest here if you have one (data/manifest.json);
-//    the synthetic estimator below matches the repo harness so QA frames are identical.
-function estWords(text) {
-  const words = text.split(/\s+/).filter(Boolean);
-  const out = []; let t = 0;
-  for (const w of words) { const d = Math.min(650, 180 + w.length * 38); out.push({ t: Math.round(t), d: Math.round(d), w }); t += d + 45; }
-  return { words: out, durMs: Math.round(t) };
+// 3. timeline — U9 (audit report): use the REAL TTS manifest when the cache
+//    is present (.render-assets/tts — 151 clips keyed by sentence text via
+//    tools/real_manifest.cjs), so the headless cut matches the studio cut's
+//    durations, word timings and captions. Falls back to the synthetic
+//    estimator on fresh clones without the cache (with a loud warning).
+let manifest;
+{
+  const { manifestFromScript } = _req(path.join(REPO, 'tools', 'real_manifest.cjs'));
+  const { SCRIPT: _S, splitSentences: _sp } = { SCRIPT, splitSentences };
+  try {
+    const real = manifestFromScript(REPO, SCRIPT, splitSentences);
+    if (real.matched >= 100) {
+      manifest = { lines: real.lines };
+      console.log(`REAL TTS manifest: ${real.matched} matched clips, ${real.estimated} estimated (synthetic fallback)`);
+    } else {
+      throw new Error(`only ${real.matched} cached clips matched`);
+    }
+  } catch (e) {
+    console.log(`WARNING: real TTS manifest unavailable (${e.message}) — using the synthetic estimator`);
+    manifest = { lines: {} };
+  }
 }
-const manifest = { lines: {} };
-SCRIPT.forEach((c, ci) => c.beats.forEach((b, bi) => {
-  splitSentences(b.vo).forEach((text, si) => {
-    const { words, durMs } = estWords(text);
-    manifest.lines[`${ci}-${bi}-${si}`] = { key: `s-${ci}-${bi}-${si}`, durationMs: durMs, words };
-  });
-}));
+if (!manifest.lines || !Object.keys(manifest.lines).length) {
+  function estWords(text) {
+    const words = text.split(/\s+/).filter(Boolean);
+    const out = []; let t = 0;
+    for (const w of words) { const d = Math.min(650, 180 + w.length * 38); out.push({ t: Math.round(t), d: Math.round(d), w }); t += d + 45; }
+    return { words: out, durMs: Math.round(t) };
+  }
+  SCRIPT.forEach((c, ci) => c.beats.forEach((b, bi) => {
+    splitSentences(b.vo).forEach((text, si) => {
+      const { words, durMs } = estWords(text);
+      manifest.lines[`${ci}-${bi}-${si}`] = { key: `s-${ci}-${bi}-${si}`, durationMs: durMs, words };
+    });
+  }));
+}
 const FPS = Number(arg('fps', 30));
 const tl = buildTimeline(manifest, FPS);
 console.log(`timeline ${(tl.durationMs / 60000).toFixed(2)} min · ${tl.beats.length} beats`);
@@ -130,3 +151,21 @@ for (let t = start; t < end; t += 1000 / FPS) {
 proc.stdin.end();
 await new Promise((r) => proc.on('close', r));
 console.log(`done: ${n} frames → ${out} (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
+
+// 5. U9 — AUDIO MUX (the headless cut is upload-ready, no manual editing):
+//    build the repo's own voice+bed master (tools/build_voice.cjs: real TTS
+//    clips at their sentence startMs + the sf2 bed loops at 0.18 under
+//    speech), then mux it onto the video without re-encoding.
+if (flag('audio') && fs.existsSync(path.join(REPO, '.render-assets', 'tts'))) {
+  const wav = path.join(path.dirname(path.resolve(out)), 'audio-mix.wav');
+  execSync(`node ${JSON.stringify(path.join(REPO, 'tools', 'build_voice.cjs'))}`,
+    { stdio: 'inherit', cwd: REPO, env: { ...process.env, REPO, OUT: wav, FFMPEG_PATH: ff } });
+  const muxed = out.replace(/\.mp4$/, '') + '-vo.mp4';
+  execSync(`${JSON.stringify(ff)} -y -i ${JSON.stringify(out)} -i ${JSON.stringify(wav)} ` +
+    `-c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart ${JSON.stringify(muxed)}`,
+    { stdio: ['ignore', 'inherit', 'inherit'] });
+  fs.renameSync(muxed, out);
+  console.log(`audio muxed from ${wav} → ${out}`);
+} else if (flag('audio')) {
+  console.log('WARNING: --audio requested but no TTS cache found (.render-assets/tts) — shipping silent video');
+}

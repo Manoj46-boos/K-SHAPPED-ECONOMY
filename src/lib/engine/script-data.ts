@@ -210,7 +210,7 @@ export const SCRIPT: ChapterSpec[] = [
             // rows, and the crossing pill moves ABOVE its dot.
             { at: 11, label: 'low · March', tone: 'down', dy: 40 },
             { at: 20, label: 'crosses 30,000 · June', tone: 'gold', dy: -46 },
-            { at: 30, label: '+30% in ~10 weeks', tone: 'up', dy: -70 },
+            { at: 30, label: '+30% in ~10 weeks', tone: 'up', dy: -110, dx: -430 }, // V3b: reviewer geometry — the pill's right edge must clear x<484 (needs dx <= -384)
           ],
           peakBand: { from: 26, to: 40, label: 'all-time-high zone' },
         }),
@@ -738,7 +738,7 @@ export const SCRIPT: ChapterSpec[] = [
             // frame edge under the hero camera (175px deep). These are
             // glance teasers (the full sentences ride the VO); the trimmed
             // forms keep the meaning and fit the camera-safe 1590px row.
-            'degree-holders: still meaningfully lower unemp',
+            'degree-holders: still meaningfully lower unemployment',
             'direction of travel: flipped toward the desk job',
           ],
         }),

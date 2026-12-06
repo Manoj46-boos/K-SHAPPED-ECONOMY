@@ -991,7 +991,11 @@ function drawFrame(ctx, tl, tMs, opts) {
     {
         const firstBeatOfChapter = tl.beats.find((b) => b.chapter === beat.chapter);
         if (firstBeatOfChapter && beat.beatIndex === firstBeatOfChapter.beatIndex) {
-            (0, effects_1.chapterAccent)(ctx, 1920, 1080, t, chapterTone);
+            // V3 PATCH (verified on the cold-open / quoteCard / twist renders): the
+            // in-scene accent object drew a stray pale-gold K outline in the frame
+            // corner on every chapter's first beat — readable as a rendering
+            // artifact, never as design. The accent lives on the chapter card only.
+            void effects_1.chapterAccent;
         }
     }
     // B19 (Visual Quality Audit — THE TEXTURE STACK NEVER COMMITS): the
@@ -1349,7 +1353,10 @@ function drawFrame(ctx, tl, tMs, opts) {
     // gold K mark, and the two-number hook the script opens on — the
     // thumbnail-grade image the feed tests reward. The CLOSE keeps the ink
     // fade (the film ends to black, the standard sign-off).
-    const fadeIn = 1 - (0, easing_1.clamp01)(t / 320);
+    // U11 (feed-scale identity pack): the brand plate holds SOLID through the
+    // feed's first 600ms and releases over the next 300 — a hold-then-release
+    // (the old linear ramp read as a half-ghost double-exposure mid-ramp).
+    const fadeIn = 1 - (0, easing_1.clamp01)((t - 600) / 300);
     const fadeOut = (0, easing_1.clamp01)((t - (tl.durationMs - 1100)) / 1100);
     if (fadeOut > 0.001) {
         ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, fadeOut);

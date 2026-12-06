@@ -430,7 +430,9 @@ export function stampCardScene(g: SceneCtx): void {
     // below it dead) to cy+180 with its own fade-in clock — it fills the
     // pre-host gap; the checkmark keeps its position (outside the word).
     setFont(ctx, 40, 600);
-    ctx.fillStyle = PALETTE.inkSoft;
+    // V3 PATCH (verified): the verdict sub-line drew inkSoft and washed to a
+    // ghost on the toned plate — the frame's second read now draws in ink.
+    ctx.fillStyle = PALETTE.ink;
     ctx.fillText(s.sub as string, cx, cy + 180);
     ctx.restore();
     // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
@@ -465,8 +467,10 @@ export function stampCardScene(g: SceneCtx): void {
         ctx.fillStyle = PALETTE.up;
         ctx.textAlign = 'left';
         ctx.fillText(chip.big, chx + 30, chy + 52);
-        setFont(ctx, 30, 600);
-        ctx.fillStyle = PALETTE.inkSoft;
+        // V3b PATCH: 30/inkSoft -> 34/ink — the verdict chip's second read
+        // no longer washes on the toned plate.
+        setFont(ctx, 34, 600);
+        ctx.fillStyle = PALETTE.ink;
         ctx.fillText(chip.label, chx + 30 + bw + 24, chy + 47);
         ctx.restore();
       }
@@ -942,9 +946,9 @@ export function takeawaysScene(g: SceneCtx): void {
     const pts = (s.points as string[]) || [];
     const dn = s.dataNumber as { big: string; sub: string } | undefined;
     const titleLines = wrapText(ctx, s.title as string, cw - 260, 44, 700);
-    const pointLines = pts.map((pt) => wrapText(ctx, pt, cw - 260, 30, 600));
+    const pointLines = pts.map((pt) => wrapText(ctx, pt, cw - 260, 34, 600)); // V3b: 30 -> 34 — the card's own READ floor
     let ptGap = 36;
-    let lineStep = 40;
+    let lineStep = 44; // V3b: 40 -> 44 with the 34px points
     const stackH = (gap: number, step: number): number =>
       182 + titleLines.length * 56 +
       pointLines.reduce((a, ls) => a + ls.length * step, 0) +

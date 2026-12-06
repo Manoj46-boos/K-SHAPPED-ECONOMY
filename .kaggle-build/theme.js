@@ -532,7 +532,12 @@ function roomInk() {
     if (roomLook !== 'lab') {
         return { ink: exports.PALETTE.ink, inkSoft: exports.PALETTE.inkSoft, inkFaint: exports.PALETTE.inkFaint };
     }
-    return { ink: '#F2EFE4', inkSoft: 'rgba(242, 239, 228, 0.82)', inkFaint: 'rgba(242, 239, 228, 0.55)' };
+    // V3 PATCH (ink parity, verified on render): the lab plate composites at
+    // only 0.32 multiply and lands ~205 luminance — IVORY reading ink on it sat
+    // under 1.4:1, so every sceneTitle, axis label and bar label washed out at
+    // 1080p and vanished at the 320 feed. The lab look keeps the teal plate but
+    // reads in the studio's own dark ink (one ink language, every room).
+    return { ink: exports.PALETTE.ink, inkSoft: exports.PALETTE.inkSoft, inkFaint: exports.PALETTE.inkFaint };
 }
 // ── B-TRACK: THE FILM'S LINE-WEIGHT TABLE (one law, every frame) ────────────
 // Today the same frame draws 6.5, 7, 9 and 12px rules. The table is the law:
