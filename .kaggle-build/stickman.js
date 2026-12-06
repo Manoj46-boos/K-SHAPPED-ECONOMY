@@ -63,6 +63,11 @@ exports.POSES = {
     talkA: { ...base(), lAU: -18, lAL: -14, rAU: 34, rAL: 46, smile: 0.3, lean: 3, lLU: -7, rLU: 9, rLL: 5 },
     talkB: { ...base(), rAU: 39, rAL: 84, lAU: -13, lAL: -10, smile: 0.25, lean: -2, lLU: -8, lLL: 4, rLU: 6 },
     talkC: { ...base(), lAU: -26, lAL: -36, rAU: 69, rAL: 90, smile: 0.3, lean: 4, lLU: -8, rLU: 9, rLL: 6 },
+    // A10/U-08: the fourth sentence verb — a committed weight shift (pelvis
+    // tilt 14, lean 7) with the near arm OPEN HIGH and the far arm low:
+    // a new silhouette class so parked data scenes change body shape, not
+    // just arm angles.
+    talkD: { ...base(), lAU: -34, lAL: -20, rAU: 62, rAL: 110, smile: 0.35, lean: 7, pelvisTilt: 14, lLU: -9, rLU: 12, rLL: 8, headTilt: -3 },
     // PHASE-1 (100-judge report §11 Phase 1): pointR/pointL raise the dedicated
     // POINT glyph — the mitten with one extended index finger; present presents
     // with the plain mitten (the splay-fan palm is retired).
@@ -284,7 +289,7 @@ class Stickman {
                     ? ['talkA', 'pointR', 'present', 'count2', 'pointR', 'talkB', 'count1']
                     : opts.pointBias === 'left'
                         ? ['talkB', 'pointL', 'present', 'count2', 'pointL', 'talkA', 'count1']
-                        : ['talkA', 'talkB', 'present', 'count2', 'pointR', 'count3', 'talkC'];
+                        : ['talkA', 'talkB', 'talkD', 'present', 'count2', 'pointR', 'count3', 'talkC'];
                 const pick = (id) => exports.POSES[list[Math.min(list.length - 1, Math.floor((0, easing_1.hashStr)(id) * list.length))]];
                 const cyc = pick(opts.sentenceId);
                 const prevPose = pick(opts.prevSentenceId ?? opts.sentenceId);
@@ -502,7 +507,7 @@ class Stickman {
             else {
                 // legacy fallback (no sentence data — e.g. the shorts cutter):
                 // the PANEL-12 spring cycle among the three open poses
-                const cyc = ['talkA', 'talkB', 'talkC'];
+                const cyc = ['talkA', 'talkB', 'talkC', 'talkD'];
                 const raw = t / 2900 + seed;
                 const idx = ((Math.floor(raw) % 3) + 3) % 3;
                 const phT = raw - Math.floor(raw);

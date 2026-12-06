@@ -397,7 +397,12 @@ tone = 'up' // P1-2: the incoming chapter's room
     // 04 flush-cut by the frame edge (gold ink measured in rows 0-6). The
     // baseline moves to 0.335H (cap top ~0.04H, 43px of air) and the safe
     // area is asserted below: the numeral's ink must start below y 12.
-    ctx.fillText(String(index).padStart(2, '0'), W / 2, H * 0.335);
+    // A6.7 (visual review round 3 — THE WIPE DODGES ITS OWN CARD): the K-wipe
+    // stroke swept straight over the big numeral mid-arrival. The numeral
+    // now steps +90px ahead of the sweep and eases back once the stroke
+    // passes (420-1100ms window) — the transition never plates its card.
+    const wipeDodge = 90 * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(t / 420)) * (1 - (0, easing_1.easeInOutSine)((0, easing_1.clamp01)((t - 700) / 400)));
+    ctx.fillText(String(index).padStart(2, '0'), W / 2 + wipeDodge, H * 0.335);
     ctx.restore();
     // B6 harness-side assert: the numeral's glyph top must clear the crop.
     // (The draw is the layout contract; this guard trips a build-gate

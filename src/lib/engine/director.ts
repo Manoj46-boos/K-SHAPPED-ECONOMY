@@ -119,11 +119,21 @@ function computeGroups(tl: Timeline): Group[] {
   // exactly the reframe/reset machinery the camera grammar, exits,
   // bokeh/particle phase and reaction clock already run on at every
   // group start. Deterministic: a pure function of the timeline.
+  // A2 FIX (visual review round 3 — HOLD-CAP BY FAMILY): one 12s cap let the
+  // single-staging data rooms run 12s windows of nothing-new (magChips 12s,
+  // the gauge/odds/fund/ai tripod holds). The cap tightens where the drawer
+  // has no internal rotation: journey/twin charts re-split at 8s, the four
+  // long tripod stages at 9s, everything else keeps the 12s rhythm.
+  const capFor = (type: string): number =>
+    type === 'chartJourney' || type === 'chartTwin' ? 8000
+      : type === 'recessionGauge' || type === 'oddsSpread' || type === 'fundSplit' || type === 'aiDatacenter' ? 9000
+        : 12000;
   const SCENE_CAP_MS = 12000;
   // pass 1 — build the run of consecutive beats sharing a sceneKey,
   // collecting all sentence seams as candidate boundaries.
   let i = 0;
   while (i < tl.beats.length) {
+    const capOf = capFor(String(tl.beats[i].beat.scene.type ?? ''));
     const key = tl.beats[i].beat.scene.sceneKey;
     let end = i;
     while (end + 1 < tl.beats.length && tl.beats[end + 1].beat.scene.sceneKey === key) end++;
@@ -143,7 +153,7 @@ function computeGroups(tl: Timeline): Group[] {
     for (let b = i; b <= end; b++) {
       const beat = tl.beats[b];
       seams.push(beat.startMs);
-      if (beat.endMs - beat.startMs > SCENE_CAP_MS) {
+      if (beat.endMs - beat.startMs > capOf) {
         // long beat: its sentence starts are the inner seams (skip the
         // first — it is beat.startMs, already pushed)
         for (const s of beat.sentences.slice(1)) {
@@ -170,11 +180,11 @@ function computeGroups(tl: Timeline): Group[] {
       let gTo = gFrom;
       for (let si = 0; si < seams.length; si++) {
         const cand = seams[si];
-        if (cand > gFrom && cand - gFrom <= SCENE_CAP_MS) {
+        if (cand > gFrom && cand - gFrom <= capOf) {
           gTo = cand;
         }
       }
-      if (runEnd - gFrom <= SCENE_CAP_MS) {
+      if (runEnd - gFrom <= capOf) {
         gTo = runEnd; // the whole tail fits
       }
       if (gTo <= gFrom) {
@@ -363,7 +373,8 @@ function cameraV2(
   //   HOST/editorial — keeps the breathing zoom (the house grammar).
   const isStat =
     sceneType === 'statCards' || sceneType === 'recessionGauge' ||
-    sceneType === 'pieChart' || sceneType === 'dotGrid' || sceneType === 'fundSplit';
+    sceneType === 'pieChart' || sceneType === 'dotGrid' || sceneType === 'fundSplit' ||
+    sceneType === 'oddsSpread' || sceneType === 'aiDatacenter';
   const isStatement = sceneType === 'bigText' || sceneType === 'stampCard';
   const isJourney = sceneType === 'chartJourney' || sceneType === 'chartTwin';
   let camScale: number;
@@ -419,7 +430,10 @@ function cameraV2(
   // sine from returning to its start inside a 10s sample gap. The stat
   // and statement floors rise with it (0.25→0.32, 0.10→0.14) — even the
   // tripod rooms breathe; the number still owns the frame.
-  const driftK = isStat ? 0.32 : isStatement ? 0.14 : 1;
+  // A10/U-08 FIX (visual review round 3 — THE MOTION BUDGET GOES TO THE HOLDS):
+  // the tripod rooms' drift floor rises 0.32 -> 0.5 (26/15px at 320 — clearly
+  // breathing) while staying under the number-first amplitudes.
+  const driftK = isStat ? 0.5 : isStatement ? 0.14 : 1;
   // M2 (market review §2 — THE PARKED CAMERA): the drift's PERIODS tighten
   // (7300/9100 → 6100/7600ms) so the sine no longer returns to its start
   // inside a 10s sample gap — the parked-frame read dies via the phase,
@@ -568,7 +582,8 @@ function cameraV2(
       // first cut). The reframe SKIPS reaction windows — one operator
       // event at a time; stacking the re-frame onto the reaction push was
       // the exact 'two systems fighting' failure the U10 retirement named.
-      camX += dir * (isStat ? 55 : 18) * e;
+      const wideAmp = sceneType === 'oddsSpread' ? 40 : sceneType === 'aiDatacenter' ? 45 : 55;
+      camX += dir * (isStat ? wideAmp : 18) * e;
       camScale *= 1 + (isStat ? 0.02 : 0.008) * e;
     }
   }
@@ -889,6 +904,7 @@ export function drawFrame(
     beatP: clamp01(bt / beatDur),
     s: sceneProps,
     beat: beat.beat,
+    beatIdx: tl.beats.indexOf(beat),
     speaking,
     wordTimes,
     wordTexts,
@@ -1350,9 +1366,9 @@ export function drawFrame(
     // the sum stops reading as a dirty lower third).
     const grainAlpha =
       ['host', 'divergeK', 'channelIntro', 'recapSplit', 'paradoxResolve',
-       'ownerWorker', 'endScreen', 'commentPrompt', 'takeaways'].includes(sceneType) ? 0.14
-      : sceneType === 'bigText' || sceneType === 'stampCard' ? 0.10
-      : 0.16;
+       'ownerWorker', 'endScreen', 'commentPrompt', 'takeaways'].includes(sceneType) ? 0.12
+      : sceneType === 'bigText' || sceneType === 'stampCard' ? 0.08
+      : 0.11; // A9: the data-room register lightens — beige-fatigue dies
     drawGrain(ctx, W, H, grainAlpha, t);
   }
   // B15 (MINT MONOTONY): the mint rooms carry the mud complaint — the
@@ -1363,7 +1379,7 @@ export function drawFrame(
   // into the grey-sage fog after the transcode; strengths step down with it
   // (mint 0.22 → 0.16, gold/coral 0.30 → 0.22) — the cinematic focus read
   // survives, the mottling does not.
-  lightVignette(ctx, W, H, [0, 1, 4, 5, 6, 7].includes(beat.chapter) ? 0.16 : 0.22);
+  lightVignette(ctx, W, H, [0, 1, 4, 5, 6, 7].includes(beat.chapter) ? 0.13 : 0.17); // A9
 
   // global fades: from the brand plate at start, to ink at end
   // P1-8 (report §12.8): the cold-open white fade 600ms → 180ms.

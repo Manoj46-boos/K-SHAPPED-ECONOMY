@@ -56,7 +56,14 @@ for (const [f, fam, w] of [
 globalThis.document = { createElement: () => createCanvas(192, 192) };
 globalThis.OffscreenCanvas = class { constructor(w, h) { return createCanvas(w, h); } };
 
-const req = (m) => require(path.join(BUILD, m + '.js'));
+// A8 FIX (visual review round 3): a bare `require` identifier in an ESM
+// file is a CJS marker — combined with this file's top-level await (an ESM
+// marker) Node >= 20 refuses to even parse it (ERR_AMBIGUOUS_MODULE_SYNTAX,
+// reproduced). createRequire keeps the file clean ESM; the CJS marker note
+// below is stale but harmless.
+import { createRequire as _createRequire } from 'node:module';
+const _req = _createRequire(import.meta.url);
+const req = (m) => _req(path.join(BUILD, m + '.js'));
 const { SCRIPT } = req('script-data');
 const { splitSentences } = req('easing');
 const { buildTimeline } = req('timeline');

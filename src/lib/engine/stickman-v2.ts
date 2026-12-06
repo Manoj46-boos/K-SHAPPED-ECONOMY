@@ -1452,6 +1452,9 @@ export function drawStickmanV2(
      * on the near palm (the counting beats). Silhouette events, ledger-
      * governed like every other prop. */
     prop?: 'coffee' | 'thumb' | 'holdCard' | 'coinStack';
+    /** A5/U-07: prop scale override — a held object must be readable at its
+     *  character's staging scale (the companion's mug read as a white blob). */
+    propScale?: number;
     /** A3 (market review, defect A3): real content for the held card — the
      *  beat's OWN value + label render IN the card (the grey placeholder
      *  lines retire). Passed by scenes that know the stat they hand over. */
@@ -3014,6 +3017,7 @@ export function drawStickmanV2(
     // the second character's mug — upright regardless of arm angle
     ctx.save();
     ctx.translate(hand.ex, hand.ey + 6);
+    if (r.propScale) ctx.scale(r.propScale, r.propScale); // A5/U-07
     // cup body
     ctx.fillStyle = '#FFFFFF';
     ctx.strokeStyle = ink;

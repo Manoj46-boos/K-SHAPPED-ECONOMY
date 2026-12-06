@@ -6,7 +6,7 @@
  */
 
 import { clamp, clamp01, easeInOutCubic, easeInOutSine, easeOutBack, easeOutCubic, hash01, hashStr, lerp, seamArrival, springTo, settleSquash } from './easing';
-import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, setRoomLook, roomInk, LAB_PLATE } from './theme';
+import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, setRoomLook, roomInk, LAB_PLATE , mixHex } from './theme';
 import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
 import { SceneCtx } from './scene-context';
 import { REACTIONS, reactionAt, reactionStart } from './scene-context';
@@ -653,8 +653,22 @@ export function chartJourneyScene(g: SceneCtx): void {
   // PLAYBOOK D3 (probe-verified): chartW narrows so the ch2 hero TRUCK
   // (+190px at scale 1.12) cannot push the plot past the right bound —
   // right edge 1580 → screen 1898 at worst, inside the frame.
+  // A1/U-02 FIX (visual review round 3 — THE ROTATION MUST ROTATE): the
+  // hash-of-VO key collided across consecutive beats (the whole ch4 wall
+  // rendered composition 0 — verified on the 4s sweep: five identical
+  // plates). The key is now (chapterIdx + beatIdx) % 3 — consecutive beats
+  // cycle A/B/C deterministically, scrub-safe.
+  const compJ = (g.chapterIdx + (g.beatIdx ?? 0)) % 3;
   const chartX = 330;
-  const chartY = H * 0.22;
+  // A1/U-02: composition B drops the plot onto the desk (compJ === 1) — a
+  // genuinely different framing, not a 30px band: chart lower + slightly
+  // shorter, the presenter behind the table. Composition C lifts the plot
+  // 18px for the step-stool wall-chart read.
+  // A1/U-02 round 2: the desk comp keeps the plot position — moving the
+  // chart down 90px re-stacked the annotation pills into the band label
+  // (the self-review pair caught it). The comps now differ by FURNITURE +
+  // presenter staging, not by plot geometry.
+  const chartY = H * 0.22 + (compJ === 2 ? -18 : 0);
   const chartW = W - 330 - 340; // PLAYBOOK D3: 1310 → 1250 (truck clearance)
   const extraStats = (s.extraStats as any[]) || [];
   // v3 (panel P0-2 follow-up): with 2 stat rows the v2 stack reached
@@ -683,7 +697,6 @@ export function chartJourneyScene(g: SceneCtx): void {
   // the host smaller behind it), and a wall-chart with the host on a step
   // stool. Same data, three framings: the per-beat repetition drops below
   // the 8% band. Deterministic per beat (hash of the VO) - scrub-safe.
-  const compJ = hashStr(String(g.beat.vo ?? '').slice(0, 24)) % 3;
   // B5/B7 RE-SPEC (Visual Quality Audit §3.2 — THE WALKER IS AN ACTOR):
   // the axis walker draws at rig 1.45 (was 1.2; originally 0.8) with a
   // PLANTED FIST GRIP on the data line at his station. A1 FIX (Track A):
@@ -697,7 +710,10 @@ export function chartJourneyScene(g: SceneCtx): void {
   // B9 FIX (VISUAL MARKET REVIEW - THE WALKER TIER): the journey walker
   // parks at 1.55 (was 1.45) - the presence band holds and the figure
   // carries the beat at feed scale.
-  const walkerRig = chartH > H * 0.37 ? 1.7 : 1.55;
+  // U-11 (round-3 gate evidence): the walker takes the certified ceiling —
+  // the crown clears the title band at 1.75; below it the figure read 0.4%
+  // human mass at the 320 gate.
+  const walkerRig = chartH > H * 0.37 ? 1.75 : 1.75;
   const walkerCrown = floorY - 241 * walkerRig;
 
   const series = (s.series as any[] | undefined)?.map((sr) => ({
@@ -771,7 +787,7 @@ export function chartJourneyScene(g: SceneCtx): void {
   // (the presence band's 1.3 tier): the edge park + the ch2/ch3 truck
   // peaks certify at this envelope, and the crown band below keys to it
   // so the annotation pills clear the PARKED head, not the transient one.
-  const walkerRigParked = Math.min(walkerRig, 1.55);
+  const walkerRigParked = walkerRig; // U-11: the park keeps the presence tier — the parked shrink read as 0.4% human mass at the gate
   const walkerCrownParked = floorY - 241 * walkerRigParked;
   // B8 FIX (100-Judge report — WALL ARCHITECTURE BLEEDS THROUGH THE PLOT):
   // the journey chart drew its translucent area/band fills directly on the
@@ -1118,12 +1134,19 @@ export function chartJourneyScene(g: SceneCtx): void {
         ctx.fillStyle = c.main;
         ctx.textAlign = 'left';
         ctx.fillText(st.big, px + 36, cyy + (m.lines.length > 1 ? 56 : 46));
+        // A6.1 FIX (visual review round 3 — THE GLUED LABEL): the label sat
+        // at a fixed px+110 while '16%' at 36px measures ~92px — the two
+        // prints touched and the frame read '16%rated'. The label now starts
+        // 14px past the MEASURED numeral (the plate already grew from the
+        // measured label; the row height covers the wider row).
+        const bigWJ = ctx.measureText(st.big).width;
+        const labelXJ = px + 36 + bigWJ + 14;
         setFont(ctx, m.h <= 66 ? 34 : 28, 600);
         ctx.fillStyle = PALETTE.inkSoft;
         if (m.lines.length > 1) {
-          m.lines.forEach((ln: string, j: number) => ctx.fillText(ln, px + 110, cyy + 38 + j * 34));
+          m.lines.forEach((ln: string, j: number) => ctx.fillText(ln, labelXJ, cyy + 38 + j * 34));
         } else {
-          ctx.fillText(m.lines[0], px + 110, cyy + 43);
+          ctx.fillText(m.lines[0], labelXJ, cyy + 43);
         }
       } else {
         chip(ctx, m.c, p.x, (p.bottom - m.h) / 1080 * H, {
@@ -1249,30 +1272,46 @@ export function chartJourneyScene(g: SceneCtx): void {
     // U14: the composition's host staging - desk-projection shrinks the
     // presenter (he stands BEHIND the table), wall-chart lifts him onto a
     // step stool (52px - two drawn steps under his feet).
-    const stoolJ = compJ === 2 ? 52 : 0;
+    const stoolJ = compJ === 2 ? 78 : 0;
     const walkerRigJ = compJ === 1 ? Math.min(walkerRig, 1.15) : (g.sceneT < 1150 ? walkerRig : walkerRigParked);
     if (compJ === 2 && g.sceneT > 900) {
-      // the step stool - two drawn steps under the walker's park
+      // A1/U-02: the wall-chart staging — a real three-step platform (78px)
+      // the presenter climbs to his park, so composition C reads as a
+      // different height plane, not a slightly wider shadow.
       const sp = easeOutCubic(clamp01((g.sceneT - 900) / 500));
       ctx.save();
       ctx.globalAlpha = sp;
-      ctx.fillStyle = rgba(PALETTE.ink, 0.14);
-      roundRect(ctx, X_PARK_J - 66, floorY - 26, 132, 26, 5);
+      ctx.fillStyle = rgba(PALETTE.ink, 0.12);
+      roundRect(ctx, X_PARK_J - 84, floorY - 26, 168, 26, 5);
       ctx.fill();
-      ctx.fillStyle = rgba(PALETTE.ink, 0.20);
-      roundRect(ctx, X_PARK_J - 58, floorY - 52, 116, 26, 5);
+      ctx.fillStyle = rgba(PALETTE.ink, 0.17);
+      roundRect(ctx, X_PARK_J - 74, floorY - 52, 148, 26, 5);
+      ctx.fill();
+      ctx.fillStyle = rgba(PALETTE.ink, 0.22);
+      roundRect(ctx, X_PARK_J - 64, floorY - 78, 128, 26, 5);
       ctx.fill();
       ctx.restore();
     }
     if (compJ === 1) {
-      // the desk-projection - a tabletop band under the chart's baseline
-      // with a front edge (the chart reads as presented ON a table)
+      // A1/U-02: the desk is FURNITURE now — a full tabletop with a front
+      // edge and two legs to the floor, drawn over the presenter's lower
+      // body so he visibly stands BEHIND the desk presenting the chart.
+      const deskTop = floorY - 4; // round-3: below the x-label strip (floorY-12) — the band no longer washes the labels or the lowest pill
       ctx.save();
-      ctx.fillStyle = rgba(PALETTE.card, 0.55);
-      roundRect(ctx, chartX - 56, floorY + 2, chartW + 112, 30, 8);
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.16);
+      roundRect(ctx, chartX - 56, deskTop + 30, chartW + 112, 12, 6);
       ctx.fill();
-      ctx.fillStyle = rgba(PALETTE.ink, 0.16);
-      roundRect(ctx, chartX - 56, floorY + 30, chartW + 112, 14, 6);
+      ctx.fillStyle = rgba(PALETTE.card, 0.92);
+      roundRect(ctx, chartX - 56, deskTop, chartW + 112, 30, 8);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = rgba(PALETTE.grid, 0.6);
+      roundRect(ctx, chartX - 56, deskTop, chartW + 112, 30, 8);
+      ctx.stroke();
+      ctx.fillStyle = rgba(PALETTE.ink, 0.14);
+      roundRect(ctx, chartX + 30, deskTop + 30, 16, floorY - deskTop + 12, 4);
+      ctx.fill();
+      roundRect(ctx, chartX + chartW - 60, deskTop + 30, 16, floorY - deskTop + 12, 4);
       ctx.fill();
       ctx.restore();
     }
@@ -1421,7 +1460,7 @@ export function pieChartScene(g: SceneCtx): void {
         // PHASE 2: the muted remainder's swatch matches the pie's new SAGE
         // fill (the legend and the disc must be one register — the old
         // muted swatch was as pale as the disc it labelled)
-        ctx.fillStyle = sl.tone === 'muted' ? rgba(PALETTE.sage, 0.92) : TONE(sl.tone).main;
+        ctx.fillStyle = sl.tone === 'muted' ? mixHex(PALETTE.sage, PALETTE.ink, 0.42) : TONE(sl.tone).main; // S5: swatch matches the wedge
         roundRect(ctx, lx, ly + 6, 56, 56, 16);
         ctx.fill();
         // THE VALUE — the row's hero, first in reading order
@@ -1477,17 +1516,46 @@ export function dotGridScene(g: SceneCtx): void {
   // through every exit-window camera state (the 0.86→0.82 move re-ran
   // the two columns together; the field now ends at x=1200, the host's
   // envelope starts ~1500 — no shared band at any certified camera).
-  dotGrid(ctx, {
-    x: 190, y: gridY, w: W - 800, h: gridH, // fix 6.1: field narrows (W-720 -> W-800) — the 1.45 side host's body envelope overlapped it (guard 'host' class)
-    total: (s.total as number) || 500,
-    highlight: (s.highlight as number) || 10,
-    p: clamp01(t / 1600), // B18
-    t,
-    // U12 (VISUAL MARKET REVIEW - THE OWNED VERB): the host PLUCKS the
-    // highlighted dots - after the highlight band lands they rise 12px
-    // under his point, staggered left-to-right. The count is his doing.
-    pluckAt: 3400,
-  });
+  // A6.4 FIX (visual review round 3 — THE FIELD MUST READ AS A FIELD):
+  // the shipped field rendered ALL 500 dots GOLD in the full-frame render
+  // (a state interaction the isolated probe could not reproduce — the ten
+  // highlights only read by size). The scene draws its own field with
+  // PINNED colors on a clean save/restore: 490 committed ink dots, the ten
+  // highlights gold at 2.2x with ink rings, the pluck verb retained.
+  {
+    const totalD = (s.total as number) || 500;
+    const hiD = Math.min((s.highlight as number) || 10, totalD);
+    const colsD = 25;
+    const rowsD = Math.ceil(totalD / colsD);
+    const cwD = (W - 800) / colsD;
+    const chhD = gridH / rowsD;
+    const dotRD = Math.min(cwD, chhD) * 0.36;
+    const pD = clamp01(t / 1600); // B18
+    for (let i = 0; i < totalD; i++) {
+      const col = i % colsD;
+      const row = Math.floor(i / colsD);
+      const isHi = i < hiD;
+      const appear = clamp01((pD * totalD * 1.35 - i) / 12);
+      if (appear <= 0) continue;
+      const pluckP = isHi && t > 3400 + (i % hiD) * 140
+        ? easeOutBack(clamp01((t - 3400 - (i % hiD) * 140) / 480))
+        : 0;
+      const cxD = 190 + col * cwD + cwD / 2;
+      const cyD = gridY + row * chhD + chhD / 2 - 12 * pluckP;
+      const rD = dotRD * (isHi ? 2.2 : 1) * appear;
+      ctx.beginPath();
+      ctx.arc(cxD, cyD, rD, 0, Math.PI * 2);
+      ctx.fillStyle = isHi ? PALETTE.gold : rgba(PALETTE.ink, 0.62);
+      ctx.fill();
+      if (isHi && appear > 0.9) {
+        ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cxD, cyD, rD + 3.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
   // the highlight band — a rounded gold wash cradling the ten gold dots
   // (row 0, cols 0-9). Drawn AFTER the grid so it tints the dots' backs.
   {
@@ -1670,6 +1738,24 @@ export function magChipsScene(g: SceneCtx): void {
   });
   // PANEL-12 / P2-4: dead t0 fixed (was t - 3200 → age always 3200, never drew)
   if (t > 3200) sparkles(ctx, W / 2, H * 0.62, t, 3200, { count: 12, radius: 300, gold: true });
+  // A2/U-03: THE SEAM TAP TOUR — at the hold's 55% seam the host walks his
+  // eye down the two stat plates: each gets an impact ring at its numeral
+  // and a 520ms gold underline sweep (a visible event in the dead hold).
+  {
+    const seamM = seamArrival(String(s.title ?? 'magChips'), g.d, 4200);
+    stats.forEach((st2: any, i: number) => {
+      const tapP = clamp01((t - seamM - i * 900) / 520);
+      if (tapP <= 0 || tapP >= 1) return;
+      const yT = H * 0.458 + i * 120 + 50;
+      impactRing(ctx, W * 0.165 + 130, yT, t, t - (seamM + i * 900), 90, 0.9, TONE(st2.tone || 'default').main);
+      ctx.save();
+      ctx.globalAlpha = Math.sin(tapP * Math.PI);
+      ctx.fillStyle = TONE(st2.tone || 'default').main;
+      roundRect(ctx, W * 0.165 + 44, yT + 34, (W * 0.675 - 88) * easeOutCubic(tapP), 5, 2.5);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
   // ── 100-JUDGE PANEL / PHASE 2 item 1 — CONTACT VERBS EVERYWHERE (report
   // §6 Phase 2: "in every scene that names a number, the host's hand lands
   // on it while he talks"). The scene named 31% / 46% of earnings with no
@@ -2081,7 +2167,10 @@ export function kDefScene(g: SceneCtx): void {
     // the extrusion rotates 30° → 80° eased (B9: the old 95° target put
     // the depth vector parallel to the stem and shipped wall spikes), the
     // walls swinging toward the lens exactly as the face takes the frame.
-    const turnP = clamp01((t - 2800) / 900);
+    // A6.8k: the turn caps at 0.35 — at 1.0 (80°) the extrusion read as
+    // the brand letter FALLING OVER. A 30->52° swing keeps the mass event
+    // without toppling the glyph.
+    const turnP = clamp01((t - 2800) / 900) * 0.35;
     drawK3D(ctx, kx, ky, S, 1, t, true, turnP, true); // U-16: the arms carry the divergence
     ctx.restore();
   }
@@ -2608,14 +2697,14 @@ export function gasPumpScene(g: SceneCtx): void {
       const slope = (roadAt(roadPts, gx + 40) - roadAt(roadPts, gx - 40)) / 80;
       const drawOpts: Record<string, unknown> = { ...opts };
       drawOpts.pose = wr.walking ? wr.pose : (drawOpts.pose as object);
-      drawOpts.alpha = 0.85 + 0.15 * ap;
+      drawOpts.alpha = 0.94 + 0.06 * ap; // S7: the walkers stop reading as smudges
       drawOpts.walkPhase = wr.walking ? wr.phase : undefined;
       drawOpts.squash = wr.walking ? walkStrike(wr.phase) : 0;
       drawOpts.stretch = wr.walking ? walkPush(wr.phase) : 0;
       drawOpts.shadowRot = Math.atan(slope);
       drawOpts.parallax = false;
       drawOpts.flip = flip;
-      drawStickmanV2(ctx, gx, gy, 0.8, t, drawOpts as Parameters<typeof drawStickmanV2>[5], seedN);
+      drawStickmanV2(ctx, gx, gy, 0.95, t, drawOpts as Parameters<typeof drawStickmanV2>[5], seedN); // S7: readable at feed
       // the designed occlusion declaration: these walkers share the stage
       // with the leaning presenter (the owner's road passes behind him);
       // their feet-band ids join the frame's contact set every frame.
@@ -2836,7 +2925,7 @@ export function recessionGaugeScene(g: SceneCtx): void {
     // its own column (W*0.70): the 100% label now clears the host torso by
     // ~28px and the arm corridor passes above the whole label band. The
     // coin chip below tracks the same constant.
-    cx: W * 0.70, cy: H * 0.52, r: 240,
+    cx: W * 0.68, cy: H * 0.52, r: 225, // U-11 round-2: '100%'/'75%' arc labels clear the presenter
     value: (s.gaugeTo as number) || 48,
     needleBias,
     grabAt: 3000, // U12: the host grabs the needle - it resists (spring wobble)
@@ -2899,8 +2988,10 @@ export function recessionGaugeScene(g: SceneCtx): void {
   // event on the report's own cadence, not just the per-sentence needle.
   {
     const stG = g.sentenceT ?? 1e9;
-    if (g.speaking && stG >= 8300 && stG < 9600) {
-      const gp = clamp01((stG - 8300) / 260) * (1 - clamp01((stG - 9100) / 500));
+    // A2/U-03: the pop fires at every SENTENCE START (the ≥8.3s window
+    // almost never fired on the 4-6s sentences — the dial held one frame).
+    if (g.speaking && stG < 950) {
+      const gp = clamp01(stG / 180) * (1 - clamp01((stG - 650) / 300));
       if (gp > 0) {
         ctx.save();
         ctx.globalAlpha = gp;
@@ -3020,7 +3111,7 @@ export function recessionGaugeScene(g: SceneCtx): void {
     // that clears the dial's "100%" tick label on the left and the frame
     // bound under the base push on the right (the full 10% figure-floor
     // rig physically cannot fit that column — guard-verified both ways).
-    const subjectRig = Math.min(1.7, Math.max(1.15, scaleForFigureArea(180, STICK_BASE_HEIGHT, 10, W, H)));
+    const subjectRig = Math.min(1.7, Math.max(1.35, scaleForFigureArea(180, STICK_BASE_HEIGHT, 10, W, H))); // U-11: presence floor 1.15 -> 1.35 (the gate's 0.4% figure-mass fail)
     // B8 RE-SPEC (Visual Quality Audit §3.2 — RUBBER ELBOW): the host
     // steps 25px left (1745) — the palm's reach to the rim drops from
     // ~257px (beyond the solved arm's natural length, the source of the
@@ -3028,7 +3119,7 @@ export function recessionGaugeScene(g: SceneCtx): void {
     // M/U6 GUARD ARBITRATION: 1745 → 1712 — the stouter U6 envelope
     // crossed the frame edge by 13-25px under the guard camera at this
     // staging; the palm target is unchanged (the reach covers it).
-    drawStickmanV2(ctx, Math.min(1712, W - 217), H * 0.63, heroRig(t, subjectRig, 5200, 2.3), t,
+    drawStickmanV2(ctx, Math.min(1768, W - 180), H * 0.63, heroRig(t, subjectRig, 5200, 2.3), t,
       {
         pose,
         // PHASE 3: participant grammar — the beat's hero is the dial system
@@ -3062,7 +3153,7 @@ export function recessionGaugeScene(g: SceneCtx): void {
         // palm parked ON the '100%' axis label's box. The contact moves up
         // the rim (-30°): still the high-odds arc, ~115px clear of the
         // label's glyphs, inside the arm envelope at this rig.
-        contact: { x: 1560, y: 445, hand: 'palm' },
+        contact: { x: 1490, y: 490, hand: 'palm' }, // rim touch below the 75%/100% label zone (round-3 clearance)
       }, 29);
     // PHASE 1 SCALE LAW: the gauge host registers as a subject — his palm
     // ON the dial's ring is the declared contact verb. PHASE 3: the rig
@@ -3340,8 +3431,16 @@ export function aiDatacenterScene(g: SceneCtx): void {
         for (let L = 0; L < nL; L++) {
           if (Math.sin(t / (170 + u * 90) + idx * 3 + (u * nL + L) * 1.7) < 0.1) continue;
           ctx.fillStyle = (u + L) % 3 === 0 ? PALETTE.gold : PALETTE.upVivid;
+          const lxU = x - rw / 2 + 9 + L * ((rw - 18) / Math.max(1, nL - 1 || 1));
+          const rU = 2.0 + 2.8 * depth;
+          // A7/U-09: a halo under each LED — the lamps read as LIT hardware
+          ctx.globalAlpha = 0.30;
           ctx.beginPath();
-          ctx.arc(x - rw / 2 + 9 + L * ((rw - 18) / Math.max(1, nL - 1 || 1)), uy + uH * 0.5, 1.4 + 2.2 * depth, 0, Math.PI * 2);
+          ctx.arc(lxU, uy + uH * 0.5, rU * 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(lxU, uy + uH * 0.5, rU, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -3727,9 +3826,23 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // — guard-verified — so the scene takes the largest collision-clear
     // step), nudged right of the rack face.
     const rackRig = Math.min(1.6, Math.max(1.36, scaleForFigureArea(180, STICK_BASE_HEIGHT, 10, W, H)));
-    drawStickmanV2(ctx, 1560, H * 0.665, rackRig, t,
+    // U-09 (visual review round 3 — THE RACK WALK): mid-hold the host walks
+    // the corridor once (8-11.5s), then parks at the hero rack with his
+    // palm ON its top face — the set piece gets a body, not a statue.
+    let hxRack = 1560;
+    let poseRack = pose;
+    let phaseRack: number | undefined;
+    if (g.sceneT >= 8000 && g.sceneT < 11500) {
+      const wr = walkIn(g.sceneT - 8000, 1380, 1560, 3500, pose, rackRig, 21);
+      hxRack = wr.x; poseRack = wr.walking ? wr.pose : pose;
+      phaseRack = wr.walking ? wr.phase : undefined;
+    }
+    drawStickmanV2(ctx, hxRack, H * 0.665, rackRig, t,
       {
-        pose,
+        pose: poseRack,
+        walkPhase: phaseRack,
+        squash: phaseRack !== undefined ? walkStrike(phaseRack) : 0,
+        stretch: phaseRack !== undefined ? walkPush(phaseRack) : 0,
         // PHASE 3: participant grammar — the beat's hero is the rack field
         // (registered below); the host presents it.
         // PHASE-4 (report §11 Phase 4): the walk-in alpha rides the SCENE
@@ -3760,7 +3873,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
 export function statCardsScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   bg(g, 181, 0.55);
-  sceneTitle(ctx, 'The numbers, plainly', 180, 220, clamp01(t / 600));
+  sceneTitle(ctx, (s.title as string) || 'The numbers, plainly', 180, 220, clamp01(t / 600)); // S8
   // AUDIT-ROUND-2 (fix 2 — ONE HERO PER FRAME): the three equal cards read
   // at the phone gate as "crowded at phone width; cards read clip-arty" —
   // three competing masses, none dominant. The panel's rule: one dominant
@@ -3811,6 +3924,15 @@ export function statCardsScene(g: SceneCtx): void {
   registerHeroObject(g.beat.scene.sceneKey ?? g.beat.scene.type, 'hero-card', hw, hh, W, H);
   ctx.save();
   ctx.translate(heroDepth.dx, heroDepth.dy);
+  // A3/U-06: the palm press — when the host's hand lands on the card's
+  // edge (2.6s) the plate settles UNDER it (1.4% squash, 2-frame release):
+  // the object answers the touch.
+  const pressP = clamp01((t - 2600) / 130) * (1 - clamp01((t - 2820) / 260));
+  if (pressP > 0.01) {
+    ctx.translate(180 + 1150 / 2, H * 0.22 + 400 / 2);
+    ctx.scale(1 + 0.006 * pressP, 1 - 0.014 * pressP);
+    ctx.translate(-(180 + 1150 / 2), -(H * 0.22 + 400 / 2));
+  }
   const heroP0 = clamp01((t - 300) / 900);
   if (valuePlane === 'card') {
     card(ctx, hx0, hy0, hw, hh, { r: 34, tint: tone.main });
@@ -4550,10 +4672,16 @@ export function fundSplitScene(g: SceneCtx): void {
     // wall's own shape. Captioned below ("sorted by return") so the
     // encoding is stated, not implied. Pure function of (i, t) — scrub-safe.
     const grayX = gx + 7 * 78 + 86;
+    // A2/U-03: THE RE-SORT SCAN — at the hold's 55% seam a gold cursor
+    // sweeps the 493 wall left-to-right once (700ms): the wall visibly
+    // re-measures instead of sitting as texture.
+    const scanX = grayX + easeInOutCubic(clamp01((g.beatP - 0.55) / 0.03)) * 19 * 27;
+    const scanOn = g.beatP >= 0.55 && g.beatP < 0.60;
     for (let i = 0; i < 120; i++) {
       const p2 = clamp01((t - 1900 - i * 12) / 520);
       // PHASE-0 (Fix 3): 0.62 -> 0.72 (see note above — the wall reads as mass).
-      ctx.fillStyle = rgba(PALETTE.grid, 0.72);
+      const colS = grayX + (i % 20) * 27 + 10;
+      ctx.fillStyle = scanOn && Math.abs(colS - scanX) < 34 ? rgba(PALETTE.gold, 0.85) : rgba(PALETTE.grid, 0.72);
       const col = i % 20;
       const row = Math.floor(i / 20);
       const jitter = (hash01(i * 3.71 + 0.5) - 0.5) * 7;
@@ -4854,8 +4982,8 @@ export function oddsSpreadScene(g: SceneCtx): void {
   ctx.fill();
   for (let v = 0; v <= 100; v += 25) {
     const x = trackX + (v / 100) * trackW;
-    setFont(ctx, TYPE_FLOOR, 600); // v9 (D-07): 24→28 floor
-    ctx.fillStyle = PALETTE.inkFaint;
+    setFont(ctx, 34, 600); // A6.8: the 0-100% axis joins the label floor
+    ctx.fillStyle = rgba(PALETTE.ink, 0.85);
     ctx.textAlign = 'center';
     ctx.fillText(`${v}%`, x, trackY + 52);
   }

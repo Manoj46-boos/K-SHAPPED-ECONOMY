@@ -96,15 +96,20 @@ function lineChart(ctx, opts) {
     // full-body envelope must never plate the data area (the chartJourney
     // host stood on the plot's right margin before the chart narrowed).
     (0, collision_1.registerRect)(`lineChart:plot@${Math.round(x)}`, x, y, w, h + 8);
-    // x-axis time labels (PANEL-9 R2) — drawn FIRST so gridlines/area/lines
-    // all sit above them; bottom-anchored under the plot area.
+    // x-axis time labels (PANEL-9 R2) — positions computed first, PAINTED
+    // above the data layers (see the second pass before the annotations).
+    let axSizeTop = Math.round(theme_1.TYPE_FLOOR);
+    let axWeightTop = 400;
+    const drawnXLabels = [];
     if (opts.xLabels && opts.xLabels.length) {
         const lastX = series[0].points[series[0].points.length - 1][0] || 1;
         // Fix 5.7: the feed-scale axis — one size/weight/tone for both axes
         const axScale = opts.axisScale ?? 1;
         const axSize = Math.round(theme_1.TYPE_FLOOR * axScale);
         const axWeight = opts.axisWeight ?? 400;
-        const axColor = opts.axisColor ?? (0, theme_1.roomInk)().inkFaint;
+        axSizeTop = axSize;
+        axWeightTop = axWeight;
+        const axColor = opts.axisColor ?? (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.78); // A6.2: committed ink — inkFaint was ghost-on-cream
         ctx.save();
         (0, theme_1.setFont)(ctx, axSize, axWeight); // v9 (D-07): 24→28 floor
         ctx.textBaseline = 'alphabetic';
@@ -168,9 +173,10 @@ function lineChart(ctx, opts) {
             if (claimed.some(([a, b]) => lo < b && hi > a))
                 continue;
             claimed.push([lo, hi]);
-            ctx.fillStyle = axColor;
-            ctx.textAlign = xl.anchor === 'start' ? 'left' : xl.anchor === 'end' ? 'right' : 'center';
-            ctx.fillText(xl.label, lx, y + h - 12); // inside the plot band — clear of the caption zone
+            // A6.2 round-2: position recorded here; the label PAINTS after the
+            // area/line layers — the translucent mint fill was washing the ink
+            // to a ghost even after the committed-ink fix.
+            drawnXLabels.push({ lx, label: xl.label, anchor: xl.anchor });
         }
         ctx.restore();
     }
@@ -190,7 +196,7 @@ function lineChart(ctx, opts) {
         : yFormat === 'eci' ? Math.round(v).toString()
             : yFormat === 'pct' ? v.toFixed(1) + '%'
                 : yFormat === 'idx100'
-                    ? (v >= 100 ? '+' : '') + Math.round(v - 100) + '%'
+                    ? (v === 100 ? '0%' : (v >= 100 ? '+' : '') + Math.round(v - 100) + '%') // S3: the baseline tick reads '0%', not '+0%'/'00%'
                     : Math.round(v).toString();
     // collect tick values first (float-noise safe)
     const ticks = [];
@@ -218,7 +224,7 @@ function lineChart(ctx, opts) {
             // Fix 5.7: the feed-scale axis — same size/weight/tone as the x-labels
             const axScale = opts.axisScale ?? 1;
             (0, theme_1.setFont)(ctx, Math.round(theme_1.TYPE_FLOOR * axScale), opts.axisWeight ?? 400);
-            ctx.fillStyle = opts.axisColor ?? (0, theme_1.roomInk)().inkFaint;
+            ctx.fillStyle = opts.axisColor ?? (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.78); // A6.2
             ctx.fillText(label(v), x - 14 * axScale, gy);
         }
     }
@@ -553,6 +559,18 @@ function lineChart(ctx, opts) {
         }
         void si;
     });
+    // A6.2 round-2: the x-labels paint ABOVE the area/line layers (they were
+    // recorded during the first pass) — committed ink, never a ghost.
+    if (drawnXLabels.length) {
+        ctx.save();
+        (0, theme_1.setFont)(ctx, axSizeTop, axWeightTop);
+        ctx.fillStyle = (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.9);
+        for (const dl of drawnXLabels) {
+            ctx.textAlign = dl.anchor === 'start' ? 'left' : dl.anchor === 'end' ? 'right' : 'center';
+            ctx.fillText(dl.label, dl.lx, y + h - 12);
+        }
+        ctx.restore();
+    }
     // annotations
     if (opts.annotations) {
         // ── PHASE 3 item 3.1 (100-judge audit — ANNOTATION DISCIPLINE) ─────────
@@ -1176,7 +1194,7 @@ function pieChart(ctx, opts) {
             // a second data mass against the gold wedge, still subordinate to it
             // (the audit's mockup: "the 62 percent remainder lifted to visible
             // sage"). The legend's muted swatch matches (scenes-data).
-            ctx.fillStyle = isHi ? (toneObj.vivid ?? tone) : (0, theme_1.rgba)(theme_1.PALETTE.sage, 0.92);
+            ctx.fillStyle = isHi ? (toneObj.vivid ?? tone) : (0, theme_1.mixHex)(theme_1.PALETTE.sage, theme_1.PALETTE.ink, 0.42); // S5: mid-slate remainder — sage-on-sage read as a stain
             ctx.beginPath();
             ctx.moveTo(scx, scy);
             ctx.arc(scx, scy, rr, a0 + gap, drawA1 - gap);
@@ -1214,6 +1232,13 @@ function pieChart(ctx, opts) {
         ctx.globalAlpha = ap;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        // S5 round-2: the deepened slate remainder sat behind the center value —
+        // ink-on-slate was dark-on-dark. A cream value disc restores contrast
+        // for every slice variant.
+        ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.card, 0.94);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.60, 0, Math.PI * 2);
+        ctx.fill();
         (0, theme_1.setFont)(ctx, Math.round(r * 0.52), 700);
         ctx.fillStyle = theme_1.PALETTE.ink;
         ctx.fillText(opts.centerBig, cx, cy - 6);
@@ -1432,7 +1457,11 @@ function gauge(ctx, opts) {
     // the angle, never into the number).
     const grabP = grabAt !== undefined && t > grabAt ? Math.exp(-(t - grabAt) / 340) : 0;
     const wobA = grabP > 0.01 ? Math.sin((t - grabAt) / 90) * 0.02 * grabP : 0;
-    const needleA = (0, easing_1.lerp)(a0, a1, frac) + wobA;
+    // U-03/U-08 (visual review round 3 — ANTICIPATION): the needle winds up
+    // against the sweep for the first second — a -0.10rad pull that releases
+    // into the swing. Classic anticipation on the film's one instrument.
+    const anticA = p < 0.55 ? -0.10 * Math.sin((0, easing_1.clamp01)(t / 1000) * Math.PI) : 0;
+    const needleA = (0, easing_1.lerp)(a0, a1, frac) + wobA + anticA;
     // arc track
     ctx.save();
     ctx.lineCap = 'round';
@@ -1735,7 +1764,7 @@ function journeyChipFmt(v, yFormat) {
         return `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
     if (yFormat === 'idx100') {
         const d = v - 100;
-        return `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}% vs base`;
+        return d === 0 ? '0% vs base' : `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}% vs base`;
     }
     if (yFormat === 'ndx' || yFormat === 'index' || yFormat === 'eci')
         return Math.round(v).toLocaleString('en-US');

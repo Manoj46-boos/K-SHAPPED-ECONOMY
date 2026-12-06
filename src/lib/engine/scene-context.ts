@@ -27,6 +27,11 @@ export interface SceneCtx {
   /** current beat's scene props */
   s: Record<string, any>;
   beat: BeatSpec;
+  /** A1/U-02 (visual review round 3): the beat's absolute index in the
+   *  timeline — the journey composition rotation's key. A hash of the VO
+   *  can collide across consecutive beats (the ch4 wall all landed on one
+   *  composition); the beat index guarantees the rotation cycles. */
+  beatIdx: number;
   speaking: boolean;
   /** word onset times local to the beat (ms) */
   wordTimes: number[];

@@ -1745,7 +1745,10 @@ export function divergeKScene(g: SceneCtx): void {
     // seconds the narration speaks them — the hook frame's data became two
     // ghost stains. The dim now floors at 0.35: the close-up still owns the
     // left half, but the +18%/16% stay legible at feed scale while spoken.
-    const dim = Math.max(0.35, 1 - 0.88 * shIn);   // numbers dim behind it — legibility floor 0.35
+    // A4/U-04: numerals dim to a 0.55 floor; their LABELS never dim below
+    // 0.95 (the "HE MARKET" occlusion dies with the face at 1.35 + the
+    // numbers' new right-half anchors below).
+    const dim = Math.max(0.55, 1 - 0.88 * shIn);
     const aP = clamp01((t - 120) / 300);           // left number slams
     const bP = clamp01((t - 480) / 300);           // right number slams
     const sh = microShake(t, 1700);                // the collision hit
@@ -1756,24 +1759,33 @@ export function divergeKScene(g: SceneCtx): void {
     const slam = (p: number, from: number, to: number): number =>
       lerp(from, to, 1 - Math.pow(1 - p, 3));
     if (aP > 0) {
-      const xL = slam(aP, -430, 860) - recoil;
+      // A4/U-04: the numerals settle in the RIGHT half (face zone ends
+      // ~x1050 at faceScale 1.35) — nothing plates them now.
+      const xL = slam(aP, -430, 1170) - recoil;
       ctx.textAlign = 'center';
       setFont(ctx, 200, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.upVivid;
-      ctx.fillText('+18%', xL, H * 0.36);
+      ctx.globalAlpha = dim;
+      // the numeral rides ABOVE the 'SAME COUNTRY.' serif band (0.40H) —
+      // the round-3 self-review caught the label plating the serif
+      ctx.fillText('+18%', xL, H * 0.31);
       setFont(ctx, 34, 700);
       ctx.fillStyle = PALETTE.up;
-      ctx.fillText('THE MARKET · PAST YEAR', xL, H * 0.36 + 54);
+      ctx.globalAlpha = 0.95;
+      ctx.fillText('THE MARKET · PAST YEAR', xL, H * 0.31 + 54);
     }
     if (bP > 0) {
-      const xR = slam(bP, 2350, 1060) + recoil;
+      const xR = slam(bP, 2350, 1450) + recoil;
       ctx.textAlign = 'center';
       setFont(ctx, 200, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.downVivid;
+      ctx.globalAlpha = dim;
       ctx.fillText('16%', xR, H * 0.62);
       setFont(ctx, 34, 700);
       ctx.fillStyle = PALETTE.down;
+      ctx.globalAlpha = 0.95;
       ctx.fillText('AMERICANS CALL THE ECONOMY GOOD', xR, H * 0.62 + 54);
+      ctx.globalAlpha = dim;
     }
     ctx.restore();
     if (t >= 1700 && t < 2300) {
@@ -1831,7 +1843,11 @@ export function divergeKScene(g: SceneCtx): void {
         // body braces — the ground-anchored squash compresses the figure
         // ~10px at the 2.65 rig for the 2-frame settle, then releases.
         squash: landPulse(t - 5950) * 0.08,
-        talk: gasp, jaw2x: 2, faceScale: 1.8, parallax: true,
+        // A4/U-04 (visual review round 3): faceScale 1.8 ballooned the head
+        // to ~45% of frame height (the "balloon-head" close-up). 1.35 keeps
+        // the shocked face READABLE at ~1/3 frame height with the body
+        // present below it.
+        talk: gasp, jaw2x: 2, faceScale: 1.35, parallax: true,
         // PHASE 3 COMPOSITION: the cold-open shock is a subject staging —
         // it registers its frame-area occupancy (HOST_SCALE 2.65 clears
         // the 10% floor with the shock's wide pose).
@@ -2207,7 +2223,10 @@ export function divergeKScene(g: SceneCtx): void {
       // HOST_SCALE RULE (audit Table 6): the companion's rig derives from
       // the participant tier floor at this frame height — the staging can
       // never silently drop under 5% of the frame.
-      const compRig = Math.max(0.9, hostScaleRig('participant', g.H).min);
+      // A5/U-07 (visual review round 3): the companion grows to the 1.05
+      // presence tier and gets a STOOL — a grounded second character, not
+      // a floating dwarf.
+      const compRig = Math.max(1.05, hostScaleRig('participant', g.H).min);
       // v10.1: +22 → +48 along the arm — the arm tip's glow blob crowded
       // his mug/arm region ("the small figure's mug/arm crowds the K's lower
       // arm tip and its red cap", vision-verified); 26px more clearance.
@@ -2217,8 +2236,38 @@ export function divergeKScene(g: SceneCtx): void {
       // language") — the 'prof' variant gives him round glasses and a
       // wider torso: a second PERSON with his own silhouette, reading
       // as cast, not copy-paste.
+      // the stool — two legs + a seat under him (drawn first, he stands ON it)
+      {
+        const stX = kx + S * 1.15 + 48;
+        const stY = ky + S * 1.05 + 6 + bob;
+        ctx.save();
+        ctx.globalAlpha = sp2 * 0.9;
+        ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(stX - 26, stY + 34);
+        ctx.lineTo(stX - 16, stY - 26);
+        ctx.moveTo(stX + 26, stY + 34);
+        ctx.lineTo(stX + 16, stY - 26);
+        ctx.stroke();
+        ctx.fillStyle = rgba(PALETTE.goldDeep, 0.75);
+        roundRect(ctx, stX - 34, stY - 34, 68, 12, 6);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.ink, 0.6);
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, stX - 34, stY - 34, 68, 12, 6);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // A5/U-07: the MUG TOAST — at the tear the companion raises the mug
+      // (the only sane reaction to the letter ripping in half) and settles.
+      const toastT = opening ? 5950 : 300;
+      const toastP = clamp01((t - toastT) / 320) * (1 - clamp01((t - toastT - 1500) / 700));
+      const poseToast = blendPose(poseF, { ...POSES.wave, smile: 0.6, browRaise: 0.5 }, Math.min(1, toastP * 1.2));
       drawStickmanV2(ctx, kx + S * 1.15 + 48, ky + S * 1.05 + 6 + bob, compRig, t,
-        { pose: poseF, alpha: sp2 * 0.96, flip: true, look: -0.7, scarf: false, prop: resolveProp(g.beat.scene.type, 'coffee', true) ? 'coffee' : undefined, variant: 'prof' }, 9);
+        { pose: poseToast, alpha: sp2 * 0.96, flip: true, look: -0.7, scarf: false,
+          prop: 'coffee', propScale: 1.5, variant: 'prof' }, 9);
       // PHASE 1 SCALE LAW: the companion registers as a participant; his
       // contact verb is the tear-point (declared while the reaction is live).
       registerFigure(g.beat.scene.sceneKey, 'k-companion', 'participant', compRig, g.H, true);
@@ -2311,48 +2360,11 @@ export function divergeKScene(g: SceneCtx): void {
       ctx.restore();
     }
   }
-  // 100-JUDGE PANEL / Phase 4 item 4.2 — THE ONE-WORD TEASER OF THE
-  // DIVERGENCE. During the 11-18s promise the frame now also slides in a
-  // 30%-opacity ghost line — "SEVEN COMPANIES", the divergence the whole
-  // film resolves — in the open upper-right band (the arm labels are
-  // hidden in `opening` mode; the shelf sits above the K's up-arm mass,
-  // whose ink ends ≈x 1390 under the 95° extrusion rest — the 48px serif
-  // set right-aligned at 1868 starts ≈x 1458, 60px clear, and the
-  // scene's pullback camera (scale < 1) holds the right edge 60px+ inside
-  // the frame with the drift included). Its clock stacks MORE visible
-  // changes onto the promise window: slide-in 11.2-12.2s, a 2.2s opacity
-  // breathe while it creeps 6px/s, the gold underline draws itself at
-  // 15.6-16.4s, then the ghost fades 17.6-18.2s — handing off clean to
-  // the beat's hard cut at 18.9s. Pure function of t.
-  if (opening && t >= 11200 && t < 18200) {
-    const inP = clamp01((t - 11200) / 1000);
-    const outP = clamp01((t - 17600) / 600);
-    const breathe = 0.85 + 0.15 * Math.sin(((t - 12200) / 2200) * Math.PI * 2);
-    // B7 (market review — GREY-ON-GREY): the 0.30 register was the ghost
-    // read the audit convicted — a teaser that whispers reads as a defect,
-    // not a promise. The line COMMITS: full-ink serif at the same clock.
-    const alpha = 0.92 * easeOutCubic(inP) * breathe * (1 - easeInOutSine(outP));
-    if (alpha > 0.01) {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      setFont(ctx, 46, 700, FONT_DISPLAY);
-      ctx.textAlign = 'right';
-      const txt = 'SEVEN COMPANIES';
-      const tw = ctx.measureText(txt).width;
-      // slide-in from +150px right of its shelf, then a slow 4px/s creep
-      const settleRight = 1880;
-      const right = settleRight + (1 - easeOutCubic(inP)) * 150 - Math.max(0, t - 12200) * 0.004;
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(txt, right, 380);
-      // the gold underline draws itself mid-window (the second act's beat)
-      const uP = clamp01((t - 15600) / 800);
-      if (uP > 0) {
-        ctx.fillStyle = PALETTE.gold;
-        ctx.fillRect(right - tw, 402, tw * easeOutCubic(uP), 6);
-      }
-      ctx.restore();
-    }
-  }
+  // S1 (visual review round 3 — ONE PROMISE PER FRAME): the 30%-alpha ghost
+  // line 'SEVEN COMPANIES' rode the same 11-18s window as the twist chip —
+  // two promise texts at once, one of them a cryptic spoiler. The chip
+  // (bottom-left, already pulsing) is the frame's single promise; the ghost
+  // is retired. The naming beat and the bigText slam carry the reveal.
   softBloom(ctx, W, H, t - 3800, 180); // v2: warm 12% bloom, not a white strobe (PATCH 5)
 }
 

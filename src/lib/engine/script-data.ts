@@ -666,6 +666,7 @@ export const SCRIPT: ChapterSpec[] = [
           'New York Fed data shows 13.1% of credit card balances — roughly one in eight — are at least 90 days past due, the highest that figure\u2019s been since 2011. Auto loan delinquencies just hit 5.6%, a record in the data. Total household debt sits at an all-time high of $18.8 trillion.',
         pauseAfter: 650,
         scene: P('statCards', 'c7-debt', {
+          title: 'The debt numbers, plainly',
           source: 'NY Fed',
           cards: [
             { big: '13.1%', label: 'of card balances 90+ days past due · one in eight', tag: 'highest since 2011', tone: 'down' },

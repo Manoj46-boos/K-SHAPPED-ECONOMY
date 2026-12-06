@@ -213,7 +213,7 @@ function bigTextScene(g) {
             // dialect of the same light).
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.18);
             ctx.fillText(ln, dx - 4, 0);
-            ctx.fillStyle = i === 1 ? theme_1.PALETTE.goldDeep : theme_1.PALETTE.inkDeep;
+            ctx.fillStyle = theme_1.PALETTE.inkDeep; // A6.3: the punchline reads in display ink — goldDeep sat on the gold dot field
             ctx.fillText(ln, dx, 0);
             ctx.restore();
         });
@@ -1280,7 +1280,9 @@ function endScreenScene(g) {
     // gap so every vertical band of the frame carries a job.
     const ap = (0, easing_1.clamp01)(t / 800);
     const nx = W * 0.06;
-    const ny = H * 0.25;
+    // U-10 (visual review round 3 — THE OUTRO BREATHES): the teaser card
+    // bobs ±6px on a 1.2s clock; the CTA chip gains a breathing glow.
+    const ny = H * 0.25 + Math.sin((t / 1200) * Math.PI * 2) * 6;
     ctx.save();
     ctx.globalAlpha = ap;
     // BLUEPRINT Phase 5 (report §11 — "an end screen with parallax cards"):
@@ -1456,6 +1458,8 @@ function endScreenScene(g) {
             // riding inside the chip's right end. Same slot under the card.
             const chipW = 470, chipH = 74;
             const chx = ax - chipW / 2, chy = ay - chipH / 2 - 4;
+            // U-10: the CTA breathes — a soft teal glow behind the chip
+            (0, theme_1.glowBlob)(ctx, chx + chipW / 2, chy + chipH / 2, chipW * 0.72, theme_1.PALETTE.up, 0.10 + 0.08 * (0.5 + 0.5 * Math.sin((t / 900) * Math.PI * 2)));
             // PANEL-12 / P3-3: one-light rule — the CTA chip's shadow falls
             // lower-left like every other shadow in the film
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.16);

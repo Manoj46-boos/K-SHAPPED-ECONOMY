@@ -2714,6 +2714,8 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // the second character's mug — upright regardless of arm angle
         ctx.save();
         ctx.translate(hand.ex, hand.ey + 6);
+        if (r.propScale)
+            ctx.scale(r.propScale, r.propScale); // A5/U-07
         // cup body
         ctx.fillStyle = '#FFFFFF';
         ctx.strokeStyle = ink;

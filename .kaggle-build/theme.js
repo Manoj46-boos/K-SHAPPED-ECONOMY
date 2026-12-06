@@ -931,7 +931,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
     if (family === 'market') {
         // THE TICKER RAIL — the market room's own architecture: an ink tape
         // line with live price tags (up teal / down coral) and a LIVE dot.
-        ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.36);
+        ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.58);
         ctx.lineWidth = 4;
         ctx.beginPath();
         // P0 defect sweep (watermark-vs-chip): the baseline rule started at
@@ -984,7 +984,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
     else if (family === 'charts') {
         // THE PEGBOARD STRIP — the analyst's wall: a dotted peg row with two
         // hanging tools (ruler, pencil) silhouettes.
-        ctx.fillStyle = rgba(exports.PALETTE.ink, 0.30);
+        ctx.fillStyle = rgba(exports.PALETTE.ink, 0.52);
         for (let i = 0; i < 12; i++) {
             ctx.beginPath();
             ctx.arc(W * 0.175 + i * (W * 0.022), fy + 8, 4.5, 0, Math.PI * 2);
@@ -992,10 +992,10 @@ function drawRoomRail(ctx, W, H, family, channelName) {
         }
         // the ruler (a wide slat with tick marks) + the pencil (a tapered
         // stick), hanging from the pegs
-        ctx.fillStyle = rgba(exports.PALETTE.gold, 0.46);
+        ctx.fillStyle = rgba(exports.PALETTE.gold, 0.66);
         roundRect(ctx, W * 0.180, fy + 14, 150, 26, 5);
         ctx.fill();
-        ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.38);
+        ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.60);
         ctx.lineWidth = 2.5;
         for (let i = 1; i < 6; i++) {
             ctx.beginPath();
@@ -1003,7 +1003,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
             ctx.lineTo(W * 0.180 + i * 24, fy + 22);
             ctx.stroke();
         }
-        ctx.fillStyle = rgba(exports.PALETTE.ink, 0.36);
+        ctx.fillStyle = rgba(exports.PALETTE.ink, 0.58);
         ctx.beginPath();
         ctx.moveTo(W * 0.360, fy + 16);
         ctx.lineTo(W * 0.360 + 118, fy + 16);
@@ -1012,7 +1012,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
         ctx.lineTo(W * 0.360, fy + 38);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = rgba(exports.PALETTE.gold, 0.52);
+        ctx.fillStyle = rgba(exports.PALETTE.gold, 0.70);
         ctx.beginPath();
         ctx.moveTo(W * 0.360 + 118, fy + 16);
         ctx.lineTo(W * 0.360 + 130, fy + 27);
@@ -1043,7 +1043,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
     else if (family === 'machines') {
         // THE PIPE RAIL — the machine room's architecture: a pressure pipe
         // with a valve wheel and a capped end.
-        ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.36);
+        ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.58);
         ctx.lineWidth = 9;
         ctx.beginPath();
         ctx.moveTo(W * 0.175, fy + 16);
@@ -1091,7 +1091,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
             ctx.beginPath();
             ctx.arc(rx + 22, fy + 12, 3.2, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.30);
+            ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.52);
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(rx + 6, fy + 24);
@@ -1108,7 +1108,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
         stacks.forEach(([fx, n]) => {
             const bx = W * fx;
             for (let k = 0; k < n; k++) {
-                ctx.fillStyle = rgba(exports.PALETTE.gold, 0.52);
+                ctx.fillStyle = rgba(exports.PALETTE.gold, 0.70);
                 roundRect(ctx, bx, fy + 24 - k * 12, 44, 10, 4);
                 ctx.fill();
                 ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.34);
@@ -1130,7 +1130,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
             ctx.fillStyle = rgba(col, 0.40);
             roundRect(ctx, tx, fy - 10, 118, 36, 9);
             ctx.fill();
-            ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.36);
+            ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.58);
             ctx.lineWidth = 2.5;
             roundRect(ctx, tx, fy - 10, 118, 36, 9);
             ctx.stroke();
