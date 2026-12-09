@@ -1042,12 +1042,16 @@ export function chartJourneyScene(g: SceneCtx): void {
   {
     setFont(ctx, 34, 600);
     // plate metas: extraStats plates + cause chips in one sequence
+    // R3 (F51): NO pre-emptive 52-char cut — the label wraps to the plate's
+    // measured interior (2 rows); an ellipsis appears ONLY when even the
+    // wrapped stack cannot hold the text (the house "never truncate" law).
     const statMetas = extraStats.map((st: any, i: number) => {
-      const label = st.label.length > 52 ? st.label.slice(0, 51) + '…' : st.label;
+      const label = String(st.label ?? '');
       const labelW = ctx.measureText(label).width;
       const plateW = Math.min(Math.max(440 + labelW + 28, 560), 1086);
       const innerW = plateW - 110 - 24;
-      const lines = labelW > innerW ? wrapText(ctx, label, innerW, 34, 600).slice(0, 2) : [label];
+      let lines = labelW > innerW ? wrapText(ctx, label, innerW, 34, 600) : [label];
+      if (lines.length > 2) lines = [lines[0], lines[1] + '\u2026'];
       return {
         kind: 'stat' as const, i, st,
         w: plateW, h: lines.length > 1 ? 100 : 66, lines,
@@ -1088,11 +1092,14 @@ export function chartJourneyScene(g: SceneCtx): void {
       setFont(ctx, 28, 600);
       metas = metas.map((m2: any) => {
         if (m2.kind === 'stat') {
-          const label = m2.st.label.length > 52 ? m2.st.label.slice(0, 51) + '…' : m2.st.label;
+          // R3 (F51): same no-pre-cut law at the compressed register —
+          // measured wrap first, ellipsis only past two rows.
+          const label = String(m2.st.label ?? '');
           const labelW = ctx.measureText(label).width;
           const plateW = Math.min(Math.max(380 + labelW + 28, 480), 1086);
           const innerW = plateW - 110 - 24;
-          const lines = labelW > innerW ? wrapText(ctx, label, innerW, 28, 600).slice(0, 2) : [label];
+          let lines = labelW > innerW ? wrapText(ctx, label, innerW, 28, 600) : [label];
+          if (lines.length > 2) lines = [lines[0], lines[1] + '\u2026'];
           return { ...m2, w: plateW, h: lines.length > 1 ? 92 : 60, lines };
         }
         return { ...m2, w: chipWidth(ctx, m2.c, { size: 28, iconDot: true }), h: 50 }; // U10: compress floor 20 -> 28 — still a label, never mush
