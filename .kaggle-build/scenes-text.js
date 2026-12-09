@@ -552,6 +552,27 @@ function quoteCardScene(g) {
     const blockR = 1420; // the text zone's right edge (host keeps 80px clear)
     const accent = soft ? theme_1.PALETTE.inkFaint : theme_1.PALETTE.gold;
     const accentDeep = soft ? theme_1.PALETTE.inkFaint : theme_1.PALETTE.goldDeep;
+    // R3 MARKET FIX (quoteCard overflow — long quotes printed through the
+    // fixed foot rule and off the sheet): the wrap is now MEASURED FIRST, so
+    // every piece of fixed furniture (sheet height, foot rule, host contact,
+    // registration) derives from the real row count. Quotes that wrap to
+    // more than 5 rows drop to 48px display type (still >= TYPE_FLOOR) and
+    // re-wrap — the sheet, rule and contact then close UNDER the last row
+    // instead of crossing it.
+    const quoteWrap = 980;
+    let quoteSize = 58;
+    (0, theme_1.setFont)(ctx, quoteSize, 700, theme_1.FONT_DISPLAY);
+    let wrapped = lines.map((ln) => (0, charts_1.wrapText)(ctx, ln, quoteWrap, quoteSize, 700));
+    let rows = wrapped.reduce((a, ls) => a + ls.length, 0);
+    if (rows > 5 && lines.length) {
+        quoteSize = 48;
+        (0, theme_1.setFont)(ctx, quoteSize, 700, theme_1.FONT_DISPLAY);
+        wrapped = lines.map((ln) => (0, charts_1.wrapText)(ctx, ln, quoteWrap, quoteSize, 700));
+        rows = wrapped.reduce((a, ls) => a + ls.length, 0);
+    }
+    const leading = rows > 4 ? 60 : 72;
+    const qY0 = 340;
+    const lastY = qY0 + Math.max(0, rows - 1) * leading + Math.max(0, lines.length - 1) * 14;
     // THE SHEET — the editorial column: a full-bleed, edge-to-edge paper
     // band laid across the room (no corners, no border, no shadow — a value
     // plane, not a card). It gives the quote its feed-scale ink mass: the
@@ -570,7 +591,11 @@ function quoteCardScene(g) {
             // The editorial column deepens to 728 — the paper plane closes the
             // dead band (68px above the caption pill) and the quote sits on a
             // full column, not a strip.
-            ctx.fillRect(0, 168, W, 560 * (0, easing_1.easeOutCubic)(bp));
+            // R3 FIX: the sheet closes UNDER the measured quote block (lastY +
+            // 108, clamped clear of the caption zone) — a long quote can no
+            // longer print off the paper.
+            const sheetH = Math.max(560, Math.min(618, lastY + 108 - 168));
+            ctx.fillRect(0, 168, W, sheetH * (0, easing_1.easeOutCubic)(bp));
             // V8/V1: the sheet's warm top-edge light line — the lit plane reads
             // as an object in the room, not a flat band.
             ctx.globalAlpha = ap * 0.55 * (0, easing_1.easeOutCubic)(bp);
@@ -617,16 +642,8 @@ function quoteCardScene(g) {
             ctx.restore();
         }
     }
-    // the quote text — Fraunces 58px/700, measured wrap (the R7h cursor
-    // logic survives; the type is now the display face the masthead uses,
-    // sized so a row survives the 320px gate at a readable 9.7px)
-    const quoteWrap = 980;
-    (0, theme_1.setFont)(ctx, 58, 700, theme_1.FONT_DISPLAY);
-    const wrapped = lines.map((ln) => (0, charts_1.wrapText)(ctx, ln, quoteWrap, 58, 700));
-    // compress leading if the quote runs long (the furniture never moves)
-    const rows = wrapped.reduce((a, ls) => a + ls.length, 0);
-    const leading = rows > 4 ? 64 : 72;
-    const qY0 = 340;
+    // the quote text — Fraunces display, measured wrap computed ABOVE (the
+    // R3 fix: furniture derives from the measured rows, never the reverse)
     // the vertical pull-quote bar — draws on top→bottom, reaching the block's
     // full height just as the last line lands (the reveal reads as ONE pen)
     const ruleEnd = qY0 + Math.max(0, rows - 1) * leading + 48;
@@ -641,7 +658,7 @@ function quoteCardScene(g) {
             ctx.restore();
         }
     }
-    (0, theme_1.setFont)(ctx, 58, 700, theme_1.FONT_DISPLAY);
+    (0, theme_1.setFont)(ctx, quoteSize, 700, theme_1.FONT_DISPLAY);
     ctx.fillStyle = soft ? theme_1.PALETTE.inkSoft : theme_1.PALETTE.ink;
     let lnY = qY0;
     lines.forEach((ln, i) => {
@@ -657,7 +674,10 @@ function quoteCardScene(g) {
     });
     // the foot rule + the stamped icon — the quote's editorial foot; the
     // hairline sweeps in from the left, the glyph pops at its far end
-    const footY = 596;
+    // R3 FIX: the foot rule tracks the measured quote block — 46px under the
+    // last row's baseline — instead of a fixed y=596 that crossed wrapped
+    // rows. The host contact (below) rides the same value.
+    const footY = Math.max(596, lastY + 46);
     {
         const fp = (0, easing_1.clamp01)((t - 560) / 500);
         if (fp > 0) {
@@ -815,7 +835,14 @@ function takeawaysScene(g) {
             const ap = (0, easing_1.clamp01)((t - 300 - i * 260) / 700);
             if (ap <= 0)
                 continue;
-            const x = W * 0.2 + i * (W * 0.22);
+            // R3 (F52): the host at 1596 is PINNED by the frame-edge bound under
+            // the guard camera (1620 crossed it by 23px — M/U6 arbitration), but
+            // his body core grazed card 3's registered band (right edge 1574).
+            // The fix moves the CARD COLUMN left one step (W*0.2 → W*0.19:
+            // card 3 right edge 1574 → 1550) instead of moving the host —
+            // the host staging keeps its certified edge clearance and the
+            // intro cards gain 24px of host-side air.
+            const x = W * 0.19 + i * (W * 0.22);
             const y = H * 0.3 + Math.sin(t / 900 + i * 2) * 10;
             ctx.save();
             ctx.globalAlpha = ap;
@@ -826,18 +853,23 @@ function takeawaysScene(g) {
             ctx.fillText(String(i + 1), x + W * 0.09, y + 108);
             const tl0 = introTitles[i];
             if (tl0) {
-                // fit-to-two-lines: the title shrinks (28 → 22 floor) until the wrap
-                // fits two lines INSIDE the card — a dropped tail word is a defect,
-                // never a windowing choice (the house "never truncate" law).
+                // R3 (F21): NEVER slice — the title shrinks (28 → 24 floor) until
+                // the wrap fits up to THREE lines inside the card, with a tighter
+                // pitch for the 3-line case so the block stays inside the 220px
+                // card. The old code bottomed at 22px and then sliced to two
+                // lines, silently dropping a wrapped third line (the house
+                // "never truncate" law violation).
                 let ts = 28;
                 let lines = (0, charts_1.wrapText)(ctx, tl0, W * 0.18 - 44, ts, 600);
-                while (lines.length > 2 && ts > 22) {
+                while (lines.length > 3 && ts > 24) {
                     ts -= 1;
                     lines = (0, charts_1.wrapText)(ctx, tl0, W * 0.18 - 44, ts, 600);
                 }
                 (0, theme_1.setFont)(ctx, ts, 600);
                 ctx.fillStyle = theme_1.PALETTE.inkSoft;
-                lines.slice(0, 2).forEach((ln, j) => ctx.fillText(ln, x + W * 0.09, y + 152 + j * 34));
+                const pitch = lines.length > 2 ? 30 : 34;
+                const ty0 = lines.length > 2 ? 148 : 152;
+                lines.forEach((ln, j) => ctx.fillText(ln, x + W * 0.09, ty0 + j * pitch));
             }
             ctx.restore();
         }
@@ -866,7 +898,7 @@ function takeawaysScene(g) {
         // onto that edge — the contact verb holds, the title reads.
         // M/U6 GUARD ARBITRATION: 1620 → 1596 — the stouter U6 envelope
         // crossed the frame edge by 23px under the guard camera at this rig.
-        (0, stickman_v2_1.drawStickmanV2)(ctx, 1596, H * 0.667, 1.3, t, { pose, alpha: (0, easing_1.clamp01)(t / 600), look: -0.5, contact: { x: 1566, y: 480, hand: 'palm' } }, 34);
+        (0, stickman_v2_1.drawStickmanV2)(ctx, 1596, H * 0.667, 1.3, t, { pose, alpha: (0, easing_1.clamp01)(t / 600), look: -0.5, contact: { x: 1561, y: 480, hand: 'palm' } }, 34);
     }
     else {
         // focused card zooms; other two minimized to the left rail

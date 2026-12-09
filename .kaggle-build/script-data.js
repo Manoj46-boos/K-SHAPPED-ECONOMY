@@ -7,6 +7,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.VIDEO_TITLE = exports.NEXT_VIDEO_DEFAULT = exports.PINNED_COMMENT = exports.TAGS = exports.KEY_SOURCES_LINE = exports.DESCRIPTION_TAIL = exports.DESCRIPTION_BODY = exports.TITLE_OPTIONS = exports.SCRIPT = void 0;
 exports.totalBeats = totalBeats;
+// R3 (F40/U4): every on-screen number renders from ONE source of truth.
+const stats_1 = require("./stats");
 const P = (type, sceneKey, props = {}) => ({
     type,
     sceneKey,
@@ -53,7 +55,7 @@ exports.SCRIPT = [
                     cornerNote: 'sources for every stat in this video are linked below',
                     stats: [
                         { big: '+18%', label: 'S&P 500 · past year', tone: 'up' },
-                        { big: '+20%', label: 'Nasdaq · past year', tone: 'up' },
+                        { big: stats_1.STATS.nasdaqYtd.value, label: 'Nasdaq · past year', tone: 'up' },
                         { big: 'RECORD', label: 'corporate profit margins', tone: 'gold' },
                     ],
                 }),
@@ -77,7 +79,13 @@ exports.SCRIPT = [
                 scene: P('splitNumbers', 'c1-market', {
                     mode: 'vs-punch',
                     cornerNote: 'sources for every stat in this video are linked below',
-                    stats: [],
+                    // R3 (F2): the punch beat shipped stats: [] and leaned on the
+                    // drawer's fallback layout — one refactor away from a silent
+                    // placeholder in the film's opening argument. Explicit now.
+                    stats: [
+                        { big: '16%', label: 'called the economy “good” or “excellent”', tone: 'down' },
+                        { big: '1 in 4', label: 'average recession odds · 72 economists (WSJ)', tone: 'down' },
+                    ],
                 }),
             },
             {
@@ -496,10 +504,14 @@ exports.SCRIPT = [
                         { who: 'Goldman Sachs', line: '“the K-shape narrative is somewhat overstated”' },
                         { who: 'Moody\u2019s · Mark Zandi', line: '“hanging on by their fingertips” · ~½ of states in state-level recession' },
                     ],
-                    gaugeTo: 48,
-                    coinChip: '48% — practically a coin flip',
-                    // v8: mid-roll engagement — the comment prompt rides this scene
-                    promptChip: 'Before the number lands — what\u2019s YOUR recession odds guess? Comments.',
+                    // R3 (F10/F11): the dial used to pin 48% from the group's FIRST
+                    // beat — spoiling the reveal while the VO was still at Goldman's
+                    // “somewhat overstated” — and the comment-bait chip rode the two
+                    // serious economist quotes. Per-beat dial + chips:
+                    //   25 (WSJ average) during setup/Goldman -> 38 as Zandi's alarm
+                    //   builds -> 48 lands with the reveal; prompt chip only on the
+                    //   narrator's pre-reveal beat; coin chip only with the reveal.
+                    gaugeTo: stats_1.STATS.wsjOdds.avgPct,
                 }),
             },
             {
@@ -508,12 +520,18 @@ exports.SCRIPT = [
                 pauseAfter: 200,
                 voice: 'en-US-GuyMultilingualNeural',
                 voStyle: 'quote',
-                scene: P('recessionGauge', 'c5-gauge', {}),
+                scene: P('recessionGauge', 'c5-gauge', { gaugeTo: stats_1.STATS.wsjOdds.avgPct, coinChip: null, promptChip: null }),
             },
             {
                 vo: 'Moody\u2019s Mark Zandi has been far more alarmed, saying for much of the past year that roughly half of U.S. states were effectively in a state-level recession — in his words:',
                 pauseAfter: 200,
-                scene: P('recessionGauge', 'c5-gauge', {}),
+                scene: P('recessionGauge', 'c5-gauge', {
+                    gaugeTo: 38,
+                    coinChip: null,
+                    // R3 (F11): the engagement prompt rides the NARRATOR's pre-reveal
+                    // beat only — never over a quoted economist's voice.
+                    promptChip: 'Before the number lands — what\u2019s YOUR recession odds guess? Comments.',
+                }),
             },
             {
                 // Zandi's voice — deeper, more urgent (free Edge voice)
@@ -521,12 +539,16 @@ exports.SCRIPT = [
                 pauseAfter: 250,
                 voice: 'en-US-BrianMultilingualNeural',
                 voStyle: 'quote',
-                scene: P('recessionGauge', 'c5-gauge', {}),
+                scene: P('recessionGauge', 'c5-gauge', { gaugeTo: 38, coinChip: null, promptChip: null }),
             },
             {
                 vo: 'At his most alarmed point, in that same spring, as the Iran conflict escalated, Zandi\u2019s own recession model briefly hit 48% — practically a coin flip. Reasonable, serious people are reading the same data differently, which tells you this is genuinely contested, not a settled slam dunk in either direction.',
                 pauseAfter: 800,
-                scene: P('recessionGauge', 'c5-gauge', {}),
+                scene: P('recessionGauge', 'c5-gauge', {
+                    gaugeTo: 48,
+                    coinChip: `${stats_1.STATS.zandiOdds.value} — ${stats_1.STATS.zandiOdds.note}`,
+                    promptChip: null,
+                }),
             },
         ],
     },
@@ -565,6 +587,9 @@ exports.SCRIPT = [
                 vo: 'Meanwhile, corporate profit margins for the S&P 500 hit 13.4% in the first quarter — the highest since FactSet started tracking that number back in 2009. Total U.S. corporate profits reached $4.42 trillion annualized, which works out to 12.4% of the entire GDP — the second-highest share on record, in data going back to 1947.',
                 pauseAfter: 600,
                 scene: P('statCards', 'c6-margins', {
+                    // R3 (F15): without a title the hero card printed the drawer's
+                    // generic fallback next to every other TITLED card in the film.
+                    title: 'The profit numbers, plainly',
                     source: 'FactSet',
                     cards: [
                         { big: '13.4%', label: 'S&P 500 net profit margin · Q1', tag: 'highest since 2009', tone: 'up' },
@@ -834,7 +859,7 @@ exports.SCRIPT = [
                         'the honest headline needs both halves:',
                         'crashed to a 2022 low — then clawed back',
                     ],
-                    dataNumber: { big: '16%', sub: 'called it good · market +20%' },
+                    dataNumber: { big: '16%', sub: 'called it good · market +18%' },
                 }),
             },
             {
@@ -849,7 +874,10 @@ exports.SCRIPT = [
                         'the honest picture needs more than one chart',
                         '12\u201315% · 25% · 48% — three conclusions',
                     ],
-                    dataNumber: { big: '12\u201348%', sub: 'the honest forecast range' },
+                    // R3 (F19): the card said 12–48% · “the honest forecast range” while the
+                    // oddsSpread scene shows the 1–80% span — two “honest ranges” minutes
+                    // apart. One line reconciles them (U4).
+                    dataNumber: { big: '12\u201348% avg', sub: 'forecasts span 1\u201380% \u2014 the honest range' },
                 }),
             },
             {

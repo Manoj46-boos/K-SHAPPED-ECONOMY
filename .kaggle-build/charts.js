@@ -67,6 +67,10 @@ function yBounds(opts) {
         min = Math.min(min, opts.band.from);
         max = Math.max(max, opts.band.to);
     }
+    // R3 (F56): empty-series guard — Infinity min/max used to flow into the
+    // nice-tick math and print literal "NaN" y labels.
+    if (!isFinite(min) || !isFinite(max) || max === min)
+        return [0, 100];
     const pad = (max - min) * 0.18 || 1;
     return [min - pad, max + pad];
 }
@@ -101,6 +105,8 @@ function lineChart(ctx, opts) {
     let axSizeTop = Math.round(theme_1.TYPE_FLOOR);
     let axWeightTop = 400;
     const drawnXLabels = [];
+    const claimedRow2 = [];
+    let hasRow2 = false;
     if (opts.xLabels && opts.xLabels.length) {
         const lastX = series[0].points[series[0].points.length - 1][0] || 1;
         // Fix 5.7: the feed-scale axis — one size/weight/tone for both axes
@@ -153,6 +159,10 @@ function lineChart(ctx, opts) {
             }
             else if (xl.anchor === 'end') {
                 lx = Math.max(Math.min(trueLx - 6, x + w - 4), x + tw + 4);
+                // R3 (F55): a label wider than its slot used to ESCAPE the plot's
+                // right edge (the Math.max floor pushed lx past x+w-tw-4). Clamp
+                // the drawn left edge so the text always ends inside the plot.
+                lx = Math.min(lx, x + w - tw - 4);
                 lo = lx - tw - 4;
                 hi = lx + 4;
             }
@@ -170,14 +180,30 @@ function lineChart(ctx, opts) {
             ctx.moveTo(trueLx, y + h);
             ctx.lineTo(trueLx, y + h + 6);
             ctx.stroke();
-            if (claimed.some(([a, b]) => lo < b && hi > a))
+            // R3 (F55): a losing label no longer vanishes silently (tick without
+            // label read as a rendering bug). It staggers UP one row inside the
+            // plot's own bottom band when that row is free and the chart has
+            // room; only a double loss still yields.
+            const row1Lost = claimed.some(([a, b]) => lo < b && hi > a);
+            if (row1Lost) {
+                const row2y = y + h - 12 - Math.round(axSizeTop * 1.35);
+                if (row2y - y > 60 && !claimedRow2.some(([a, b]) => lo < b && hi > a)) {
+                    claimedRow2.push([lo, hi]);
+                    drawnXLabels.push({ lx, label: xl.label, anchor: xl.anchor, row2: true });
+                    hasRow2 = true;
+                }
                 continue;
+            }
             claimed.push([lo, hi]);
             // A6.2 round-2: position recorded here; the label PAINTS after the
             // area/line layers — the translucent mint fill was washing the ink
             // to a ghost even after the committed-ink fix.
             drawnXLabels.push({ lx, label: xl.label, anchor: xl.anchor });
         }
+        // R3 (F55): row-2 stagger strip registered when in use — the guard
+        // sees the whole label band, not just row 1.
+        if (hasRow2)
+            (0, collision_1.registerRect)('lineChart:xLabelsRow2', x, y + h - 12 - Math.round(axSizeTop * 1.35) - 8, w, Math.round(axSizeTop * 1.35) + 8);
         ctx.restore();
     }
     // grid + y labels — v10 (panel CHART-1): NICE TICKS. Ticks land on
@@ -564,7 +590,7 @@ function lineChart(ctx, opts) {
         ctx.fillStyle = (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.9);
         for (const dl of drawnXLabels) {
             ctx.textAlign = dl.anchor === 'start' ? 'left' : dl.anchor === 'end' ? 'right' : 'center';
-            ctx.fillText(dl.label, dl.lx, y + h - 12);
+            ctx.fillText(dl.label, dl.lx, dl.row2 ? y + h - 12 - Math.round(axSizeTop * 1.35) : y + h - 12);
         }
         ctx.restore();
     }
@@ -873,7 +899,13 @@ function lineChart(ctx, opts) {
                 const allPB = series[0].points;
                 const pxFrac0 = opts.peakBand.from / allPB[allPB.length - 1][0];
                 const pxFrac1 = opts.peakBand.to / allPB[allPB.length - 1][0];
-                const pbW = opts.peakBand.label.length * 22 + 32;
+                // R3 (F57): the obstacle rect now MEASURES the chip exactly as the
+                // chip draws it (TYPE_FLOOR/600 on a white plate, width+32) instead
+                // of estimating length*22+32 — the resolver clears the real plate.
+                ctx.save();
+                (0, theme_1.setFont)(ctx, theme_1.TYPE_FLOOR, 600);
+                const pbW = ctx.measureText(opts.peakBand.label).width + 32;
+                ctx.restore();
                 annOccupied.push({ x: x + ((pxFrac0 + pxFrac1) / 2) * w - pbW / 2, y: y + 4, w: pbW, h: 44 });
             }
             if (lyT === -Infinity) {
@@ -1126,13 +1158,21 @@ function lineChart(ctx, opts) {
     ctx.restore();
 }
 function toPx(s, x, y, w, h, yMin, yMax) {
-    const lastX = s.points[s.points.length - 1][0];
+    // R3 (F56): zero/empty domain guard — an empty or zero-x series must not
+    // divide by zero (NaN coordinates used to print "NaN" axis frames).
+    const lastPt = s.points[s.points.length - 1];
+    const lastX = lastPt && lastPt[0] ? lastPt[0] : 1;
+    const span = yMax - yMin;
     return s.points.map(([mx, mv]) => ({
         x: x + (mx / lastX) * w,
-        y: y + h - ((mv - yMin) / (yMax - yMin)) * h,
+        y: y + h - ((span ? (mv - yMin) / span : 0.5)) * h,
     }));
 }
 function atX(points, at) {
+    // R3 (F56): empty series / zero-domain guards — a degenerate feed must
+    // yield a finite answer, never NaN geometry downstream.
+    if (!points.length)
+        return [at, 0];
     for (let i = 0; i < points.length - 1; i++) {
         if (points[i][0] <= at && points[i + 1][0] >= at) {
             const f = (at - points[i][0]) / (points[i + 1][0] - points[i][0]);
@@ -1159,7 +1199,8 @@ function strokePath(ctx, pts) {
 // ── Pie / donut ──────────────────────────────────────────────────────────────
 function pieChart(ctx, opts) {
     const { cx, cy, r, slices, p, t, pullAt } = opts;
-    const total = slices.reduce((n, s) => n + s.value, 0);
+    // R3 (F56): zero-total guard — an all-zero feed must not divide by zero.
+    const total = slices.reduce((n, s) => n + s.value, 0) || 1;
     const sweep = (0, easing_1.easeInOutCubic)((0, easing_1.clamp01)(p / 0.6)) * Math.PI * 2;
     let a0 = -Math.PI / 2;
     const gap = 0.028;
@@ -1257,7 +1298,9 @@ function barRow(ctx, opts) {
     const { x, y, w, rowH, label, value, maxV, p, tone = 'up', suffix = '%', lean = 0 } = opts;
     const growE = (0, easing_1.easeOutQuad)((0, easing_1.clamp01)(p / 0.55));
     const overshoot = (0, easing_1.easeOutBack)((0, easing_1.clamp01)(p / 0.7));
-    const bw = Math.max(6, (value / maxV) * w * growE * (0.94 + 0.06 * overshoot));
+    // R3 (F56): zero-max guard — a degenerate feed must not produce a
+    // divide-by-zero bar width (NaN geometry).
+    const bw = Math.max(6, (maxV > 0 ? value / maxV : 0) * w * growE * (0.94 + 0.06 * overshoot));
     const c = (0, theme_1.TONE)(tone).main;
     // PREMIUM UPGRADE FIX 3 (100-judge critique §5.1): bar data fills use the
     // VIVID data-ink (upVivid/downVivid) — one step brighter than tone.main so
@@ -1310,18 +1353,36 @@ function barRow(ctx, opts) {
     ctx.stroke();
     if (leanT !== null)
         ctx.restore();
+    // value text
+    // R3 (F55): the numeral is measured, CLAMPED inside the track (a maxed
+    // bar used to push it past the card edge) and REGISTERED. When the clamp
+    // forces it onto the fill, it switches to white (AA-large on the vivid
+    // data ink) so it never prints ink-on-ink. (Drawn before the land ring
+    // so the ring can stop short of the numeral.)
+    const isGold = tone === 'gold';
+    (0, theme_1.setFont)(ctx, 34, 700);
+    const valStr = `+${value}${suffix}`;
+    const valWid = ctx.measureText(valStr).width;
+    const capXv = x + Math.max(30, bw);
+    let vx = capXv + 18;
+    const onFill = vx + valWid > x + w - 6 && vx + valWid > capXv + 6;
+    if (vx + valWid > x + w - 6)
+        vx = x + w - valWid - 6;
+    ctx.fillStyle = isGold ? theme_1.PALETTE.goldDeep : onFill ? theme_1.PALETTE.white : muted ? theme_1.PALETTE.ink : c;
+    ctx.textAlign = 'left';
+    ctx.fillText(valStr, vx, by + 25);
+    (0, collision_1.registerRect)(`barRowVal:${label.slice(0, 14)}`, vx - 4, by - 12, valWid + 8, 44);
     // P4 — the ring fires from the bar CAP the instant the growth completes:
     // the record bar arriving is an EVENT the camera acknowledges (furniture
     // register — 60px radius, tone color; the guard layout is untouched).
+    // R3 (F55): the ring's radius stops short of the value numeral — it may
+    // no longer sweep THROUGH the text at the same height.
     if (landAge >= 0 && landAge < 380) {
-        (0, effects_1.impactRing)(ctx, x + (value / maxV) * w, by + 15, opts.t, opts.landT, 60, 1, c);
+        const ringCapX = x + (maxV > 0 ? value / maxV : 0) * w;
+        const ringR = Math.max(0, Math.min(60, vx - 8 - ringCapX));
+        if (ringR >= 18)
+            (0, effects_1.impactRing)(ctx, ringCapX, by + 15, opts.t, opts.landT, ringR, 1, c);
     }
-    // value text
-    const isGold = tone === 'gold';
-    (0, theme_1.setFont)(ctx, 34, 700);
-    ctx.fillStyle = isGold ? theme_1.PALETTE.goldDeep : muted ? theme_1.PALETTE.ink : c;
-    ctx.textAlign = 'left';
-    ctx.fillText(`+${value}${suffix}`, x + Math.max(30, bw) + 18, by + 25);
     // optional tag chip
     if (opts.tag) {
         const ap = (0, easing_1.clamp01)((p - 0.5) / 0.4);
@@ -1340,16 +1401,16 @@ function barRow(ctx, opts) {
             const capX = x + Math.max(30, bw);
             const chipW = tw + 30;
             // R3 (upgrade pack): the chip clears the value numeral by LAW, not by
-            // luck — the slot right of the value is measured (value drawn at
-            // capX+18), and the under-cap fallback clamps inside the row band so
-            // the chip can never reach the next row's label zone either.
-            const valW = ctx.measureText(`+${value}${suffix}`).width;
-            const valClear = 18 + valW + 16;
-            const fitsRight = capX + Math.max(126, valClear) + chipW <= x + w;
+            // luck — the slot right of the value is measured from the numeral's
+            // CLAMPED draw position (vx), and the under-cap fallback clamps
+            // inside the row band so the chip can never reach the next row's
+            // label zone either.
+            const valClear = (vx - capX) + valWid + 16;
+            const fitsRight = vx + valWid + 16 + chipW <= x + w;
             let chipX;
             let chipY;
             if (fitsRight) {
-                chipX = capX + Math.max(126, valClear);
+                chipX = vx + valWid + 16;
                 chipY = by - 1;
             }
             else {
@@ -1406,7 +1467,15 @@ function dotGrid(ctx, opts) {
         // B10 FIX: the gold highlights widen to 2.2x (the report's number) —
         // ~4.8x the area of the committed field dots; the count owns the frame.
         const hiScale = 2.2;
-        const pulse = isHi ? 1 + 0.18 * Math.sin(t / 300 + idx * 1.7) : 1;
+        // R3 FIX (infinite ticker): the gold pulse used to ring on the raw
+        // clock forever — a "finished" chart blinking indefinitely reads as a
+        // render bug at feed scale. Each dot now pulses only while it settles
+        // (its own pluck moment +1.2s decay to zero), then holds still like
+        // the rest of the committed field. Pure function of t: scrub-safe.
+        const pulseSettle = pluckAt !== undefined && isHi
+            ? 1 - (0, easing_1.clamp01)((t - pluckAt - (idx % Math.max(1, highlight)) * 140 - 480) / 1200)
+            : 0;
+        const pulse = isHi ? 1 + 0.18 * Math.sin(t / 300 + idx * 1.7) * pulseSettle : 1;
         // FIX 3 (density payloads): 0.62 -> 0.8 — the wall of dots must READ
         // as mass at the 320px feed (the 0.62 register measured 2.2% info — the
         // phone gate read the field as gray mush). The gold highlight dots stay.
@@ -1611,10 +1680,27 @@ function gauge(ctx, opts) {
             // engine still guards the geometry: a long label would re-collide,
             // so the draw asserts the bowl's clear width and floors the text
             // into the safe band left of the host column.
-            const maxLabelW = 300; // bowl half-width minus margins; scene labels stay under it
+            const maxLabelW = 320; // bowl half-width minus margins; scene labels stay under it
             const labelText = opts.label.length > 0 ? opts.label : '';
-            ctx.fillText(labelText, cx, cy + 48);
-            void maxLabelW;
+            // R3 (F54): the guard is ENFORCED again — fit-shrink first (40 → 34,
+            // the label floor), ellipsize only as the last resort. The v3 state
+            // voided the bound entirely (re-opening the host-column collision);
+            // the first cut of this fix measured against 300 and clipped
+            // "Zandi's model" by a hair — the bound widens to the bowl's true
+            // clear width and the type shrinks before any character is lost.
+            let ls = theme_1.TYPE_FLOOR;
+            (0, theme_1.setFont)(ctx, ls, 600);
+            let lw = ctx.measureText(labelText).width;
+            while (lw > maxLabelW && ls > theme_1.LABEL_FLOOR) {
+                ls -= 2;
+                (0, theme_1.setFont)(ctx, ls, 600);
+                lw = ctx.measureText(labelText).width;
+            }
+            let draw = labelText;
+            while (draw.length > 4 && ctx.measureText(draw + '\u2026').width > maxLabelW) {
+                draw = draw.slice(0, -1);
+            }
+            ctx.fillText(draw.length < labelText.length ? draw + '\u2026' : draw, cx, cy + 48);
         }
     }
     ctx.restore();

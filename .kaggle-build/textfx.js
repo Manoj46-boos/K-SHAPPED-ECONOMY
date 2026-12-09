@@ -33,9 +33,10 @@ const stage_1 = require("./stage");
 /* PHASE 2 (100-Judge audit §6 — CAPTION ARROW RETIREMENT): the P0-6
  * drawn chevron pair (« ») is RETIRED. The re-review panel twice read the
  * marks as media-player chrome ("a seek bar"); the karaoke underline plus
- * the window's karaoke sweep alone carry continuation. The window-fit
- * math below keeps its MARK_W reservation point (now zero) so the
- * continuation logic itself is untouched — only the chrome is gone. */
+ * the window's karaoke sweep alone carry continuation.
+ * R3 (F62): the zero-width MARK_W reservation machinery is removed with
+ * them — the window-fit math no longer branches on or reserves space for
+ * marks that never draw. Visible output identical. */
 function drawCaptions(ctx, W, H, tMs, lines, style) {
     if (style.mode === 'off' || !lines.length)
         return;
@@ -74,18 +75,8 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
         winEnd = Math.min(len, winStart + maxWords);
     }
     const continued = winStart > 0;
-    // P0-6 (audit Table 2 — "kill the truncation read"): the ellipsis
-    // CHARACTER is gone — three panels read it as "caption cut mid-sentence
-    // looks like a rendering bug". Continuation now announces itself with
-    // the DESIGNED mark (drawContMark above): drawn chevrons, brand-quiet —
-    // a deliberate device, not a font truncating a string.
-    const MARK_W = 0; // PHASE 2: the arrow reserve retires with the arrows
-    const ellW = continued ? MARK_W : 0;
-    // trails starts from the window math and is RE-AFFIRMED after any
-    // display-side tail drop below ("never drop clause tails"): a clause
-    // tail that goes unrendered for width still announces continuation.
-    let trails = winEnd < len;
-    let trlW = trails ? MARK_W : 0;
+    // R3 (F62): MARK_W / ellW / trlW / trails deleted — the retired chevrons
+    // reserved zero width, so every consumer branched on a constant 0.
     let winWords = words.slice(winStart, winEnd);
     // B26 FIX (VISUAL MARKET REVIEW - THE SNAPPING WINDOW): the window
     // advanced by re-slicing, so the pill width and word set SNAPPED between
@@ -107,20 +98,15 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
     let rows = [];
     if (maxRows === 1) {
         // host scenes: one row — keep the spoken words, drop unspoken overflow
-        while (winWords.length && measure(winWords) + ellW + trlW > maxW && winWords.length > Math.min(3, lastSpoken - winStart + 1)) {
+        while (winWords.length && measure(winWords) > maxW && winWords.length > Math.min(3, lastSpoken - winStart + 1)) {
             winWords = winWords.slice(0, -1);
         }
-        // P0-6 ("never drop clause tails"): words dropped for width still
-        // announce continuation — a vanished tail with no mark is the
-        // rendering-bug read the audit flagged.
-        if (winWords.length < winEnd - winStart)
-            trails = true;
         if (winWords.length)
             rows = [winWords];
     }
     else {
         const total = measure(winWords);
-        if (total + ellW + trlW <= maxW) {
+        if (total <= maxW) {
             rows = [winWords];
         }
         else {
@@ -135,10 +121,7 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
             for (const b of breaks) {
                 const w1 = measure(winWords.slice(0, b));
                 const w2 = total - w1 - spaceW;
-                // PANEL-10: row 1 of a 2-row split never carries the trailing mark
-                // (it continues INSIDE the same pill), so only row 0's ellW counts
-                // in the break fit; row 1 needs room for its own trlW.
-                if (w1 + ellW <= maxW && w2 + trlW <= maxW) {
+                if (w1 <= maxW && w2 <= maxW) {
                     const score = Math.abs(w1 - total / 2);
                     if (score < bestScore) {
                         bestScore = score;
@@ -153,9 +136,8 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
                 // width fallback (the v2 greedy break, now with a graceful tail drop)
                 const r0 = [];
                 const r1 = [];
-                let rw = ellW;
+                let rw = 0;
                 let cur = 0;
-                let placed = 0; // P0-6: words actually placed (vs silently lost)
                 for (const wd of winWords) {
                     const ww = ctx.measureText(wd.w).width;
                     if (rw + ww > maxW && (cur === 0 ? r0.length : r1.length) > 0) {
@@ -164,13 +146,8 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
                         cur = 1;
                     }
                     (cur === 0 ? r0 : r1).push(wd);
-                    placed++;
-                    rw = (cur === 0 ? measure(r0) : measure(r1)) + (cur === 0 ? ellW : 0);
+                    rw = (cur === 0 ? measure(r0) : measure(r1));
                 }
-                // P0-6 ("never drop clause tails"): if the greedy break ran out of
-                // room, the unplaced tail still announces continuation.
-                if (placed < winWords.length)
-                    trails = true;
                 rows = [r0, r1].filter((r) => r.length);
             }
         }
@@ -179,8 +156,7 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
         return;
     // G12 (report): the B26 trail word must never own a row alone — a
     // single-word row above the pill text reads as a floating fragment (the
-    // barsCompare evidence). The trail is mid-crossfade; dropping it is free,
-    // and the continuation mark still announces the tail.
+    // barsCompare evidence). The trail is mid-crossfade; dropping it is free.
     {
         const isTrail = (wd) => wd.__trail === true;
         if (rows.length === 1 && rows[0].length === 1 && isTrail(rows[0][0]))
@@ -200,9 +176,6 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
         if (!rows.length)
             return;
     }
-    // P0-6: trlW final — the mark may have been earned by a tail drop after
-    // the initial fit; the pill's width accounts for it here.
-    trlW = trails ? MARK_W : 0;
     // PHASE-0 (panel report §7-D2 — the caption-vs-headline dedup): when the
     // on-screen headline (declared by the scene drawer this same frame)
     // already carries the words this window is about to print, the pill
@@ -211,14 +184,21 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
     // the caption returns the moment the narration moves past it. Pure
     // function of (tMs, declared text) — scrub-safe, no timing change.
     // Gated behind style.dedup: only the 16:9 path opts in (see CaptionStyle).
-    if (style.dedup && (0, scene_context_1.captionDuplicatesHeadline)(rows.flat().map((wd) => wd.w)))
-        return;
+    // R3 (F60): the stand-down fires ONLY when the headline covers the
+    // window's OWN text — ≥90% word-overlap, probed word-by-word through the
+    // registry. The old ≥60% partial gate suppressed spoken words with no
+    // caption (the disclaimer beat's "and I'm not a licensed advisor" died
+    // under the quote text); partial overlaps keep the caption.
+    if (style.dedup) {
+        const winWords = rows.flat().map((wd) => wd.w);
+        const covered = winWords.filter((wd) => (0, scene_context_1.captionDuplicatesHeadline)([wd])).length;
+        if (winWords.length > 0 && covered / winWords.length >= 0.9)
+            return;
+    }
     const rowH = fontSize + 22;
     const totalH = rows.length * rowH + 24;
     const baseY = style.baseY ?? H - 128; // clear of the 8px progress bar + safe margin
-    // PANEL-10: first row carries the leading mark, last row the trailing one
-    // (a single row can carry both).
-    const widest = Math.max(...rows.map((r, i) => measure(r) + (i === 0 ? ellW : 0) + (i === rows.length - 1 ? trlW : 0)));
+    const widest = Math.max(...rows.map((r) => measure(r)));
     // pill — fully opaque plate (scene text under it must occlude cleanly,
     // not ghost through), one hairline border, gold brand tab on the left
     // v9 (report P0-1): the pill rect feeds the collision guard so the harness
@@ -246,7 +226,11 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
     const enterMs = tMs - (active.start - 120);
     const enterE = (0, easing_1.springTo)(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
     const enterDy = (1 - enterE) * 14;
-    (0, collision_1.registerPill)(W / 2 - widest / 2 - 34, baseY - totalH + 4, widest + 68, totalH);
+    // R3 (F61): the guarded rect tracks the pill's DRAWN position this frame —
+    // the entrance translate rides inside the rect, so the guard and the
+    // drawn pill never disagree (they did for the first ~420 ms of every
+    // caption window, by up to the full 14 px entrance offset).
+    (0, collision_1.registerPill)(W / 2 - widest / 2 - 34, baseY - totalH + 4 + enterDy, widest + 68, totalH);
     ctx.save();
     const px = W / 2 - widest / 2 - 34;
     const py = baseY - totalH + 4;
@@ -260,11 +244,11 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
     ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.06);
     (0, theme_1.roundRect)(ctx, px - 4, py, widest + 68, totalH, 18);
     ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = theme_1.PALETTE.white;
     (0, theme_1.roundRect)(ctx, px, py, widest + 68, totalH, 18);
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = (0, theme_1.rgba)('#9FB4AE', 0.55);
+    ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.grid, 0.55);
     (0, theme_1.roundRect)(ctx, px, py, widest + 68, totalH, 18);
     ctx.stroke();
     // the voice mark — gold base bar + teal active tip
@@ -287,8 +271,7 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
     ctx.textBaseline = 'middle';
     (0, theme_1.setFont)(ctx, fontSize, 700, theme_1.FONT_UI);
     rows.forEach((row, ri) => {
-        const last = ri === rows.length - 1;
-        const rowW = measure(row) + (ri === 0 ? ellW : 0) + (last ? trlW : 0);
+        const rowW = measure(row);
         let x = W / 2 - rowW / 2;
         const y = py + 22 + ri * rowH + fontSize / 2;
         for (const w of row) {
@@ -312,7 +295,7 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
                 ctx.restore();
             }
             else {
-                ctx.fillStyle = spoken ? theme_1.PALETTE.ink : (0, theme_1.rgba)('#4F5D59', 0.85);
+                ctx.fillStyle = spoken ? theme_1.PALETTE.ink : (0, theme_1.rgba)(theme_1.PALETTE.inkSoft, 0.85);
                 ctx.fillText(w.w, x, y);
             }
             if (style.mode === 'karaoke' && activeW) {
@@ -713,7 +696,7 @@ function drawChapterLabel(ctx, W, label, t, showFor = 4200) {
     (0, theme_1.setFont)(ctx, theme_1.TYPE_FLOOR, 600); // v9 (D-07): TYPE_FLOOR 24→28
     const tw = ctx.measureText(label).width;
     const x = W - 96 - tw - 40;
-    ctx.fillStyle = (0, theme_1.rgba)('#FFFFFF', 0.9);
+    ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.white, 0.9);
     (0, theme_1.roundRect)(ctx, x, 44, tw + 44, 44, 22);
     ctx.fill();
     ctx.lineWidth = 2;
@@ -736,7 +719,7 @@ function drawProgressBar(ctx, W, H, progress, chapterFracs) {
     (0, theme_1.roundRect)(ctx, 0, y, W * (0, easing_1.clamp01)(progress), 8, 0);
     ctx.fill();
     for (const f of chapterFracs) {
-        ctx.fillStyle = (0, theme_1.rgba)('#FFFFFF', 0.9);
+        ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.white, 0.9);
         ctx.beginPath();
         ctx.arc(f * W, y + 4, 3.4, 0, Math.PI * 2);
         ctx.fill();

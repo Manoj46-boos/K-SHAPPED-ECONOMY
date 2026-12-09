@@ -81,7 +81,13 @@ function resetFigureRegistry() {
 function figureRegistry() {
     return REGISTRY.slice();
 }
-/** Assert the frame's registry against the tier law. */
+/** Assert the frame's registry against the tier law.
+ *  R3 (F67): the MAX ceiling (maxPct — the 60% dedicated-shot ceiling for
+ *  subjects) was declared in HOST_SCALE_TIERS but never asserted; the
+ *  validator enforced only the minimum, so an oversized staging shipped
+ *  unchecked. The max assertion now rides the SAME reporting path with the
+ *  SAME violation shape as the min — the harness logs/counts it, nothing
+ *  throws. */
 function scaleLawViolations() {
     const out = [];
     for (const f of REGISTRY) {
@@ -90,6 +96,12 @@ function scaleLawViolations() {
             out.push({
                 sceneKey: f.sceneKey, label: f.label,
                 reason: `${f.tier} figure at ${f.pctOfH}% of frame height (floor ${rule.minPct}%) — raise the staging rig`,
+            });
+        }
+        if (f.pctOfH > rule.maxPct) {
+            out.push({
+                sceneKey: f.sceneKey, label: f.label,
+                reason: `${f.tier} figure at ${f.pctOfH}% of frame height (ceiling ${rule.maxPct}%) — the staging exceeds the tier's dedicated-shot ceiling`,
             });
         }
         if (rule.contactVerb && !f.contact) {

@@ -739,14 +739,23 @@ function rrSub(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 // exported for tools/pose-sheet.mjs — the character model-sheet renderer
-function handGlyph(ctx, x, y, // hand position from limb2()
-forearmAngle, // the pose's lower-arm angle, degrees
-s, col, // glyph size unit (16 near / 12 far at the call sites)
-rigScale = 1, // P1-2 r3: the figure's rig scale — picks the glyph tier
-mode = undefined, // P1-2: explicit glyph override (fist / countN)
-grip = 1 // PANEL ACCEPTANCE (audit FIX 5): the re-grip flex
-// 0.84..1.16 — finger splay breathes on a slow clock
-) {
+// R3 (F47 — GLYPH CROSSFADE): the public glyph entry. When a pose blend
+// changes the hand key, blendPose carries the outgoing glyph + a 1→0 mix;
+// this wrapper draws both glyphs alpha-blended so the hand MORPHS through
+// the blend instead of popping at the midpoint. No blend → the core draw.
+function handGlyph(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = undefined, grip = 1, xf) {
+    if (xf && xf.prev && xf.prev !== mode && xf.mix < 0.999 && xf.mix > 0.001) {
+        const ga = ctx.globalAlpha;
+        ctx.globalAlpha = ga * (1 - xf.mix);
+        handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale, xf.prev, grip);
+        ctx.globalAlpha = ga * xf.mix;
+        handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale, mode, grip);
+        ctx.globalAlpha = ga;
+        return;
+    }
+    handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale, mode, grip);
+}
+function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = undefined, grip = 1) {
     const a = forearmAngle * D2R;
     // FP0 (Verdict P0 — SCREEN-SPACE HAND FLOORS): hands were sized in fixed
     // local units, so at side-host rigs the palm was ~11px and the index tip
@@ -1425,7 +1434,15 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
             const pull = (pdist - REACH) / pdist;
             const shift = (pdx / pdist) * (pdist - REACH) * 0.85;
             const maxShift = REACH * 0.35;
-            cx += Math.max(-maxShift, Math.min(maxShift, shift));
+            // R3 (F46): the root step is EASED over the contact's own easeAt
+            // clock — a contact that switches on mid-scene no longer teleports
+            // the whole figure by up to 35% of reach in one frame. Static
+            // stagings (no easeAt) keep the instant shift: it is constant per
+            // scene and never animates.
+            const se = r.contact.easeAt !== undefined
+                ? (0, easing_1.easeInOutSine)((0, easing_1.clamp01)((t - r.contact.easeAt) / 500))
+                : 1;
+            cx += Math.max(-maxShift, Math.min(maxShift, shift)) * se;
         }
         void pdy;
     }
@@ -1816,14 +1833,22 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // ghost. The idle both-hands language is untouched.
         const nearEngaged = !!r.contact || pose.rHand === 'point' || pose.rHand === 'palm';
         if (!nearEngaged)
-            handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand, grip); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale
+            handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand, grip, pose.__lHandPrev !== undefined && pose.__lHandMix !== undefined
+                ? { prev: pose.__lHandPrev, mix: pose.__lHandMix }
+                : undefined); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale
         // AUDIT-2 / 0.1: the far shoe steps with its limb (farInk) — depth,
         // not a second colour system.
         shoeWedge(farFoot, farInk, pose.lToe ?? 0);
         ctx.restore();
     }
+    // R3 FIX (canvas-state corruption): the far-only exit restored TWICE but
+    // only ONE save (the outer draw-start save) is outstanding here — the
+    // far-pass internals are already balanced (saves closed at their own
+    // restore points above). The extra restore popped the CALLER's canvas
+    // state on every phase:'far' call, shifting every subsequent
+    // save/restore level in the frame (clips, alphas, transforms drift by
+    // one stack slot for the rest of the frame).
     if (!drawRest) {
-        ctx.restore();
         ctx.restore();
         return;
     }
@@ -2400,7 +2425,14 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
                 wy = shYp + ((tLyp - shYp) / dA) * pulled;
             }
             const ikP = armIk(shXp, shYp, wx, wy, U_ARM, L_ARM, pt.bend ?? 1);
-            const st = pt.enforce ? 1 : (pt.strength ?? 1);
+            // R3 (F46): enforce mode blends the boundary solve in over the
+            // easeAt clock (the same grammar contact.easeAt uses) instead of
+            // snapping the arm to the boundary pose in one frame.
+            const st = pt.enforce
+                ? (pt.easeAt !== undefined
+                    ? (0, easing_1.easeOutCubic)((0, easing_1.clamp01)((t - pt.easeAt) / (pt.easeMs ?? 420)))
+                    : 1)
+                : (pt.strength ?? 1);
             pose.rAU = pose.rAU + (ikP.aU - pose.rAU) * st;
             pose.rAL = pose.rAL + (ikP.aL - pose.rAL) * st;
             if (pt.hand)
@@ -2534,8 +2566,12 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // ghost mass; the velocity read is stronger.
     if ((r.armSmear ?? 0) > 0.12) {
         const asm = (0, easing_1.clamp01)(r.armSmear ?? 0);
-        const aU5 = (pose.rAU - 24 * asm) * D2R;
-        const aL5 = (pose.rAL - 26 * asm) * D2R;
+        // R3 (F47 — SMEAR ARC SYNC): the reconstruction used 24°/26° — the
+        // actual accent strike sweeps ~42-44°, so the trail under-travelled
+        // the strike by ~18° and read as a second, slower arm. The echo now
+        // rides the real strike angle (accent × 44°).
+        const aU5 = (pose.rAU - 42 * asm) * D2R;
+        const aL5 = (pose.rAL - 44 * asm) * D2R;
         const shX3 = neckX + 4 + Math.sin(shT) * 4;
         const shY3 = neckY + 3 - Math.sin(shT) * 9 + shDrop;
         // the hand NOW
@@ -2603,7 +2639,10 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // not a tapered limb tip.
     // U1 FIX: the palm unit clamps to 0.42x the head diameter at any rig -
     // the contact enlargement (19) can never out-grow the head it sits on.
-    handGlyph(ctx, hand.ex, hand.ey, pose.rAL, Math.min(r.contact ? 19 : 16, 0.42 * 50), ink, scale, pose.rHand, grip); // P1-2 r3: rig scale picks the glyph tier; Phase 1: hands stay ink
+    // R3 (F47): the near hand cross-fades through blends whose glyph changes
+    handGlyph(ctx, hand.ex, hand.ey, pose.rAL, Math.min(r.contact ? 19 : 16, 0.42 * 50), ink, scale, pose.rHand, grip, pose.__rHandPrev !== undefined && pose.__rHandMix !== undefined
+        ? { prev: pose.__rHandPrev, mix: pose.__rHandMix }
+        : undefined); // P1-2 r3: rig scale picks the glyph tier; Phase 1: hands stay ink
     // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
     // Phase 1): "the count host gets rolled sleeves." When the near hand
     // runs a count glyph, the sleeve's cuff ROLLS — a bright ivory band at
@@ -3186,7 +3225,11 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // (raised cosine into full closure), hold ~1, open over ~2 — a pure
     // function of t, phase-shifted per seed so two hosts never blink in
     // unison. The pop is gone; the lid lives.
-    const bt = (t + seed * 700) % 4200;
+    // R3 (F49 — CROWD BLINK DESYNC): the phase shift was seed*700 — only ~6
+    // distinct slots on the 4200ms clock, so two-figure scenes blinked in
+    // near-unison. 997 is coprime with 4200: every seed lands on its own
+    // phase (scrub-stable, still a pure function of t).
+    const bt = (t + seed * 997) % 4200;
     let closed = 0;
     if (bt < 60)
         closed = 0.5 * (1 - Math.cos((bt / 60) * Math.PI));

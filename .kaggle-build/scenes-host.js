@@ -2567,7 +2567,15 @@ function recapSplitScene(g) {
     // V7 FIX (market review §2.2 — THE SMALLEST FULL-FIGURE STAGING): the
     // recap host was the runtime's smallest full figure; 1.5 → 1.7 puts the
     // recap presenter inside the side-host presence band instead of below it.
-    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.79, H * 0.645, 1.7, t, { pose, alpha: (0, easing_1.clamp01)((t - 140) / 420), look: -0.4, talk, parallax: true, contact: { x: 1610, y: 570, hand: 'palm' } }, 17);
+    // R3 (F24 — THE HOST PLATED THE DATA): at (0.79W, 0.645H) the presenter's
+    // head sat ON the SENTIMENT panel's '104 → 92' badge (the pill read
+    // '04 → 92') and his trouser crossed the panel's 'The Conference Board'
+    // source line. The staging moves FULLY RIGHT of the panel (panel right
+    // edge 0.91W ≈ 1747 at 1920): x 0.935W, ground 0.70H, rig 1.55 — head
+    // band ~y 508-640 (clear of the pill's y 293-337 by ~170px), torso core
+    // x ≥ 1745. The contact palm moves to the panel's right-edge face
+    // (1740, 560); reach at rig 1.55 ≈ 155px vs the ~140px solved distance.
+    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.935, H * 0.70, 1.55, t, { pose, alpha: (0, easing_1.clamp01)((t - 140) / 420), look: -0.55, talk, parallax: true, contact: { x: 1740, y: 560, hand: 'palm' } }, 17);
 }
 function miniPanel(g, x, y, w, h, title, tone, delay, chart) {
     const { ctx, t } = g;
