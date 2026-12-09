@@ -2,11 +2,11 @@
 
 Renders your complete YouTube script — **"Why Does Everyone Feel Broke When the Stock Market Is at Record Highs?"** — as a premium, light-themed stick-man explainer video, **frame by frame**, and saves a YouTube-ready MP4 straight to your laptop.
 
-- **~20 minutes** of finished video (35,000+ frames at 1080p/30) — the full script, all 10 chapters
+- **~20 minutes** of finished video (35,000+ frames at 1080p/30) — the full script, all 9 chapters (ch2 was removed; the ids jump ch1→ch3)
 - **Human-like neural voiceover** (free Microsoft Edge voices — Andrew by default)
 - **Original score** composed by code (royalty-free, fully monetizable) with automatic ducking under the voice
 - **Karaoke captions** synced word-by-word to the voice
-- **Light "Premium White" design** — pure-white canvas, slate-teal ink (#2E4A43), teal & coral accents, bright gold cameos. No black, no brown, no dark theme anywhere.
+- **Light "Morning Ivory" design** — warm cream canvas (#E3D9BE) fading to sage-teal (#B9CFC5), ink #152420, gold #C9A227/#D9B224, teal-up #0B6E63 / coral-down #C2542E accents, ivory cards (#FBFAF4), Fraunces display + Inter UI. No black, no brown, no dark theme anywhere.
 - Chapter cards with the **K-wipe transition** (a giant soft K sweeps every chapter), animated charts, the signature 3-D "K", progress bar, end screen with a WATCH NEXT click target, a **two-voice economist debate** (free Edge voices), and a **thumbnail generator**
 - **Offline render QA harness** — `npm i -D canvas` once, then `node tools/render-check.mjs` renders ~20 representative frames to `./harness-frames/` so you can check any scene without opening the studio
 - Built for an **8 GB office laptop**: frames render one at a time and stream directly to disk
@@ -177,10 +177,11 @@ institutionalized fixes (audit-round-2 fixes 6, 26, 31):
    10). Exits non-zero if any dead window exists.
 
 3. **The full 20-minute script** — the primary output. The default render
-   uses the complete SCRIPT (all 10 chapters) and produces the full ~20-minute
-   film. This is the primary video for the channel. The optional `--cut first`
-   flag in the harness renders a shorter 10-12 minute cut for testing only;
-   the shipped video is always the full script.
+   uses the complete SCRIPT (all 9 chapters — ch2 was removed; the ids jump
+   ch1→ch3) and produces the full ~20-minute film. This is the primary video
+   for the channel. The optional `--cut first` flag in the harness renders
+   a shorter 10-12 minute cut for testing only; the shipped video is always
+   the full script.
 
 Run these three before every upload and the phone gate, the retention
 cadence and the runtime rule enforce themselves.

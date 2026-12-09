@@ -69,25 +69,30 @@ const guard = fs.existsSync(path.join(BUILD, 'collision.js'))
   ? require(path.join(BUILD, 'collision.js'))
   : { collisionGuard: { enabled: false }, resetGuard: () => {}, collectViolations: () => [] };
 
-// AUDIT-ROUND-2 (fix 28 — THE FIRST-UPLOAD CUT): `--cut first` renders the
-// 10-12 minute cut the audit prescribes for the channel's first uploads
-// (ch1 cold open + ch2 market + ch8 twist + ch9 takeaways — buildCut in
-// script-data). Without the flag the full script renders, as always.
-// The module's SCRIPT export is SWAPPED (buildTimeline reads it at call
-// time through the same require cache), so the whole edit decision list —
-// beats, chapters, captions, cuts — is built from the cut, not the full
-// script.
+// R3 (F43) — THE FIRST-UPLOAD CUT, done right: script-data now exports
+// FIRST_UPLOAD_CUT_MS (the documented 10-12 minute first-upload cut — the
+// span [0, 728000ms], ending at chapter 4's close). `--cut first` no longer
+// swaps the SCRIPT export (that buildCut array never shipped — the old
+// hard-fail referenced a constant that could not exist); it CLAMPS every
+// film-time the tool renders into [0, FIRST_UPLOAD_CUT_MS]: --at, the
+// --scene/--nth/--frac beat time, and the --sweep loop's upper bound.
+// --thumb takes a thumbnail VARIANT index, not a film time, so no clamp
+// applies there. Missing export in the compiled build → fallback 728000
+// with a loud warn, never a hard fail. Must compile once script-data has
+// FIRST_UPLOAD_CUT_MS (imports written ahead of that landing).
 const CUT = flag('cut') ? arg('cut', 'first') : null;
-let SCRIPT_SOURCE = SCRIPT;
+const CUT_FALLBACK_MS = 728000;
+let CUT_LIMIT_MS = Infinity;
 if (CUT === 'first') {
   const sd = require(path.join(BUILD, 'script-data.js'));
-  if (typeof sd.FIRST_UPLOAD_CUT === 'undefined') {
-    console.error('[frame-dump] this build has no FIRST_UPLOAD_CUT — run with --rebuild');
-    process.exit(1);
+  if (typeof sd.FIRST_UPLOAD_CUT_MS === 'number' && sd.FIRST_UPLOAD_CUT_MS > 0) {
+    CUT_LIMIT_MS = sd.FIRST_UPLOAD_CUT_MS;
+  } else {
+    CUT_LIMIT_MS = CUT_FALLBACK_MS;
+    console.warn(`[frame-dump] compiled script-data has no FIRST_UPLOAD_CUT_MS — falling back to ${CUT_FALLBACK_MS}`);
   }
-  sd.SCRIPT = sd.FIRST_UPLOAD_CUT;
-  SCRIPT_SOURCE = sd.FIRST_UPLOAD_CUT;
 }
+const clampCut = (tMs) => Math.min(Math.max(0, tMs), CUT_LIMIT_MS);
 
 function estWords(text) {
   const words = text.split(/\s+/).filter(Boolean);
@@ -101,7 +106,7 @@ function estWords(text) {
   return { words: out, durMs: Math.round(t) };
 }
 const manifest = { lines: {} };
-SCRIPT_SOURCE.forEach((chapter, ci) => {
+SCRIPT.forEach((chapter, ci) => {
   chapter.beats.forEach((beat, bi) => {
     splitSentences(beat.vo).forEach((text, si) => {
       const { words, durMs } = estWords(text);
@@ -176,12 +181,14 @@ function save(p) {
 
 // ── modes ────────────────────────────────────────────────────────────────────
 if (flag('sweep')) {
-  // collision-guard sweep across the whole film
+  // collision-guard sweep across the whole film (or, with --cut first,
+  // the first-upload span [0, FIRST_UPLOAD_CUT_MS] only)
   const step = Number(arg('sweep', 4000));
   const outDir = arg('out-dir', path.join(REPO, 'harness-frames'));
   guard.collisionGuard.enabled = true;
   const all = [];
-  for (let t = 0; t < tl.durationMs; t += step) {
+  const sweepEnd = Math.min(tl.durationMs, CUT_LIMIT_MS);
+  for (let t = 0; t < sweepEnd; t += step) {
     guard.resetGuard(`sweep@${(t / 1000).toFixed(1)}s`);
     drawFrame(ctx, tl, t, OPTS);
     const vs = guard.collectViolations();
@@ -200,6 +207,9 @@ if (flag('sweep')) {
   const uniq = [...new Set(all.map((v) => v.id))];
   console.log(`\nsweep done: ${all.length} violations across ${uniq.length} distinct elements`);
   if (all.length) {
+    // R3 (F43): the sweep report must not crash the designed exit — the
+    // outDir may not exist yet (save() mkdirs per-file, this write did not).
+    fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, 'GUARD-violations.txt'),
       all.map((v) => `${v.frame} · ${v.id} · rect ${JSON.stringify(v.rect)} vs pill ${JSON.stringify(v.pill)} (depth ${v.depth}px)`).join('\n'));
     process.exit(1);
@@ -244,7 +254,11 @@ if (flag('sweep')) {
     if (!b) throw new Error('no beat for --editorial');
     b.beat.scene = { ...b.beat.scene, stage: 'spot', headline: 'Two numbers\nthat don\u2019t add up.', sub: 'Markets near record highs \u2014 and a country that feels like it\u2019s\nfalling behind. Both are true.', kicker: 'THE K-SHAPED ECONOMY \u00b7 CH 01' };
   }
-  const t = flag('at') ? Number(arg('at')) : beatTime(arg('scene', 'host'), Number(arg('nth', 0)), Number(arg('frac', 0.55)));
+  // R3 (F43): the rendered film-time clamps into the first-upload span when
+  // --cut first is active (no-op at full span — Infinity).
+  const rawT = flag('at') ? Number(arg('at')) : beatTime(arg('scene', 'host'), Number(arg('nth', 0)), Number(arg('frac', 0.55)));
+  if (rawT > CUT_LIMIT_MS) console.warn(`[frame-dump] --cut first: clamped ${Math.round(rawT)}ms → ${CUT_LIMIT_MS}ms (first-upload span)`);
+  const t = clampCut(rawT);
   const vs = renderFrame(t, { guardOverlay: flag('guard') });
   save(arg('out', 'frame.png'));
   if (flag('guard')) {

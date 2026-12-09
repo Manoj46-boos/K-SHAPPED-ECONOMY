@@ -24,6 +24,12 @@
 import { clamp01, hash01, hashRange, drift } from './easing';
 import { PALETTE, rgba } from './theme';
 import { camState } from './effects';
+// R3 (F63): the emitter layer paints AFTER the scene with no collision
+// registration — each emitter's depth-band clusters now record ONE soft
+// decor rect each (registry/perf stats only, never a violation;
+// registerRect no-ops when the guard is disabled, so production renders
+// pay nothing). Cleared per frame by the guard's resetGuard.
+import { registerRect } from './collision';
 
 /** The report's hard cap: 120 particles per frame, across all emitters. */
 export const PARTICLE_CAP = 120;
@@ -98,12 +104,13 @@ function particle(
     // shimmer died in the transcode (the harness measured a 0.03% pixel
     // footprint); the report demands an ATMOSPHERE, visible at the 320px
     // feed: mid-luminance amber motes rising off the racks.
+    // R3 (F59): the heat amber rides its palette token.
     const life = 7000;
     const ph = ((t / life) + h1) % 1;
     const y = H * (0.92 - ph * 0.55) - camY + Math.sin(t / 2600 + i * 2.1) * 14 * depth;
     const x = (h2 * W + drift(t / 4000 + i * 3, i) * 26 * depth - camX + W) % W;
     const fade = Math.sin(ph * Math.PI); // born at the floor, dies mid-air
-    return { x, y, r: (2.2 + h3 * 3.0) * (0.5 + depth * 0.5), alpha: 0.34 * fade * (0.4 + depth * 0.6), color: '#E8963B' };
+    return { x, y, r: (2.2 + h3 * 3.0) * (0.5 + depth * 0.5), alpha: 0.34 * fade * (0.4 + depth * 0.6), color: PALETTE.particleHeat };
   }
   if (kind === 'gold') {
     // GOLD MOTES over the money scenes: rise off the content, sparkle
@@ -118,11 +125,12 @@ function particle(
     const sparkle = 0.55 + 0.45 * Math.sin(t / 700 + i * 4.7);
     const fade = Math.sin(ph * Math.PI);
     const isGold = band !== 0 || h3 < 0.3; // near band: mostly the cream carrier
+    // R3 (F59): the cream carrier rides its palette token.
     return {
       x, y,
       r: (band === 0 ? 2.4 : band === 1 ? 1.8 : 1.2) * (0.7 + h3 * 0.6),
       alpha: 0.34 * fade * sparkle * (0.35 + depth * 0.65),
-      color: isGold ? PALETTE.goldDisplay : '#D9C79A',
+      color: isGold ? PALETTE.goldDisplay : PALETTE.particleGoldSoft,
     };
   }
   if (kind === 'cold') {
@@ -132,12 +140,13 @@ function particle(
     // must read at the 320px feed as falling weather, not a few stray
     // pixels (the harness measured the 0.16-register at ~0.03% frame
     // footprint — invisible after transcode).
+    // R3 (F59): the cold blue-grey rides its palette token.
     const life = 9000;
     const ph = ((t / life) + h1) % 1;
     const y = (ph * (H + 80) - 40) + camY;
     const x = (h2 * W + Math.sin(t / 3400 + i * 1.9) * 34 * depth - camX + W) % W;
     const fade = Math.sin(ph * Math.PI);
-    return { x, y, r: (2.4 + h3 * 3.0) * (0.5 + depth * 0.5), alpha: 0.26 * fade * (0.4 + depth * 0.6), color: '#9FB4C4' };
+    return { x, y, r: (2.4 + h3 * 3.0) * (0.5 + depth * 0.5), alpha: 0.26 * fade * (0.4 + depth * 0.6), color: PALETTE.particleCold };
   }
   if (kind === 'dust') {
     // DUST in the walk scenes: kicked at foot level, arcs with fake
@@ -157,10 +166,17 @@ function particle(
     // motes rose at 1.8-3.4px / 0.22 alpha — under both perception floors,
     // so the walk planted into a clean floor and read as sliding. Size
     // rises to 3.2-5.4px, alpha to 0.42 — the kick now answers the plant.
-    return { x, y, r: (3.2 + h3 * 2.2) * (0.5 + depth * 0.5), alpha: 0.42 * fade, color: '#B7AE9C' };
+    // R3 (F59): the walk dust rides its palette token.
+    return { x, y, r: (3.2 + h3 * 2.2) * (0.5 + depth * 0.5), alpha: 0.42 * fade, color: PALETTE.particleDust };
   }
   return null;
 }
+
+// R3 (F63): module-level scratch for the emitter's soft decor rects — one
+// bbox per depth band (3 bands ≤ the audit's 4-cluster cap), reused every
+// frame, zero per-frame allocation. Cleared per frame by resetGuard.
+const CLUSTER_CAP = 4;
+const CLUSTER_SCRATCH: Array<{ x0: number; y0: number; x1: number; y1: number; n: number }> = [];
 
 /**
  * Draw the emitter layer for a scene. Called by the director AFTER the
@@ -182,6 +198,12 @@ export function drawParticles(
   // biggest nominal budget; heat/gold/cold run continuous.
   const budget = kind === 'dust' ? 64 : kind === 'heat' ? 48 : kind === 'gold' ? 56 : 44;
   const n = Math.min(budget, PARTICLE_CAP);
+  // R3 (F63): reset the per-band cluster bboxes (scratch reuse — no
+  // per-frame allocation).
+  for (let b = 0; b < CLUSTER_CAP; b++) {
+    const c = CLUSTER_SCRATCH[b] ?? (CLUSTER_SCRATCH[b] = { x0: 0, y0: 0, x1: 0, y1: 0, n: 0 });
+    c.n = 0;
+  }
   ctx.save();
   for (let i = 0; i < n; i++) {
     const p = particle(i, t, W, H, kind, seed);
@@ -191,6 +213,37 @@ export function drawParticles(
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r * camState.scale, 0, Math.PI * 2);
     ctx.fill();
+    // R3 (F63): accumulate the live cluster's bbox per depth band (the
+    // same i % 3 banding `particle()` uses).
+    const band = i % 3;
+    const c = CLUSTER_SCRATCH[band];
+    if (c.n === 0) {
+      c.x0 = p.x; c.y0 = p.y; c.x1 = p.x; c.y1 = p.y;
+    } else {
+      if (p.x < c.x0) c.x0 = p.x;
+      if (p.y < c.y0) c.y0 = p.y;
+      if (p.x > c.x1) c.x1 = p.x;
+      if (p.y > c.y1) c.y1 = p.y;
+    }
+    c.n++;
   }
   ctx.restore();
+  // R3 (F63): ONE soft decor rect per live emitter cluster (≤ 4 — the
+  // audit's cap; 3 bands ship). The layer paints after the scene with no
+  // registration otherwise; these are recorded in the registry/perf stats
+  // and NEVER contribute a violation.
+  for (let b = 0; b < CLUSTER_CAP; b++) {
+    const c = CLUSTER_SCRATCH[b];
+    if (!c || c.n === 0) continue;
+    const pad = 8;
+    registerRect(
+      `particles:${kind}:${b}`,
+      c.x0 - pad,
+      c.y0 - pad,
+      c.x1 - c.x0 + pad * 2,
+      c.y1 - c.y0 + pad * 2,
+      'content',
+      { soft: true }
+    );
+  }
 }

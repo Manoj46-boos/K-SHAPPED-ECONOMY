@@ -74,6 +74,28 @@ export interface Palette {
   muted: string;
   chipBg: string;
   white: string;
+  // R3 (F59): OFF-TOKEN DECOR TONES — the ~30 hand-hexed literals the audit
+  // convicted (the v8 "scattered hexes" lesson again: untokened colors drift
+  // and nobody can retint them). Every value keeps its shipped pixel output;
+  // only the route changes. The K material's ramp itself is K_RAMP below.
+  bokehTeal: string;        // defocused lens discs (bokehField / fgBokeh)
+  rayIvory: string;         // lightRays' warm shaft gradient
+  bloomIvory: string;       // softBloom's cut-reveal wash
+  neutralRoom: string;      // THE neutral room plate (scenePlate's committed look)
+  deskRuleIvory: string;    // deskRule's lab-look ivory hairline
+  chapterIvory: string;     // drawChapterRoom's console dial ivory
+  particleHeat: string;     // emitter heat-shimmer amber
+  particleGoldSoft: string; // emitter gold motes' cream carrier
+  particleCold: string;     // emitter cold-drift blue-grey
+  particleDust: string;     // emitter walk-dust
+  coinFaceLit: string;      // floatCoins' struck-face light
+  coinFaceDeep: string;     // floatCoins' struck-face shadow
+  coinRimLight: string;     // floatCoins' beveled rim catch-light
+  kLitZone: string;         // the K's painted lit zone / wall bright end
+  kWallBase: string;        // the K's extrusion wall base tone
+  kFresnel: string;         // the K chamfer's Fresnel edge stop
+  kEdgeLit: string;         // the K chamfer's lit-edge stop
+  kGlint: string;           // the K stem glint + coin specular (255,252,235)
 }
 
 export const PALETTE: Palette = {
@@ -162,7 +184,45 @@ export const PALETTE: Palette = {
   muted: '#B2C4C1',
   chipBg: '#FBFAF4',
   white: '#FFFFFF',
+  // ── R3 (F59): the decor token values (see the interface notes above) ──
+  bokehTeal: '#7FB8AC',
+  rayIvory: '#FFF9E8',
+  bloomIvory: '#FFF3D6',
+  // R3 (F59): ONE neutral-room definition. scenePlate's committed look is
+  // #DCE9E3 (the PHASE-0 register value); the stale #E0EFE9 variant survives
+  // only in textfx.ts:383 (NOT this file — reported to its owner).
+  neutralRoom: '#DCE9E3',
+  deskRuleIvory: '#F2EFE4',
+  chapterIvory: '#F7EFD8',
+  particleHeat: '#E8963B',
+  particleGoldSoft: '#D9C79A',
+  particleCold: '#9FB4C4',
+  particleDust: '#B7AE9C',
+  coinFaceLit: '#E8CB6B',
+  coinFaceDeep: '#9F7D16',
+  coinRimLight: '#FFF4CC',
+  kLitZone: '#E9C94A',
+  kWallBase: '#A8851B',
+  kFresnel: '#FFFAE8',
+  kEdgeLit: '#FFE9A8',
+  kGlint: '#FFFCEB',
 };
+
+// R3 (F59): THE K MATERIAL'S 7-TONE GOLD RAMP — the PBR ramp the 3D K's
+// face paints (specular → bright → mid → base → shadow → deep → ambient).
+// Three of the seven tones ARE existing palette tokens (goldDisplay, gold,
+// goldDeep): the ramp is the ORDERED view of them (lighting order, top edge
+// → bottom edge of the face gradient), so retinting the film's gold retints
+// the letter. effects.ts reads it by index.
+export const K_RAMP: readonly string[] = [
+  '#FFF4D0',            // [0] specular highlight — top edge
+  '#F5E6A8',            // [1] bright lit zone
+  PALETTE.goldDisplay,  // [2] mid tone
+  PALETTE.gold,         // [3] base gold
+  PALETTE.goldDeep,     // [4] shadow zone
+  '#5F4A0E',            // [5] deep shadow
+  '#3F3208',            // [6] ambient occlusion — bottom edge
+];
 
 /** Minimum type size (design px, 1920×1080 grid). Nothing the viewer
  *  must READ renders below this — the phone-gate panel (audit §8) measured
@@ -320,7 +380,8 @@ export function card(
   opts: { r?: number; alpha?: number; border?: boolean; glow?: string; tint?: string; settle?: { t: number; landT: number } } = {}
 ): void {
   const { r = 26, alpha = 1, border = true, glow, tint } = opts;
-  registerRect(`card@${Math.round(x)},${Math.round(y)}`, x, y, w, h);
+  // R3 (F66): tag the plate for the guard's card-vs-card pass (collision.ts)
+  registerRect(`card@${Math.round(x)},${Math.round(y)}`, x, y, w, h, 'content', { card: true });
   ctx.save();
   ctx.globalAlpha = alpha;
   // D2 (Track D): the shared 2-frame settle squash about the plate's own
@@ -391,11 +452,17 @@ export function setFont(
   // 22px at 1080p (7px at 320) must either grow or stop pretending to be
   // readable — the annotation chips (V4), the ticker rail tags, the small
   // source lines. The engine already has TYPE_FLOOR; extend it to chips
-  // and rails." This is that extension: a HARD 22px floor inside the one
-  // function every chip and rail draws through. (The READ/LABEL floors
-  // above stay as the styling guidance they already are — this clamp is
-  // the legibility law, not a restyle.)
-  const s = Math.max(size, 22);
+  // and rails." This is that extension: a HARD floor inside the one
+  // function every chip and rail draws through.
+  // R3 (F58 — THE TYPE FLOOR CONTRADICTION): the hard clamp rises 22 -> 34
+  // (= LABEL_FLOOR). The 22px clamp contradicted TYPE_FLOOR=40 /
+  // LABEL_FLOOR=34 above: rail chips rendered at 22px and tags at 26px —
+  // unreadable at the 320px feed width. Everything the viewer reads now
+  // renders at >= 34px; call sites that pass less are re-laid-out to the
+  // 34px slot (drawRoomRail's two rail families, below) rather than
+  // clipped. (theme.card / theme.chip / fitText size their geometry from
+  // the effective size, so they follow the floor automatically.)
+  const s = Math.max(size, LABEL_FLOOR);
   if (s !== size) typeFloorWarn('setFont', size);
   ctx.font = `${weight} ${s}px ${family}`;
 }
@@ -416,7 +483,10 @@ export function fitText(
   family = FONT_UI,
   fill = PALETTE.ink
 ): number {
-  let s = size;
+  // R3 (F58): start from the EFFECTIVE size — setFont now hard-floors at
+  // LABEL_FLOOR, so measuring/shrinking from the raw request could never
+  // match what renders, and the registered rect lied about its height.
+  let s = Math.max(size, LABEL_FLOOR);
   setFont(ctx, s, weight, family);
   while (ctx.measureText(text).width > maxW && s > TYPE_FLOOR) {
     s -= 2;
@@ -453,7 +523,7 @@ export function chip(
   const {
     // V4 FIX: the chip default rides one step up (28 → 32) so every
     // un-raised call site gains feed legibility for free.
-    size = 32,
+    size: sizeOpt = 32,
     padX = 22,
     padY = 13,
     bg = PALETTE.white,
@@ -463,6 +533,11 @@ export function chip(
     alpha = 1,
     iconDot,
   } = opts;
+  // R3 (F58): ride the setFont floor EXPLICITLY so the pill geometry
+  // (height, dot, baseline) matches the rendered type — setFont clamps
+  // anything below the 34px label floor, and the chip must size its pill
+  // to what actually draws, not to what was requested.
+  const size = Math.max(sizeOpt, LABEL_FLOOR);
   ctx.save();
   ctx.globalAlpha = alpha;
   setFont(ctx, size, weight);
@@ -509,7 +584,10 @@ export function chipWidth(
   text: string,
   opts: { size?: number; padX?: number; iconDot?: boolean } = {}
 ): number {
-  const { size = 28, padX = 22, iconDot } = opts;
+  const { size: sizeOpt = 28, padX = 22, iconDot } = opts;
+  // R3 (F58): measure at the effective (floor-clamped) size so chipWidth
+  // always agrees with chip()'s drawn width.
+  const size = Math.max(sizeOpt, LABEL_FLOOR);
   setFont(ctx, size, 600);
   return ctx.measureText(text).width + padX * 2 + (iconDot ? size * 0.9 + 10 : 0);
 }
@@ -625,7 +703,8 @@ export function deskRule(
   declareHostContact(`deskRule@${Math.round(x)},${Math.round(y)}`);
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = roomLookNow() === 'lab' ? rgba('#F2EFE4', 0.5) : rgba(PALETTE.ink, 0.55);
+  // R3 (F59): the lab-look ivory hairline rides its palette token.
+  ctx.strokeStyle = roomLookNow() === 'lab' ? rgba(PALETTE.deskRuleIvory, 0.5) : rgba(PALETTE.ink, 0.55);
   ctx.lineWidth = LINE_WEIGHTS.rule; // B-TRACK: the line-weight table's rule weight
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -770,11 +849,13 @@ export function scenePlate(
   // 'neutral'-chapter frame kept failing the near-white acceptance. #E0EFE9
   // blends to r≈233: a whisper deeper, still the lightest room in the film.
   // PHASE-0: neutral follows the register down: #E0EFE9 -> #DCE9E3.
+  // R3 (F59): the neutral room is ONE token now (PALETTE.neutralRoom —
+  // scenePlate's committed look wins; keep visual output identical).
   const softBase =
     tone === 'up' ? PALETTE.upSoft
     : tone === 'down' ? PALETTE.downSoft
     : tone === 'gold' ? PALETTE.goldWash
-    : '#DCE9E3';
+    : PALETTE.neutralRoom;
   // PHASE-2 (report §11 Phase 2): the chapter wash routes through the VIVID
   // accent tones — each room tone leans on its accent's hue at a fixed 17%
   // so the room reads as teal / coral / gold, never grey-sage.
@@ -1164,17 +1245,23 @@ export function drawRoomRail(
         // per the report ("contrast, not size, is the binding constraint"
         // — with the size floor margin restored).
         ctx.fillStyle = rgba(col, 0.92);
-        roundRect(ctx, tx, fy - 10, 86, 34, 8);
+        // R3 (F58): the tag slot grows for the 34px label floor (was
+        // 86x34 around 26px type) — widened, not clipped: '+18%' at
+        // 34px/700 measures ~90px, so the pill widens 86 -> 110 and grows
+        // 34 -> 42; the baseline re-centres with it.
+        roundRect(ctx, tx, fy - 14, 110, 42, 10);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.ink, 0.5);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, tx, fy - 10, 86, 34, 8);
+        roundRect(ctx, tx, fy - 14, 110, 42, 10);
         ctx.stroke();
-        ctx.fillStyle = rgba('#FFFFFF', 1);
+        // R3 (F59): off-token white routed through the palette.
+        ctx.fillStyle = rgba(PALETTE.white, 1);
         // U13: the rail tags ride the enforced floor (raw 20px bypassed it).
+        // R3 (F58): 26px wanted -> renders at the 34px label floor.
         setFont(ctx, 26, 700, FONT_UI);
         ctx.textAlign = 'center';
-        ctx.fillText(label, tx + 43, fy + 15);
+        ctx.fillText(label, tx + 55, fy + 19);
       });
       // the LIVE dot — the tape is alive
       ctx.fillStyle = rgba(PALETTE.down, 0.55);
@@ -1248,7 +1335,8 @@ export function drawRoomRail(
       ctx.lineTo(W * 0.90, fy + 16);
       ctx.stroke();
       // the pipe's highlight line (the cylinder read)
-      ctx.strokeStyle = rgba('#FFFFFF', 0.30);
+      // R3 (F59): off-token white routed through the palette.
+      ctx.strokeStyle = rgba(PALETTE.white, 0.30);
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(W * 0.175, fy + 12);
@@ -1323,29 +1411,36 @@ export function drawRoomRail(
       chips.forEach(([fx, label, col]) => {
         const tx = W * fx;
         ctx.fillStyle = rgba(col, 0.40);
-        roundRect(ctx, tx, fy - 10, 118, 36, 9);
+        // R3 (F58): the chip slot grows for the 34px label floor (was
+        // 118x36 around 22px type) — '72 ODDS' at 34px/700 measures ~140px,
+        // so the chip widens 118 -> 150 and grows 36 -> 42.
+        roundRect(ctx, tx, fy - 14, 150, 42, 10);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.ink, 0.58);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, tx, fy - 10, 118, 36, 9);
+        roundRect(ctx, tx, fy - 14, 150, 42, 10);
         ctx.stroke();
         ctx.fillStyle = rgba(PALETTE.ink, 0.62);
         // U13: the second rail family rides the enforced floor too.
+        // R3 (F58): 22px wanted -> renders at the 34px label floor.
         setFont(ctx, 22, 700, FONT_UI);
         ctx.textAlign = 'center';
-        ctx.fillText(label, tx + 59, fy + 15);
+        ctx.fillText(label, tx + 75, fy + 19);
       });
     }
 
   // P0 defect sweep: the rail's guard envelope ran y 10..80 — 26px of air
   // BELOW its own ink (the chips ~16..56 and the rule at 50). The intro
   // dive's host bands graze that air at y≈68 and the sweep flagged a
-  // designed camera move as a defect. The envelope now hugs the ink:
+  // designed camera move as a defect. The envelope hugs the ink:
   // y 12..58 — anything crossing the rail's DRAWN band still flags.
   // P0 rule R1: the envelope hugs the ACTUAL drawn ink (startX carries
   // the lockup-clearance floor) — the stale W*0.17 anchor overlapped the
   // watermark's envelope in air.
-  registerFixed('roomrail', Math.round(startX), 12, Math.max(120, Math.round(W * 0.94) - Math.round(startX)), 46);
+  // R3 (F58): the tag pills grew to the 34px label floor (ink now spans
+  // y ≈ 18..62), so the envelope deepens 46 -> 54 (y 12..66) — still hugging
+  // the drawn band; the dive's host bands graze at y≈68, clear of it.
+  registerFixed('roomrail', Math.round(startX), 12, Math.max(120, Math.round(W * 0.94) - Math.round(startX)), 54);
   // families 'close' and 'end' keep the clean stage on purpose.
   ctx.restore();
 }
@@ -1529,7 +1624,8 @@ export function drawChapterRoom(
 ): void {
   const deep = rgba(PALETTE.ink, 0.16);
   const deep2 = rgba(PALETTE.ink, 0.10);
-  const ivory = rgba('#F7EFD8', 0.34);
+  // R3 (F59): the chapter-room ivory rides its palette token.
+  const ivory = rgba(PALETTE.chapterIvory, 0.34);
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

@@ -4,8 +4,13 @@
  */
 
 import { clamp01, drift, easeOutCubic, hash01, hashRange, springTo } from './easing';
-import { PALETTE, rgba, glowBlob, hexLerp } from './theme';
+import { PALETTE, rgba, glowBlob, hexLerp, K_RAMP } from './theme';
 import { AMP, K3D } from './perception';
+// R3 (F63): atmosphere that paints after the scene (bokeh discs, sparkles,
+// coins) registers with the collision guard as SOFT decor — recorded in the
+// registry/perf stats, never a violation. registerRect no-ops when the
+// guard is disabled, so production renders pay nothing.
+import { registerRect } from './collision';
 
 // ── v3 (panel P1-2): parallax camera state ─────────────────────────────────────
 // cameraV2 scaled the whole frame uniformly — bokeh, cards and host all
@@ -128,12 +133,33 @@ export function drawGrain(ctx: CanvasRenderingContext2D, W: number, H: number, a
   ctx.restore();
 }
 
+// ── R3 (F63): SOFT DECOR REGISTRATION SCRATCH ────────────────────────────────
+// Module-level scratch for the bokeh registrations — reused every frame,
+// zero per-frame allocation. Cleared per frame by the guard's resetGuard.
+const BOKEH_REG: Array<{ x: number; y: number; r: number }> = [];
+const BOKEH_ORDER: number[] = [];
+/** Records the `cap` largest of the first `n` stashed discs as SOFT decor
+ *  rects (registry/perf stats only — never a violation). */
+function registerBokehDiscs(n: number, cap: number, tag: string): void {
+  BOKEH_ORDER.length = n;
+  for (let i = 0; i < n; i++) BOKEH_ORDER[i] = i;
+  BOKEH_ORDER.sort((a, b) => BOKEH_REG[b].r - BOKEH_REG[a].r);
+  const c = Math.min(cap, n);
+  for (let k = 0; k < c; k++) {
+    const d = BOKEH_REG[BOKEH_ORDER[k]];
+    if (!d) continue;
+    registerRect(`${tag}:${BOKEH_ORDER[k]}`, d.x - d.r, d.y - d.r, d.r * 2, d.r * 2, 'content', { soft: true });
+  }
+}
+
 // ── Bokeh / mote particle field (parallax layers, deterministic) ─────────────
-// AUDIT-2 / §10.4 (report Phase 3): the field is re-engineered, not
-// supplemented — HALF the count (34 → 17), every disc CAMERA-SCALED
-// (radius × camState.scale: the world zooms and the lens artifacts zoom
-// with it — the flat-read fix), depth coupling kept. Fewer, larger, moving
-// WITH the camera reads as a lens; many static rings read as a stencil.
+// R3 (F65): WHAT SHIPS — ONE band of N = 10 large, very-low-alpha defocused
+// teal discs (r ≈ 54-68 × camState.scale, alpha 0.15), every disc
+// CAMERA-SCALED (radius × camState.scale: the world zooms and the lens
+// artifacts zoom with it — the flat-read fix) and depth-coupled. Fewer,
+// larger, moving WITH the camera reads as a lens; many static rings read
+// as a stencil. (R3 F63) the 8 LARGEST discs are recorded with the
+// collision guard as soft decor rects — see the registration below.
 export function bokehField(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -146,47 +172,21 @@ export function bokehField(
   // compatibility but RETIRED — the gold bokeh lived in the sub-gate far
   // band (deleted below) and the frame's bright mass is its ONE gold hero
   // accent (the value-structure rule), never bokeh confetti.
-  // BLUEPRINT Phase 4 (report §11): HALVE the count again (17 -> 9) and
-  // DOUBLE the speed — few, confident, MOVING discs read as a lens;
-  // many slow rings read as stamped confetti. The ring alpha floor
-  // rises 0.26 -> 0.40 so the survivors register after the transcode.
-  // 100-JUDGE AUDIT (Part 12.2): count lifted 9 → 14 — premium 2D
-  // PREMIUM UPGRADE FIX 6 (100-judge critique §5.2): 14 → 36 — at 14 discs the
-  // visible count at the 320px feed was ~5; at 36 it is ~12, the minimum at
-  // which a lens-artifact field reads as a lens rather than confetti. Each disc
-  // still gets a depth band, still camera-scaled, still varies by hash; only
-  // the count rises.
-  // PHASE 3 (Fix 3 — THE FURNITURE WHITELIST): 36 → 24 — the far-band third
-  // (12 sub-gate fragments) is deleted; the two surviving bands still read
-  // as a lens (≈8 visible at the 320px feed) without the noise tier.
-  // P2 U11 (HALVE THE ATMOSPHERE — ONE BOKEH BAND): the two-band field
-  // with chart-fragment interiors is deleted wholesale — the audit's
-  // verdict ("soap bubbles over data") covers BOTH the fragment grammar
-  // and the two-band stack. What survives: ONE band of large, very-low
-  // alpha defocused discs (the classic lens read, no hard edges, no
-  // fragment interiors), half the count. Vignette + grain continue on
-  // figure frames — the atmosphere system is halved.
+  // R3 (F65): the count's long audit history (34 → 17 → 9 → 14 → 36 → 24
+  // across the BLUEPRINT / 100-JUDGE / U11 passes) is SUPERSEDED — see the
+  // header above for what actually ships: ONE band, N = 10, teal-only.
   const N = 10;
   // v3 (panel P1-2): motes counter-shift by the camera motion the background
   // did NOT follow, so the bokeh slides against the scene plane at ~0.45×.
   const camX2 = camState.dx * (1 - BG_PARALLAX);
   const camY2 = camState.dy * (1 - BG_PARALLAX);
-  // AUDIT-ROUND-2 (fix 23 — BOKEH DEPTH BANDS): the ring alpha band was
-  // 0.55-0.62 across ALL discs — a 7-percent spread the eye flattens; the
-  // panel read the field as "the same stock circles pasted on every frame:
-  // one size, one opacity, zero depth layering" / "UI watermarks, not
-  // motion". THREE explicit depth bands now — NEAR (r≈60, alpha 0.75,
-  // slight blur fill), MID (r≈40, alpha 0.50), FAR (r≈22, alpha 0.25, gold
-  // rare) — one texture becomes a legible depth stack.
-  // PHASE 3 VISUAL AUDIT (Fix 3 — THE FURNITURE WHITELIST): "any background
-  // element that cannot survive the 320px gate is deleted." The FAR band
-  // measures r 19-25px at 1080p → 3-4px at the 320px feed at 0.07 alpha —
-  // sub-gate by every measure (size AND value): after the transcode it is
-  // codec noise shaped like circles. DELETED, not faded — the field keeps
-  // its two legible depth bands (near/mid) and drops 36 → 24 fragments.
-  // The gold bokeh dies with the far band it lived in; the frame's bright
-  // mass is the ONE gold hero accent (Fix 2's value structure — bokeh
-  // never competes for brightness).
+  // R3 (F65): the depth-band history (AUDIT-ROUND-2 fix 23's THREE bands,
+  // then the near/mid pair, then the far band's deletion) is superseded —
+  // ONE band ships; `band`/`depth` stay as constants so the per-disc hash
+  // geometry is untouched. PHASE 3 (Fix 3): gold bokeh RETIRED with the far
+  // band — the `gold` param stays accepted for call-site compatibility but
+  // no longer draws (the one-bright-mass rule: gold belongs to the frame's
+  // hero accent).
   for (let i = 0; i < N; i++) {
     const band = 0;                        // the ONE band (U11)
     const depth = 0.95;
@@ -221,10 +221,11 @@ export function bokehField(
     // The lens register rises to 0.15: present, still atmosphere, never a
     // screen.
     const discA = 0.15 * intensity;
+    // R3 (F59): the lens teal rides its palette token (was a bare #7FB8AC).
     const g2 = ctx.createRadialGradient(bx, by, r * 0.15, bx, by, r);
-    g2.addColorStop(0, rgba('#7FB8AC', discA));
-    g2.addColorStop(0.75, rgba('#7FB8AC', discA * 0.6));
-    g2.addColorStop(1, rgba('#7FB8AC', 0));
+    g2.addColorStop(0, rgba(PALETTE.bokehTeal, discA));
+    g2.addColorStop(0.75, rgba(PALETTE.bokehTeal, discA * 0.6));
+    g2.addColorStop(1, rgba(PALETTE.bokehTeal, 0));
     ctx.save();
     ctx.translate(bx, by);
     ctx.globalAlpha = 1;
@@ -233,21 +234,36 @@ export function bokehField(
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+    // R3 (F63): stash the disc for the soft registration below — module
+    // scratch, zero per-frame allocation.
+    const slot = BOKEH_REG[i] ?? (BOKEH_REG[i] = { x: 0, y: 0, r: 0 });
+    slot.x = bx;
+    slot.y = by;
+    slot.r = r;
   }
+  // R3 (F63): record the 8 LARGEST discs as SOFT decor rects — the field
+  // paints after the scene with no registration otherwise. Recorded in the
+  // registry/perf stats only; never contributes a violation. resetGuard
+  // clears these with the rest of the registry each frame.
+  registerBokehDiscs(N, 8, 'bokeh');
 }
 
 // ── AUDIT-3 / §3.5 (report Phase 3.5 — DEPTH PAYOFF): FOREGROUND BOKEH ───────
 /**
- * Two or three LARGE defocused discs drifting IN FRONT of the scene — the
- * Kurzgesagt depth-stack move the report describes: "a foreground leaf
- * passes over the subject". The background bokehField is a ring field
- * behind the content; this is its foreground partner — filled (defocused
- * = no hard edges), very low alpha (0.05–0.09 — atmosphere, never a
- * screen), large (60–110px), riding 1.35× the camera motion so the
- * foreground plane separates on every push and truck. Called by the
- * director AFTER the scene drawer and BEFORE the captions, so it passes
- * over the world but never over the reading surfaces. Pure function of
- * (t, camState) — scrub-determinism preserved.
+ * R3 (F65): WHAT SHIPS — count = 18 LARGE defocused discs drifting IN FRONT
+ * of the scene (the "two or three" first draft was superseded by the
+ * 100-JUDGE Part 11.2 + 12.2 multi-layer DOF pass: 8-12 foreground
+ * elements read as a plane, so 18 ship at varied depths 0.75-1.25, speeds
+ * and sizes). The Kurzgesagt depth-stack move the report describes: "a
+ * foreground leaf passes over the subject". The background bokehField is a
+ * ring field behind the content; this is its foreground partner — filled
+ * (defocused = no hard edges), very low alpha (0.075–0.13 — atmosphere,
+ * never a screen), riding 1.35× the camera motion so the foreground plane
+ * separates on every push and truck. Called by the director AFTER the
+ * scene drawer and BEFORE the captions, so it passes over the world but
+ * never over the reading surfaces. Pure function of (t, camState) —
+ * scrub-determinism preserved. (R3 F63) the 8 largest discs register as
+ * soft decor rects with the collision guard.
  */
 export function fgBokeh(
   ctx: CanvasRenderingContext2D,
@@ -288,8 +304,9 @@ export function fgBokeh(
       g.addColorStop(0, rgba(PALETTE.gold, a * 0.9));
       g.addColorStop(1, rgba(PALETTE.gold, 0));
     } else {
-      g.addColorStop(0, rgba('#7FB8AC', a));
-      g.addColorStop(1, rgba('#7FB8AC', 0));
+      // R3 (F59): the lens teal rides its palette token.
+      g.addColorStop(0, rgba(PALETTE.bokehTeal, a));
+      g.addColorStop(1, rgba(PALETTE.bokehTeal, 0));
     }
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -297,12 +314,22 @@ export function fgBokeh(
     ctx.fill();
     // the defocused edge — one soft ring, no hard stroke (defocus has no
     // hard edges; that is what makes it read as LENS, not drawing)
-    ctx.strokeStyle = isGold ? rgba(PALETTE.gold, a * 0.55) : rgba('#7FB8AC', a * 0.55);
+    // R3 (F59): token.
+    ctx.strokeStyle = isGold ? rgba(PALETTE.gold, a * 0.55) : rgba(PALETTE.bokehTeal, a * 0.55);
     ctx.lineWidth = Math.max(2, r * 0.10);
     ctx.beginPath();
     ctx.arc(bx, by, r * 0.92, 0, Math.PI * 2);
     ctx.stroke();
+    // R3 (F63): stash for the soft registration below — module scratch.
+    const slot = BOKEH_REG[i] ?? (BOKEH_REG[i] = { x: 0, y: 0, r: 0 });
+    slot.x = bx;
+    slot.y = by;
+    slot.r = r;
   }
+  // R3 (F63): the 8 largest foreground discs recorded as SOFT decor rects —
+  // they paint after the scene, so the registry must know where. Never a
+  // violation; resetGuard clears per frame.
+  registerBokehDiscs(count, 8, 'fgbokeh');
 }
 
 // ── Soft light rays from top corner ─────────────────────────────────────────
@@ -335,7 +362,10 @@ export function lightRays(
     // moves toward): a gradient from the beam line outward, cool slate
     // at 0.14 alpha at the beam fading to 0 by the edge — one mask, no
     // blur. The side is whichever the host has MORE of behind him.
-    const shadowSide = hostX < x ? x : x; // plate starts at the beam either way
+    // R3 (F65): the old `hostX < x ? x : x` conditional had IDENTICAL
+    // branches — collapsed to the constant it always computed; the
+    // direction still flips via `dir` below (the real branch).
+    const shadowSide = x; // the plate always starts at the beam line
     const dir = hostX < x ? -1 : 1; // extend toward the far edge
     const edge = dir < 0 ? 0 : W;
     const plate = ctx.createLinearGradient(x, 0, edge, 0);
@@ -361,9 +391,10 @@ export function lightRays(
     // AUDIT-PHASE-1: light rays alpha 0.14–0.18 -> 0.22–0.30 — the room
     // gains visible light; no longer a lightbox.
     const a = (0.22 + hash01(i) * 0.08) * alpha;
+    // R3 (F59): the warm shaft ivory rides its palette token.
     const g = ctx.createLinearGradient(0, 0, 0, H * 1.3);
-    g.addColorStop(0, rgba('#FFF9E8', a));
-    g.addColorStop(1, rgba('#FFF9E8', 0));
+    g.addColorStop(0, rgba(PALETTE.rayIvory, a));
+    g.addColorStop(1, rgba(PALETTE.rayIvory, 0));
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(-wRay / 2, 0);
@@ -406,7 +437,19 @@ export function dofPass(
   W: number,
   H: number,
   strength: number,
-  subject: { x: number; y: number; r: number }
+  subject: { x: number; y: number; r: number },
+  // R3 (F64): EXEMPT RECTS — screen-space content regions the blur must
+  // NOT soften (the audit's "reaction DOF blurs the chart numerals" defect:
+  // the pass treated everything outside the subject disc as background,
+  // including the frame's reading numbers). The director owner passes the
+  // frame's registered content rects here. Implementation (the simplest
+  // correct one): after the pyramid blur fills the buffer, the exempt
+  // rects are PUNCHED OUT of the blurred buffer (destination-out), so the
+  // composited blur layer has holes where the main canvas's own SHARP
+  // pixels remain visible. Stays a pure screen-space pass: the rects are
+  // caller-owned, the buffer is the cached module offscreen, and nothing
+  // allocates per frame beyond the existing pattern.
+  opts: { exemptRects?: Array<{ x: number; y: number; w: number; h: number }> } = {}
 ): void {
   const k = clamp01(strength);
   if (k < 0.02) return;
@@ -419,6 +462,27 @@ export function dofPass(
   g.drawImage(ctx.canvas, 0, 0, W, H, 0, 0, 960, 540);
   g.drawImage(buf, 0, 0, 960, 540, 0, 0, 480, 270);
   g.drawImage(buf, 0, 0, 480, 270, 0, 0, 960, 540);
+  // R3 (F64): punch the exempt rects out of the BLURRED BUFFER — the blur
+  // layer then leaves those regions untouched, and the frame's original
+  // sharp pixels (chart numerals, card values) show through. Buffer is
+  // 960×540, so the screen-space rects scale by 960/W × 540/H. Purely a
+  // screen-space erase; exempt zones keep full sharpness (the soft
+  // subject-disc mask below is unaffected — holes and mask compose).
+  const exempt = opts.exemptRects;
+  if (exempt && exempt.length) {
+    const sx = 960 / W;
+    const sy = 540 / H;
+    g.save();
+    // destination-out erases alpha — fill color is irrelevant.
+    g.fillStyle = 'rgba(0,0,0,1)';
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < exempt.length; i++) {
+      const e = exempt[i];
+      if (e.w <= 0 || e.h <= 0) continue;
+      g.fillRect(e.x * sx, e.y * sy, e.w * sx, e.h * sy);
+    }
+    g.restore();
+  }
   // composite the blurred world back, EXCLUDING the subject's disc
   // (the radial mask's clear core is the sharp host)
   ctx.save();
@@ -508,6 +572,20 @@ export function sparkles(
   if (age < 0 || age > 900) return;
   const p = age / 900;
   const cam = camState.scale;
+  // R3 (F63): the burst paints after the scene — ONE soft decor rect for
+  // its envelope (registry/perf stats only, never a violation; resetGuard
+  // clears per frame). Bounding the reach: dist ≤ radius·cam, lift ≤
+  // 30·cam upward, glyph ≤ ~22px.
+  const reachR = radius * cam + 12;
+  registerRect(
+    `sparkles@${Math.round(cx)},${Math.round(cy)}`,
+    cx - reachR,
+    cy - reachR - 30 * cam,
+    reachR * 2,
+    reachR * 2 + 30 * cam,
+    'content',
+    { soft: true }
+  );
   for (let i = 0; i < n; i++) {
     const ang = hash01(i * 12.9) * Math.PI * 2;
     const dist = radius * cam * (0.3 + hash01(i * 4.4) * 0.7) * easeOutCubic(p);
@@ -636,9 +714,10 @@ export function subjectHalo(
   strength = 0.5
 ): void {
   const g = ctx.createRadialGradient(cx, cy, r * 0.12, cx, cy, r);
-  g.addColorStop(0, rgba('#FFFFFF', 0.55 * strength));
-  g.addColorStop(0.55, rgba('#FFFFFF', 0.30 * strength));
-  g.addColorStop(1, rgba('#FFFFFF', 0));
+  // R3 (F59): off-token white routed through the palette.
+  g.addColorStop(0, rgba(PALETTE.white, 0.55 * strength));
+  g.addColorStop(0.55, rgba(PALETTE.white, 0.30 * strength));
+  g.addColorStop(1, rgba(PALETTE.white, 0));
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -755,13 +834,14 @@ function extrudeStroke(
   // #5F4A0E deep → #8F6E12 lit-edge catch) and the floor shadow commits
   // (below). Oblique projection is forgiven; a shadow that contradicts
   // the object never is.
-  const SHADOW_WALL: Array<[number, string]> = [[0, '#3F3208'], [0.6, '#5F4A0E'], [1, colShadow]];
+  // R3 (F59): every K-material tone rides its palette token / ramp slot.
+  const SHADOW_WALL: Array<[number, string]> = [[0, K_RAMP[6]], [0.6, K_RAMP[5]], [1, colShadow]];
   wall(ux, uy, litP
-    ? [[0, '#A8851B'], [0.5, colLit], [1, '#E9C94A']]
+    ? [[0, PALETTE.kWallBase], [0.5, colLit], [1, PALETTE.kLitZone]]
     : SHADOW_WALL);
   wall(-ux, -uy, litP
     ? SHADOW_WALL
-    : [[0, '#A8851B'], [0.5, colLit], [1, '#E9C94A']]);
+    : [[0, PALETTE.kWallBase], [0.5, colLit], [1, PALETTE.kLitZone]]);
 }
 
 export function drawK3D(
@@ -953,7 +1033,8 @@ export function drawK3D(
     ctx.lineTo(cxS - uxS * L + nxS * L * 3, cyS - uyS * L + nyS * L * 3);
     ctx.closePath();
     ctx.clip();
-    drawK(ctx, x, y, s, W_K, '#E9C94A', grow);
+    // R3 (F59): the painted lit zone rides its palette token.
+    drawK(ctx, x, y, s, W_K, PALETTE.kLitZone, grow);
     ctx.restore();
     // U-16 (THE K IS THE DATA): the divergence tint rides ON the painted
     // face — after the lit zone so the arms own their color at rest.
@@ -1040,14 +1121,16 @@ export function drawK3D(
     // ambient occlusion. Each tone maps to a different lighting zone on
     // the K's face — the audience reads "struck coin" instead of
     // "mustard gradient".
+    // R3 (F59): the ramp is the PALETTE's K_RAMP token (7 tones, in
+    // lighting order) — no hand-hexed stops here anymore.
     const ramp = ctx.createLinearGradient(x, y - s, x, y + s);
-    ramp.addColorStop(0,    '#FFF4D0');   // specular highlight — top edge
-    ramp.addColorStop(0.15, '#F5E6A8');   // bright lit zone
-    ramp.addColorStop(0.40, '#D9B224');   // mid tone (goldDisplay)
-    ramp.addColorStop(0.65, '#C9A227');   // base gold
-    ramp.addColorStop(0.82, '#8F6E12');   // shadow zone
-    ramp.addColorStop(0.93, '#5F4A0E');   // deep shadow
-    ramp.addColorStop(1,    '#3F3208');   // ambient occlusion — bottom edge
+    ramp.addColorStop(0,    K_RAMP[0]);   // specular highlight — top edge
+    ramp.addColorStop(0.15, K_RAMP[1]);   // bright lit zone
+    ramp.addColorStop(0.40, K_RAMP[2]);   // mid tone (goldDisplay)
+    ramp.addColorStop(0.65, K_RAMP[3]);   // base gold
+    ramp.addColorStop(0.82, K_RAMP[4]);   // shadow zone
+    ramp.addColorStop(0.93, K_RAMP[5]);   // deep shadow
+    ramp.addColorStop(1,    K_RAMP[6]);   // ambient occlusion — bottom edge
     drawK(ctx, x, y, s, 30, ramp as unknown as string, grow);
     // the CHAMFER — a bright inset stroke along the face's own outline,
     // carrying a light-axis gradient (bright where the light catches the
@@ -1055,9 +1138,10 @@ export function drawK3D(
     // 100-JUDGE AUDIT: the chamfer now carries 4 stops — the Fresnel edge
     // highlight brightens where the surface normal is perpendicular to the
     // camera (top + right edges face upper-right toward the light).
+    // R3 (F59): chamfer stops ride their palette tokens.
     const cham = ctx.createLinearGradient(x + s * 0.9, y - s * 0.9, x - s * 0.7, y + s * 0.7);
-    cham.addColorStop(0,    '#FFFAE8');   // Fresnel edge — bright where normal ⊥ camera
-    cham.addColorStop(0.30, '#FFE9A8');   // lit edge
+    cham.addColorStop(0,    PALETTE.kFresnel);  // Fresnel edge — bright where normal ⊥ camera
+    cham.addColorStop(0.30, PALETTE.kEdgeLit);  // lit edge
     cham.addColorStop(0.65, PALETTE.goldDisplay);
     cham.addColorStop(1,    rgba(PALETTE.goldDeep, 0.85));
     drawK(ctx, x, y, s, 13, cham as unknown as string, grow);
@@ -1070,9 +1154,10 @@ export function drawK3D(
     // PHASE 3.4: *= (not =) — the glint rides the K-turn's crossfade alpha;
     // an assignment here would burst it back to full strength mid-fade.
     ctx.globalAlpha *= clamp01((grow - 0.8) / 0.2);
+    // R3 (F59): the glint's near-white rides its palette token.
     const gl = ctx.createRadialGradient(x - 4, y - s * 0.55, 0.5, x - 4, y - s * 0.55, 9);
-    gl.addColorStop(0, 'rgba(255, 252, 235, 0.95)');
-    gl.addColorStop(1, 'rgba(255, 252, 235, 0)');
+    gl.addColorStop(0, rgba(PALETTE.kGlint, 0.95));
+    gl.addColorStop(1, rgba(PALETTE.kGlint, 0));
     ctx.fillStyle = gl;
     ctx.beginPath();
     ctx.ellipse(x - 4, y - s * 0.55, 9, 6.5, -0.5, 0, Math.PI * 2);
@@ -1160,8 +1245,12 @@ export function softBloom(
   if (age < 0 || age > dur) return;
   const p = age / dur;
   ctx.save();
-  ctx.globalAlpha = (1 - p) * 0.12;
-  ctx.fillStyle = '#FFF3D6'; // warm ivory-gold, not white
+  // R3 (F65): the alpha decay runs easeOutCubic instead of linear — the
+  // bloom ATTACKS on impact (near-full alpha in the first third) then
+  // settles with a long tail; the linear ramp read as a pop-in.
+  ctx.globalAlpha = (1 - easeOutCubic(p)) * 0.12;
+  // R3 (F59): the bloom wash rides its palette token.
+  ctx.fillStyle = PALETTE.bloomIvory; // warm ivory-gold, not white
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 }
@@ -1248,6 +1337,20 @@ export function floatCoins(
   spread = 90
 ): void {
   const cam = camState.scale;
+  // R3 (F63): the coin column paints after the scene — ONE soft decor rect
+  // for the whole field (registry/perf stats only, never a violation;
+  // resetGuard clears per frame). Coins: x ∈ cx ± spread·cam, y ∈
+  // [cy − 130·cam, cy], r ≤ 18·cam.
+  const reach = (spread + 18) * cam;
+  registerRect(
+    `coins@${Math.round(cx)},${Math.round(cy)}`,
+    cx - reach,
+    cy - (130 + 18) * cam,
+    reach * 2,
+    (130 + 36) * cam,
+    'content',
+    { soft: true }
+  );
   for (let i = 0; i < n; i++) {
     const ph = (t / 1600 + hash01(i * 3.3)) % 1;
     const a = Math.sin(ph * Math.PI) * 0.7;
@@ -1283,16 +1386,19 @@ export function floatCoins(
     ctx.translate(x, y);
     ctx.scale(sx, 1);
     // 2) struck face — light catches the upper-left of the relief
+    // R3 (F59): the coin's face tones ride their palette tokens.
     const face = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.15);
-    face.addColorStop(0, '#E8CB6B');
+    face.addColorStop(0, PALETTE.coinFaceLit);
     face.addColorStop(0.55, PALETTE.gold);
-    face.addColorStop(1, '#9F7D16');
+    face.addColorStop(1, PALETTE.coinFaceDeep);
     ctx.fillStyle = face;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
     // 3) beveled rim — the edge catch-light (bottom-right) vs shadow
-    ctx.strokeStyle = 'rgba(255, 244, 204, 0.85)';
+    // R3 (F59): rim catch-light token; the inner relief lines are
+    // goldDeep's own rgb — routed through the token (identical output).
+    ctx.strokeStyle = rgba(PALETTE.coinRimLight, 0.85);
     ctx.lineWidth = Math.max(1.4, r * 0.14);
     ctx.beginPath();
     ctx.arc(0, 0, r - ctx.lineWidth * 0.55, Math.PI * 0.15, Math.PI * 0.85);
@@ -1304,13 +1410,13 @@ export function floatCoins(
     ctx.stroke();
     // 4) embossed inner ring — the struck relief, scales with the coin
     if (r > 11) {
-      ctx.strokeStyle = 'rgba(143, 110, 18, 0.55)';
+      ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.55);
       ctx.lineWidth = Math.max(1, r * 0.09);
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
       ctx.stroke();
       // the currency bar — a short embossed mark inside the ring
-      ctx.strokeStyle = 'rgba(143, 110, 18, 0.5)';
+      ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.5);
       ctx.lineWidth = Math.max(1, r * 0.12);
       ctx.beginPath();
       ctx.moveTo(-r * 0.22, r * 0.28);
@@ -1318,7 +1424,8 @@ export function floatCoins(
       ctx.stroke();
     }
     // 5) specular crescent — the one bright thing on the coin
-    ctx.strokeStyle = 'rgba(255, 252, 235, 0.9)';
+    // R3 (F59): shares the K glint's near-white token (identical value).
+    ctx.strokeStyle = rgba(PALETTE.kGlint, 0.9);
     ctx.lineWidth = Math.max(1, r * 0.13);
     ctx.beginPath();
     ctx.arc(-r * 0.18, -r * 0.16, r * 0.72, Math.PI * 1.08, Math.PI * 1.55);
@@ -1376,8 +1483,11 @@ export function impactRing(
   // re-review calibration: the first pass fired at 0.55 peak alpha and
   // read "near-invisible against the pale plate" — the ring opens to 0.85
   // with a thicker decaying stroke so the slam COMMUNICATES.
+  // R3 (F65): the alpha decay runs easeOutCubic instead of linear — the
+  // ring arrives at full weight on impact and glides out; the linear
+  // ramp read as a pop-in.
   ctx.save();
-  ctx.globalAlpha = (1 - p) * 0.85;
+  ctx.globalAlpha = (1 - easeOutCubic(p)) * 0.85;
   ctx.strokeStyle = col;
   ctx.lineWidth = Math.max(2.5, 22 * (1 - p)) * (scale > 1 ? 1.4 : 1);
   ctx.beginPath();
@@ -1388,7 +1498,7 @@ export function impactRing(
   // move 2-3× the ambient, and one ring is the ambient's own grammar)
   if (scale > 1 && age > 130) {
     const p2 = (age - 130) / 380;
-    ctx.globalAlpha = (1 - p2) * 0.45;
+    ctx.globalAlpha = (1 - easeOutCubic(p2)) * 0.45;
     ctx.lineWidth = Math.max(2, 14 * (1 - p2));
     ctx.beginPath();
     ctx.arc(cx, cy, r * scale * (0.22 + 0.78 * easeOutCubic(p2)) * 1.25, 0, Math.PI * 2);

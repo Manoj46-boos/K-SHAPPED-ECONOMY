@@ -51,8 +51,16 @@ export interface CollisionViolation {
    *  v10 (PANEL-11): 'text:<id>' — a reading-text vs reading-text overlap.
    *  v10.1 (panel 11 re-review): 'host' — a side-host body envelope plating
    *  scene content (statCards host over the 12.4% card, aiDatacenter host
-   *  in the scrolling rack field). */
-  kind: 'pill' | 'fixed' | 'edge' | 'text' | 'host' | 'cardPad' | 'hand' | 'captionClearance';
+   *  in the scrolling rack field).
+   *  R3 (F66): 'cardCard' — two card plates stacked over each other;
+   *  'bottomEdge' — content entering the bottom 6% of the frame. Both
+   *  classes ship SOFT (see `soft`). */
+  kind: 'pill' | 'fixed' | 'edge' | 'text' | 'host' | 'cardPad' | 'hand' | 'captionClearance' | 'cardCard' | 'bottomEdge';
+  /** R3 (F66): SOFT violation — recorded/counted/dev-logged only. Soft
+   *  violations NEVER appear in collectViolations()' return (the harness
+   *  hard-fails that list); they live in collisionGuard.softViolations.
+   *  Every NEW blind-spot check ships soft until a sweep certifies it. */
+  soft?: boolean;
 }
 
 /** PHASE-0 (panel report §7-D6): the ONE bottom-padding floor for text that
@@ -66,13 +74,23 @@ export const CARD_TEXT_PAD_BOTTOM = 14;
 interface State {
   enabled: boolean;
   frame: string;
+  /** R3 (F66): the ACTUAL frame size the guard asserts against, threaded
+   *  through resetGuard(frame, W, H). Defaults preserve the 1920×1080 grid
+   *  for callers that have not been taught the 1080×1920 portrait Shorts
+   *  frame yet — the hard-coded 1920×1080 is gone from every rule below. */
+  W: number;
+  H: number;
   /** v10.1: 'host' entries are full-body side-host envelopes (hostSmall /
    *  the aiDatacenter walk host, opted in via drawStickmanV2 hostBody);
    *  everything else is scene content. The host-vs-content pass below
    *  compares the two classes — a side host must never plate a card, chart
    *  or dot field. QA-SWEEP (guard v2.2): noEdge marks intentionally
-   *  off-frame scenery (scrolling racks) — exempt from the edge rule only. */
-  content: Array<GuardRect & { id: string; cls?: 'content' | 'host' | 'contact'; noEdge?: boolean }>;
+   *  off-frame scenery (scrolling racks) — exempt from the edge rule only.
+   *  R3 (F63): `soft` marks DECOR (bokeh discs, particle clusters,
+   *  sparkles, coins) — recorded in the registry and the perf stats but
+   *  exempt from EVERY violation pass. R3 (F66): `card` tags a card plate
+   *  for the card-vs-card pass. */
+  content: Array<GuardRect & { id: string; cls?: 'content' | 'host' | 'contact'; noEdge?: boolean; soft?: boolean; card?: boolean }>;
   /** v10 (PANEL-11 D-01/D-02): READING-text rects — the subset of content
    *  that carries words the viewer must read (scene titles, source tags,
    *  big captions, count badges). Checked against EACH OTHER, because the
@@ -87,6 +105,9 @@ interface State {
   /** chapter cards / overlays intentionally cover the frame — suppress */
   overlay: boolean;
   violations: CollisionViolation[];
+  /** R3 (F66): SOFT violations — logged/counted only, never returned by
+   *  collectViolations(). Cleared by resetGuard each frame. */
+  softViolations: CollisionViolation[];
   /** CONTACT VERBS (P2 grammar, dossier follow-up): the content-rect ids the
    *  host is ALLOWED to touch this frame. A scene that stages a contact verb
    *  (hand on the pie's rim, palm on the rack face, tap on the 493 wall)
@@ -107,28 +128,49 @@ interface State {
 export const collisionGuard: State = {
   enabled: false,
   frame: '',
+  W: 1920,
+  H: 1080,
   content: [],
   texts: [],
   pill: null,
   fixed: [],
   overlay: false,
   violations: [],
+  softViolations: [],
   camera: null,
   contactIds: new Set<string>(),
 };
 
-/** Reset per-frame state. Call at the top of drawFrame when enabled. */
-export function resetGuard(frame: string): void {
+/** Reset per-frame state. Call at the top of drawFrame when enabled.
+ *  R3 (F66): optional W/H thread the REAL frame size through the per-frame
+ *  reset — the edge/bottom/pivot rules read these instead of a hard-coded
+ *  1920×1080 (portrait Shorts frames were blind). Optional params keep the
+ *  existing `resetGuard(frame)` call shape valid; the director owner passes
+ *  the frame's W/H once it owns that change. */
+export function resetGuard(frame: string, W = 1920, H = 1080): void {
   if (!collisionGuard.enabled) return;
   collisionGuard.frame = frame;
+  collisionGuard.W = W;
+  collisionGuard.H = H;
   collisionGuard.content = [];
   collisionGuard.texts = [];
   collisionGuard.pill = null;
   collisionGuard.fixed = [];
   collisionGuard.overlay = false;
   collisionGuard.violations = [];
+  collisionGuard.softViolations = [];
   collisionGuard.camera = null;
   collisionGuard.contactIds = new Set<string>();
+}
+
+/** R3 (F66): every NEW blind-spot check lands here — counted and dev-logged
+ *  only, never returned by collectViolations() (the harness hard-fails that
+ *  list). Promote individually after a full sweep certifies the class. */
+function softViolation(v: CollisionViolation): void {
+  collisionGuard.softViolations.push({ ...v, soft: true });
+  if (process.env.NODE_ENV !== 'production' && typeof console !== 'undefined') {
+    console.warn(`[collision] soft ${v.kind} — ${v.id} @${v.depth}px (counted, not a build failure)`);
+  }
 }
 
 /**
@@ -165,17 +207,31 @@ export function setGuardOverlay(on: boolean): void {
  *  to the horizon by design — repetition-to-horizon staging, not a crop
  *  defect). Such rects keep every overlap check (pill, fixed furniture,
  *  host-vs-content aisle) but skip the frame-edge rule, which exists to
- *  catch UNINTENDED crops of reading content, not corridor staging. */
+ *  catch UNINTENDED crops of reading content, not corridor staging.
+ *  R3 (F63): `opts.soft` marks DECOR — atmosphere that legitimately paints
+ *  over the scene (bokeh discs, particle clusters, sparkles, coins). A soft
+ *  rect is RECORDED in the registry and the perf stats (guardRects, the
+ *  harness sweeps) but is exempt from EVERY violation pass — it can never
+ *  contribute a violation, hard or soft. Flows through the same per-frame
+ *  resetGuard() path as every other registration, so nothing leaks.
+ *  R3 (F66): `opts.card` tags a card PLATE (theme.card) for the soft
+ *  card-vs-card pass. */
 export function registerRect(
   id: string, x: number, y: number, w: number, h: number,
   cls: 'content' | 'host' | 'contact' = 'content',
-  opts: { edge?: boolean } = {}
+  opts: { edge?: boolean; card?: boolean; soft?: boolean } = {}
 ): void {
   const g = collisionGuard;
   if (!g.enabled || w <= 0 || h <= 0) return;
   // Ignore degenerate far-offscreen rects (camera bleed fills etc.)
-  if (x > 1920 || y > 1080 || x + w < 0 || y + h < 0) return;
-  g.content.push({ id, x, y, w, h, cls, noEdge: opts.edge === false });
+  // R3 (F66): frame size is the threaded g.W/g.H, not hard-coded 1920×1080.
+  if (x > g.W || y > g.H || x + w < 0 || y + h < 0) return;
+  g.content.push({
+    id, x, y, w, h, cls,
+    noEdge: opts.edge === false,
+    soft: opts.soft === true,
+    card: opts.card === true,
+  });
 }
 
 /** v10 (PANEL-11): register a READING-text rect. Same registry rules as
@@ -189,7 +245,8 @@ export function registerRect(
 export function registerText(id: string, x: number, y: number, w: number, h: number, screen = false): void {
   const g = collisionGuard;
   if (!g.enabled || w <= 0 || h <= 0) return;
-  if (x > 1920 || y > 1080 || x + w < 0 || y + h < 0) return;
+  // R3 (F66): threaded frame size, not hard-coded 1920×1080.
+  if (x > g.W || y > g.H || x + w < 0 || y + h < 0) return;
   const entry = { id, x, y, w, h, screen };
   if (!screen) g.content.push({ id, x, y, w, h });
   g.texts.push(entry);
@@ -217,10 +274,15 @@ export function registerFixed(id: string, x: number, y: number, w: number, h: nu
 }
 
 const CAMERA_ENVELOPE = 20; // director camera: ±22px drift × ≤1.052 scale ≈ 20px
-const MIN_DEPTH = 10; // shallower overlaps = camera-worst-case, not shipped
-/** PANEL-10: content must stay this far inside the 1920×1080 frame after
- *  its camera transform. Hero pushes reach 1.092×: a shadow at x=1895
- *  lands at 960+935×1.092+22 ≈ 2004 — 84px past the edge. */
+// R3 (F66): 10px / 400px² passed shallow-but-wide overlaps — a 3px-deep,
+// 200px-wide graze over a card edge is exactly the defect class the guard
+// exists for, and it sailed through. Tightened to 6px / 250px².
+const MIN_DEPTH = 6; // shallower overlaps = camera-worst-case, not shipped
+const MIN_AREA = 250;
+/** PANEL-10: content must stay this far inside the frame after its camera
+ *  transform. Hero pushes reach 1.092×: a shadow at x=1895 lands at
+ *  960+935×1.092+22 ≈ 2004 — 84px past the edge. R3 (F66): the frame size
+ *  itself is now the threaded g.W/g.H. */
 const EDGE_PAD = 10;
 
 /** P4: the current frame's guard camera (design-grid space), so the
@@ -232,9 +294,17 @@ export function guardCamera(): { dx: number; dy: number; scale: number } | null 
 
 /** P4 (Visual Verdict report — HAND-INK GATE): read access to the current
  *  frame's registered rects, so the render harness can assert the hand-ink
- *  floor on every declared contact verb. */
-export function guardRects(): Array<GuardRect & { id: string; cls?: 'content' | 'host' | 'contact' }> {
+ *  floor on every declared contact verb. R3 (F63): soft decor rects ride
+ *  here too — recorded in the registry/perf stats, flagged by `soft`. */
+export function guardRects(): Array<GuardRect & { id: string; cls?: 'content' | 'host' | 'contact'; soft?: boolean }> {
   return collisionGuard.content.slice();
+}
+
+/** R3 (F66): the frame's SOFT violations — logged/counted only, never in
+ *  collectViolations(). Read this (or collisionGuard.softViolations) to see
+ *  the blind-spot checks' findings without failing a build. */
+export function collisionSoftViolations(): CollisionViolation[] {
+  return collisionGuard.softViolations;
 }
 
 /**
@@ -251,6 +321,10 @@ export function guardRects(): Array<GuardRect & { id: string; cls?: 'content' | 
 export function registeredAreaFraction(W: number, H: number): number {
   let sum = 0;
   for (const r of collisionGuard.content) {
+    // R3 (F63): soft decor rects are RECORDED (registry + guardRects stats)
+    // but excluded here — this is the chrome-fade composition signal and
+    // must keep measuring READING content; atmosphere may not mute it.
+    if (r.soft) continue;
     const x0 = Math.max(0, r.x);
     const y0 = Math.max(0, r.y);
     const x1 = Math.min(W, r.x + r.w);
@@ -275,10 +349,14 @@ export function collectViolations(): CollisionViolation[] {
 
   if (obstacles.length || cam) {
   for (const r0 of g.content) {
+    // R3 (F63): soft decor never contributes to violations — on either side.
+    if (r0.soft) continue;
     let r = r0;
     if (cam) {
-      const x2 = (r0.x - 960) * cam.scale + 960 + cam.dx;
-      const y2 = (r0.y - 540) * cam.scale + 540 + cam.dy;
+      // R3 (F66): the camera pivot is the REAL frame centre (g.W/2, g.H/2),
+      // not a hard-coded 1920×1080 centre.
+      const x2 = (r0.x - g.W / 2) * cam.scale + g.W / 2 + cam.dx;
+      const y2 = (r0.y - g.H / 2) * cam.scale + g.H / 2 + cam.dy;
       r = { id: r0.id, x: x2, y: y2, w: r0.w * cam.scale, h: r0.h * cam.scale } as typeof r0;
     }
     // obstacle overlaps — pill in exact mode gets a 4px AA epsilon (envelope
@@ -305,18 +383,38 @@ export function collectViolations(): CollisionViolation[] {
       // entrance/exit moves (|dy| > 30 or scale > 1.08) sweep figure bands
       // through the caption band and the translucent top architecture for
       // ~1s. The figure rules exist for RESTING framing; during the
-      // transition window figure-class rects exempt vs the caption and the
-      // top furniture. Every plate/chip/text still flags at every frame,
-      // and figures still flag against everything at rest.
+      // transition window figure-class rects exempt vs the caption. Every
+      // plate/chip/text still flags at every frame, and figures still flag
+      // against everything at rest.
+      // R3 (F66): the exemption is RESTRICTED to camera-scaled CHROME (the
+      // caption pill — the only camera-envelope obstacle in this loop).
+      // FIGURE vs REGISTERED CONTENT never suspends: the host-vs-content
+      // pass below runs at every frame, transitions included.
       const transitioning = Math.abs(cam.dy) > 30 || cam.scale > 1.08;
       const isFigure = r0.cls === 'host' || r0.id.startsWith('stickman@');
-      if (transitioning && isFigure && (ob.kind === 'pill' || ob.kind === undefined)) continue;
-      // The crown band (hostBodyApex) can only geometrically overlap the
-      // top furniture under a camera lift — at rest it sits ~14px BELOW
-      // the rail band (design 71.6 vs 58). Any overlap IS a transition
-      // state; the frame-top crop itself stays governed by the edge
-      // rule's host check above.
-      if (isFigure && (ob.id === 'roomrail' || ob.id === 'watermark')) continue;
+      if (transitioning && isFigure && ob.kind !== 'fixed') continue;
+      // R3 (F66): the top-chrome grace (the crown band's certified ~14px
+      // rest clearance below the rail band) was UNCONDITIONAL — a blind
+      // spot: a figure plating the watermark/rail at rest shipped
+      // uncounted. Narrowed to transition windows; at rest the overlap is
+      // SOFT-recorded below and skipped for the hard pass either way.
+      if (isFigure && (ob.id === 'roomrail' || ob.id === 'watermark')) {
+        if (!transitioning) {
+          const fx = Math.min(r.x + r.w, ob.x + ob.w) - Math.max(r.x, ob.x);
+          const fy = Math.min(r.y + r.h, ob.y + ob.h) - Math.max(r.y, ob.y);
+          if (fx >= MIN_DEPTH && fy >= MIN_DEPTH && fx * fy >= MIN_AREA) {
+            softViolation({
+              frame: g.frame,
+              id: `${r.id}⇄${ob.id}`,
+              rect: { x: r.x, y: r.y, w: r.w, h: r.h },
+              pill: { x: ob.x, y: ob.y, w: ob.w, h: ob.h },
+              depth: Math.round(Math.min(fx, fy)),
+              kind: 'fixed',
+            });
+          }
+        }
+        continue;
+      }
       // P0 defect sweep (the chapter-dive hand): the gesture/contact
       // envelopes (cls 'contact') sweep the frame with their camera — at
       // the chapter-opening dive the climb gesture's hand legitimately
@@ -336,7 +434,8 @@ export function collectViolations(): CollisionViolation[] {
       const oy = Math.min(r.y + r.h, p.y + p.h) - Math.max(r.y, p.y);
       if (ox > 0 && oy > 0 && Math.min(ox, oy) >= MIN_DEPTH) {
         // only flag content whose overlap area is meaningful
-        if (ox * oy >= 400) {
+        // R3 (F66): 400px² → MIN_AREA (250px²) with the depth tightening.
+        if (ox * oy >= MIN_AREA) {
           out.push({
             frame: g.frame,
             id: r.id,
@@ -349,19 +448,21 @@ export function collectViolations(): CollisionViolation[] {
       }
     }
     // PANEL-10: frame-edge crossing under the exact camera (design grid is
-    // 1920×1080; x only — y-overflow at the bottom is already covered by the
-    // pill band, and the top band's only furniture is the watermark, which
-    // is registered as fixed furniture above). QA-SWEEP: noEdge rects
-    // (scrolling scenery) are exempt — they cross the edge by design.
+    // threaded g.W×g.H; x only — y-overflow at the bottom is now covered by
+    // BOTH the pill band and the soft bottom-edge rule below, and the top
+    // band's only furniture is the watermark, which is registered as fixed
+    // furniture above). QA-SWEEP: noEdge rects (scrolling scenery) are
+    // exempt — they cross the edge by design.
     // PLAYBOOK D3: a stickman feet-band whose anchor sits OFF the design
-    // grid entirely (x < 0 or x > 1920) is a figure MID-ENTRANCE — walking
+    // grid entirely (x < 0 or x > g.W) is a figure MID-ENTRANCE — walking
     // in from off-frame is staging, not a crop (the sweep's @88s class:
     // stickman@-29,682, 242px "violation" on a figure arriving from the
     // left). Exempt while the anchor is off-grid; the moment he plants a
     // foot inside the frame the rule resumes.
-    if (cam && !r0.noEdge && !(r0.id.startsWith('stickman@') && (r0.x < 0 || r0.x + r0.w > 1920))) {
+    // R3 (F66): threaded frame size + soft decor never violates.
+    if (cam && !r0.noEdge && !r0.soft && !(r0.id.startsWith('stickman@') && (r0.x < 0 || r0.x + r0.w > g.W))) {
       const overL = EDGE_PAD - r.x;
-      const overR = r.x + r.w - (1920 - EDGE_PAD);
+      const overR = r.x + r.w - (g.W - EDGE_PAD);
       // 100-JUDGE AUDIT ROUND-2 (PANEL ACCEPTANCE — THE HEAD CROP): the
       // x-only rule is why the editorial host shipped decapitated for nine
       // audit rounds — the hostBody envelope crossed the TOP edge (head
@@ -384,7 +485,7 @@ export function collectViolations(): CollisionViolation[] {
           frame: g.frame,
           id: r.id,
           rect: { x: r.x, y: r.y, w: r.w, h: r.h },
-          pill: { x: overL >= Math.max(overR, overT) ? 0 : 1920, y: overT > Math.max(overL, overR) ? 0 : r.y, w: 0, h: 0 },
+          pill: { x: overL >= Math.max(overR, overT) ? 0 : g.W, y: overT > Math.max(overL, overR) ? 0 : r.y, w: 0, h: 0 },
           depth: Math.round(depth),
           kind: 'edge',
         });
@@ -406,6 +507,8 @@ export function collectViolations(): CollisionViolation[] {
     const cam2 = g.camera;
     for (const r0 of g.content) {
       if (r0.cls === 'host' || r0.id.startsWith('stickman@')) continue;
+      // R3 (F63): soft decor never contributes to violations.
+      if (r0.soft) continue;
       if (g.contactIds.has(r0.id)) continue;
       // The law governs READING furniture (plates, chips, text rows — all
       // flatter than 200px). Solid masses taller than that (the datacenter
@@ -415,8 +518,9 @@ export function collectViolations(): CollisionViolation[] {
       if (r0.h > 200) continue;
       let r: GuardRect & { id: string } = r0;
       if (cam2) {
-        const x2 = (r0.x - 960) * cam2.scale + 960 + cam2.dx;
-        const y2 = (r0.y - 540) * cam2.scale + 540 + cam2.dy;
+        // R3 (F66): real frame centre, not a hard-coded 1920×1080 pivot.
+        const x2 = (r0.x - g.W / 2) * cam2.scale + g.W / 2 + cam2.dx;
+        const y2 = (r0.y - g.H / 2) * cam2.scale + g.H / 2 + cam2.dy;
         r = { ...r0, x: x2, y: y2, w: r0.w * cam2.scale, h: r0.h * cam2.scale };
       }
       const ox = Math.min(r.x + r.w, zone.x + zone.w) - Math.max(r.x, zone.x);
@@ -429,6 +533,44 @@ export function collectViolations(): CollisionViolation[] {
           pill: { x: zone.x, y: zone.y, w: zone.w, h: zone.h },
           depth: Math.round(oy),
           kind: 'captionClearance',
+        });
+      }
+    }
+  }
+
+  // ── R3 (F66): BOTTOM-EDGE RULE (soft). The guard had x/top edge rules but
+  // NO bottom counterpart — content could dip into the bottom 6% of the
+  // frame (the progress-bar band) and nothing counted it, landscape or
+  // portrait. Rule: nothing but the CAPTION BAND may intersect the bottom
+  // 6% of the frame. SOFT by design (logged/counted, never hard-fails):
+  // the caption system's own furniture legitimately lives down there, and
+  // certified walk-stage feet bands graze the line.
+  if (!g.overlay) {
+    const bandTop = g.H * 0.94;
+    const camB = g.camera;
+    for (const r0 of g.content) {
+      if (r0.soft || r0.noEdge) continue;
+      // the caption band's own furniture: anything overlapping the live
+      // pill is caption-adjacent (the pill rule + captionClearance govern
+      // that overlap itself; this rule is about the band BELOW the pill)
+      if (g.pill &&
+          Math.min(r0.y + r0.h, g.pill.y + g.pill.h) - Math.max(r0.y, g.pill.y) > 0 &&
+          Math.min(r0.x + r0.w, g.pill.x + g.pill.w) - Math.max(r0.x, g.pill.x) > 0) continue;
+      let r: GuardRect & { id: string } = r0;
+      if (camB) {
+        const x2 = (r0.x - g.W / 2) * camB.scale + g.W / 2 + camB.dx;
+        const y2 = (r0.y - g.H / 2) * camB.scale + g.H / 2 + camB.dy;
+        r = { ...r0, x: x2, y: y2, w: r0.w * camB.scale, h: r0.h * camB.scale };
+      }
+      const overB = r.y + r.h - bandTop;
+      if (overB >= MIN_DEPTH) {
+        softViolation({
+          frame: g.frame,
+          id: r.id,
+          rect: { x: r.x, y: r.y, w: r.w, h: r.h },
+          pill: { x: r.x, y: bandTop, w: r.w, h: g.H - bandTop },
+          depth: Math.round(overB),
+          kind: 'bottomEdge',
         });
       }
     }
@@ -449,11 +591,14 @@ export function collectViolations(): CollisionViolation[] {
   for (const hst of hosts) {
     for (const c of g.content) {
       if (c.cls === 'host') continue;
+      // R3 (F63): soft decor never contributes to violations — either side.
+      if (c.soft) continue;
       // CONTACT VERBS: the hand rect ('contact') and any object the scene
       // declared via declareHostContact() are the DESIGNED touch — skipped
       // here only. (The hand rect still asserts against pill/fixed/edge
       // through the obstacle loop above; the object keeps every other
-      // content check.)
+      // content check. R3 (F66): the HAND pass narrows its declaration
+      // exemption to the declared touch zone — see below.)
       if (c.cls === 'contact' || g.contactIds.has(c.id)) continue;
       // v10.1: the SAME figure's feet+shadow band (registered by
       // drawStickmanV2) sits inside its full-body envelope by construction —
@@ -529,8 +674,9 @@ export function collectViolations(): CollisionViolation[] {
   const toScreen = (r0: GuardRect & { screen?: boolean }): GuardRect =>
     cam && !r0.screen
       ? {
-          x: (r0.x - 960) * cam.scale + 960 + cam.dx,
-          y: (r0.y - 540) * cam.scale + 540 + cam.dy,
+          // R3 (F66): real frame centre, not a hard-coded 1920×1080 pivot.
+          x: (r0.x - g.W / 2) * cam.scale + g.W / 2 + cam.dx,
+          y: (r0.y - g.H / 2) * cam.scale + g.H / 2 + cam.dy,
           w: r0.w * cam.scale,
           h: r0.h * cam.scale,
         }
@@ -545,7 +691,7 @@ export function collectViolations(): CollisionViolation[] {
       const rb = toScreen(b);
       const ox = Math.min(ra.x + ra.w, rb.x + rb.w) - Math.max(ra.x, rb.x);
       const oy = Math.min(ra.y + ra.h, rb.y + rb.h) - Math.max(ra.y, rb.y);
-      if (ox > 0 && oy > 0 && Math.min(ox, oy) >= MIN_DEPTH && ox * oy >= 400) {
+      if (ox > 0 && oy > 0 && Math.min(ox, oy) >= MIN_DEPTH && ox * oy >= MIN_AREA) {
         out.push({
           frame: g.frame,
           id: a.id,
@@ -571,19 +717,64 @@ export function collectViolations(): CollisionViolation[] {
   const handRects = g.content.filter((r0) => r0.cls === 'contact');
   for (const hnd of handRects) {
     for (const t of texts) {
-      if (g.contactIds.has(t.id)) continue;
+      // R3 (F66): a declared host contact silenced the hand pass for the
+      // WHOLE figure — every hand envelope in the frame skipped the
+      // declared text. Narrowed: only hands INSIDE the declared rect
+      // (+40px pad) stay exempt; a hand elsewhere is checked, and its
+      // finding lands SOFT (the declaration still marks a designed touch —
+      // the far hand's graze is a blind-spot signal, not a hard failure).
+      let declaredExcess = false;
+      if (g.contactIds.has(t.id)) {
+        const inZone =
+          hnd.x + hnd.w >= t.x - 40 && hnd.x <= t.x + t.w + 40 &&
+          hnd.y + hnd.h >= t.y - 40 && hnd.y <= t.y + t.h + 40;
+        if (inZone) continue;
+        declaredExcess = true;
+      }
       const ts2 = toScreen(t);
       const oxH = Math.min(hnd.x + hnd.w, ts2.x + ts2.w) - Math.max(hnd.x, ts2.x);
       const oyH = Math.min(hnd.y + hnd.h, ts2.y + ts2.h) - Math.max(hnd.y, ts2.y);
       if (oxH > 0 && oyH > 0 && Math.min(oxH, oyH) >= 8 && oxH * oyH >= 300) {
-        out.push({
+        const v: CollisionViolation = {
           frame: g.frame,
           id: `${hnd.id}⇄${t.id}`,
           rect: { x: hnd.x, y: hnd.y, w: hnd.w, h: hnd.h },
           pill: { x: ts2.x, y: ts2.y, w: ts2.w, h: ts2.h },
           depth: Math.round(Math.min(oxH, oyH)),
           kind: 'hand',
-        });
+        };
+        if (declaredExcess) softViolation(v);
+        else out.push(v);
+      }
+    }
+  }
+
+  // ── R3 (F66): CARD-vs-CARD (soft). The guard compared card-vs-pill,
+  // card-vs-fixed, host-vs-content and text-vs-text — but never CARD vs
+  // CARD: two plates stacked over each other (a chip row landing on a stat
+  // card's face) shipped invisible. Both plates must be tagged via
+  // registerRect(..., { card: true }) (theme.card() is). SOFT: counted,
+  // never a hard failure until a full sweep certifies the class.
+  if (!g.overlay) {
+    const cards = g.content.filter((r0) => r0.card && !r0.soft);
+    for (let i = 0; i < cards.length; i++) {
+      for (let j = i + 1; j < cards.length; j++) {
+        const a = cards[i];
+        const b = cards[j];
+        const ra = toScreen(a);
+        const rb = toScreen(b);
+        const ox = Math.min(ra.x + ra.w, rb.x + rb.w) - Math.max(ra.x, rb.x);
+        const oy = Math.min(ra.y + ra.h, rb.y + rb.h) - Math.max(ra.y, rb.y);
+        if (ox >= MIN_DEPTH && oy >= MIN_DEPTH && ox * oy >= MIN_AREA) {
+          softViolation({
+            frame: g.frame,
+            id: `${a.id}⇄${b.id}`,
+            rect: { x: ra.x, y: ra.y, w: ra.w, h: ra.h },
+            pill: { x: rb.x, y: rb.y, w: rb.w, h: rb.h },
+            depth: Math.round(Math.min(ox, oy)),
+            kind: 'cardCard',
+          });
+        }
       }
     }
   }

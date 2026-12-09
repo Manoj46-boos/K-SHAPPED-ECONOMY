@@ -55,18 +55,30 @@ for (const [f, family, weight] of [
 globalThis.document = { createElement: () => createCanvas(192, 192) };
 globalThis.OffscreenCanvas = class { constructor(w, h) { return createCanvas(w, h); } };
 
-// fix 28 companion: the audit's first cut renders through the same flag
+// R3 (F43) — THE FIRST-UPLOAD CUT, done right: script-data now exports
+// FIRST_UPLOAD_CUT_MS (the documented 10-12 minute first-upload cut — the
+// span [0, 728000ms], ending at chapter 4's close). `--cut first` no longer
+// swaps the SCRIPT export (that buildCut array never shipped — the old
+// hard-fail referenced a constant that could not exist); it audits ONLY the
+// span [0, FIRST_UPLOAD_CUT_MS] — every beat whose startMs sits before the
+// cut, with the beat that straddles it kept whole (the 1s novelty grid, the
+// dead-window scan and the hero-amplitude windows all stop at the cut).
+// Missing export in the compiled build → fallback 728000 with a loud warn,
+// never a hard fail. Must compile once script-data has FIRST_UPLOAD_CUT_MS
+// (imports written ahead of that landing).
 const CUT = flag('cut') ? arg('cut', 'first') : null;
+const CUT_FALLBACK_MS = 728000;
+let CUT_LIMIT_MS = Infinity;
 const sd = require(path.join(BUILD, 'script-data.js'));
-let scriptSrc = sd.SCRIPT;
 if (CUT === 'first') {
-  if (typeof sd.FIRST_UPLOAD_CUT === 'undefined') {
-    console.error('[novelty-audit] no FIRST_UPLOAD_CUT in this build — run --rebuild');
-    process.exit(1);
+  if (typeof sd.FIRST_UPLOAD_CUT_MS === 'number' && sd.FIRST_UPLOAD_CUT_MS > 0) {
+    CUT_LIMIT_MS = sd.FIRST_UPLOAD_CUT_MS;
+  } else {
+    CUT_LIMIT_MS = CUT_FALLBACK_MS;
+    console.warn(`[novelty-audit] compiled script-data has no FIRST_UPLOAD_CUT_MS — falling back to ${CUT_FALLBACK_MS}`);
   }
-  sd.SCRIPT = sd.FIRST_UPLOAD_CUT;
-  scriptSrc = sd.FIRST_UPLOAD_CUT;
 }
+let scriptSrc = sd.SCRIPT;
 
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
@@ -134,10 +146,15 @@ function meanDiff(a, b) {
 }
 
 // ── 1. the 1s novelty grid ─────────────────────────────────────────────────
-console.log(`novelty audit · timeline ${(tl.durationMs / 60000).toFixed(1)} min · 1s grid · threshold ${THRESH}`);
+// R3 (F43): the audit span — the full timeline, or the first-upload cut
+// [0, FIRST_UPLOAD_CUT_MS] when --cut first is active.
+const SPAN_END_MS = Math.min(tl.durationMs, CUT_LIMIT_MS);
+console.log(`novelty audit · timeline ${(tl.durationMs / 60000).toFixed(1)} min` +
+  (CUT === 'first' ? ` · cut ${(CUT_LIMIT_MS / 60000).toFixed(2)} min` : '') +
+  ` · 1s grid · threshold ${THRESH}`);
 const diffs = [];
 let prev = null;
-for (let t = 0; t < tl.durationMs && t / 1000 <= maxSec; t += step) {
+for (let t = 0; t < SPAN_END_MS && t / 1000 <= maxSec; t += step) {
   const cur = snapAt(t);
   const d = prev ? meanDiff(prev, cur) : 255;
   diffs.push({ t, d });
@@ -176,6 +193,7 @@ const events30 = [];
 // ── 4. report ───────────────────────────────────────────────────────────────
 const report = {
   timelineMin: +(tl.durationMs / 60000).toFixed(2),
+  cutLimitMs: CUT === 'first' ? CUT_LIMIT_MS : undefined,
   stepMs: step,
   threshold: THRESH,
   deadWindowsMs: dead.map((r) => ({ from: r[0], to: r[r.length - 1] + step, sec: r.length * step / 1000 })),
@@ -200,7 +218,7 @@ console.log(`dead windows (≥${DEAD_WINDOW_SEC}s of no visible change): ${dead.
 const HERO_WINDOW_SEC = 6;
 const SUBFLOOR = THRESH * 2; // 1.10 mean abs 0..255
 const subfloor = [];
-for (let t0 = 0; t0 + HERO_WINDOW_SEC * 1000 <= tl.durationMs; t0 += HERO_WINDOW_SEC * 1000) {
+for (let t0 = 0; t0 + HERO_WINDOW_SEC * 1000 <= SPAN_END_MS; t0 += HERO_WINDOW_SEC * 1000) {
   const win = diffs.filter((x) => x.t >= t0 && x.t < t0 + HERO_WINDOW_SEC * 1000).map((x) => x.d);
   if (win.length < 3) continue;
   const sorted = [...win].sort((a, b2) => a - b2);
@@ -212,7 +230,7 @@ console.log(`sub-floor 6s windows (p90 delta < ${SUBFLOOR.toFixed(2)}): ${subflo
 // ambient-motion register as the feed sees it — the hero-amplitude
 // prescription raises it (weight shift, strike amplitudes, exits).
 const allP = [];
-for (let t0 = 0; t0 + HERO_WINDOW_SEC * 1000 <= tl.durationMs; t0 += HERO_WINDOW_SEC * 1000) {
+for (let t0 = 0; t0 + HERO_WINDOW_SEC * 1000 <= SPAN_END_MS; t0 += HERO_WINDOW_SEC * 1000) {
   const win = diffs.filter((x) => x.t >= t0 && x.t < t0 + HERO_WINDOW_SEC * 1000).map((x) => x.d);
   if (win.length < 3) continue;
   const sorted = [...win].sort((a, b2) => a - b2);

@@ -15,8 +15,10 @@
  * Then upload the MP4 to Hugging Face (see upload_hf.py in this folder):
  *   !python /kaggle/working/upload_hf.py /kaggle/working/k.mp4
  *
- * Full-film runtime on a Kaggle CPU session: ~3.5–5 h for 35k frames at 1080p
- * (measured ~9 frames/s on 4 vCPU). For a fast check render, pass --start/--end.
+ * Full-film runtime (35k frames at 1080p, the 19.7-min film): a measured pass
+ * on this repo runs ~50x realtime on a fast 16-core sandbox (~11–20 min); a
+ * Kaggle 4-vCPU session is slower — budget ~2–5 h. For a fast check render,
+ * pass --start/--end.
  */
 import path from 'node:path';
 import fs from 'node:fs';
@@ -68,6 +70,13 @@ const { SCRIPT } = req('script-data');
 const { splitSentences } = req('easing');
 const { buildTimeline } = req('timeline');
 const { drawFrame } = req('director');
+// R3 (F30): THE SAFETY NET IS PLUGGED IN HERE — the studio path never enables
+// the collision guard (enabled defaults false, src/lib/engine/collision.ts),
+// so the headless production render is where it must be ON. drawFrame resets
+// and fills the guard registries per frame when enabled; the harness reads
+// collectViolations() after each frame.
+const collision = req('collision');
+collision.collisionGuard.enabled = true;
 
 // 3. timeline — U9 (audit report): use the REAL TTS manifest when the cache
 //    is present (.render-assets/tts — 151 clips keyed by sentence text via
@@ -136,13 +145,41 @@ const proc = spawn(ff, [
 
 let n = 0;
 const t0 = Date.now();
+// R3 (F30): severity map for the guard's kinds — the content-plating classes
+// (opaque pill/watermark over content, reading-text collisions, a body plating
+// a card, a hand covering text, text clipping its card's pad) are CRITICAL;
+// the framing-lapse classes (frame-edge crops, the 40px caption-clearance
+// band) are WARN. criticalCount alone drives the exit code; total is in the
+// summary JSON for the operator.
+const GUARD_SEVERITY = {
+  pill: 'critical', fixed: 'critical', text: 'critical', host: 'critical',
+  cardPad: 'critical', hand: 'critical', edge: 'warn', captionClearance: 'warn',
+};
+const guardEntries = [];
+let criticalCount = 0;
+let lastLoggedCritical = 0;
+const sceneAt = (tMs) => {
+  for (const b of tl.beats) if (tMs >= b.startMs && tMs < b.endMs) return b.beat.scene.type;
+  return undefined;
+};
 for (let t = start; t < end; t += 1000 / FPS) {
   drawFrame(ctx, tl, t, OPTS);
+  // R3 (F30): collect AFTER drawFrame returns — every registry (pill, fixed
+  // furniture, texts) for this frame is filled by then.
+  for (const v of collision.collectViolations()) {
+    const severity = GUARD_SEVERITY[v.kind] || 'warn';
+    if (severity === 'critical') criticalCount++;
+    guardEntries.push({ t: Math.round(t), scene: sceneAt(t), kind: v.kind, severity, rects: [v.rect, v.pill] });
+  }
   const buf = canvas.toBuffer('image/png');
   if (!proc.stdin.write(buf)) { // backpressure: wait for ffmpeg to drain
     await new Promise((r) => proc.stdin.once('drain', r));
   }
   n++;
+  if (n % 500 === 0 && criticalCount > lastLoggedCritical) {
+    console.log(`WARNING: render guard — ${criticalCount} critical collision violations in the first ${n} frames (summary lands next to the mp4 at the end)`);
+    lastLoggedCritical = criticalCount;
+  }
   if (n % (FPS * 30) === 0) {
     const rate = n / ((Date.now() - t0) / 1000);
     console.log(`  ${n}/${total} frames · ${rate.toFixed(1)} fps · ETA ${Math.round((total - n) / rate / 60)} min`);
@@ -151,6 +188,17 @@ for (let t = start; t < end; t += 1000 / FPS) {
 proc.stdin.end();
 await new Promise((r) => proc.on('close', r));
 console.log(`done: ${n} frames → ${out} (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
+
+// R3 (F30): the guard summary rides next to the mp4 — first 200 violation
+// entries plus the totals, written even on a clean pass. Never aborts
+// mid-render: the mp4 above is complete either way.
+const guardPath = `${out}.render-guard.json`;
+fs.writeFileSync(guardPath, JSON.stringify({
+  frames: n,
+  violations: guardEntries.slice(0, 200),
+  criticalCount,
+  total: guardEntries.length,
+}, null, 2));
 
 // 5. U9 — AUDIO MUX (the headless cut is upload-ready, no manual editing):
 //    build the repo's own voice+bed master (tools/build_voice.cjs: real TTS
@@ -168,4 +216,13 @@ if (flag('audio') && fs.existsSync(path.join(REPO, '.render-assets', 'tts'))) {
   console.log(`audio muxed from ${wav} → ${out}`);
 } else if (flag('audio')) {
   console.log('WARNING: --audio requested but no TTS cache found (.render-assets/tts) — shipping silent video');
+}
+
+// R3 (F30): the operator decides — the mp4 is already complete; exit 3 only
+// flags the critical count for the wrapper, the summary JSON carries the
+// evidence (t / scene / kind / severity / rects, first 200).
+console.log(`render-guard summary → ${guardPath} (${guardEntries.length} violations, ${criticalCount} critical)`);
+if (criticalCount > 0) {
+  console.log('WARNING: critical collision violations on the shipped cut — exiting 3 (mp4 complete, operator review)');
+  process.exitCode = 3;
 }
