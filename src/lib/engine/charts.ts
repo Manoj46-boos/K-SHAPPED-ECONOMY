@@ -1513,7 +1513,15 @@ export function dotGrid(
     // B10 FIX: the gold highlights widen to 2.2x (the report's number) —
     // ~4.8x the area of the committed field dots; the count owns the frame.
     const hiScale = 2.2;
-    const pulse = isHi ? 1 + 0.18 * Math.sin(t / 300 + idx * 1.7) : 1;
+    // R3 FIX (infinite ticker): the gold pulse used to ring on the raw
+    // clock forever — a "finished" chart blinking indefinitely reads as a
+    // render bug at feed scale. Each dot now pulses only while it settles
+    // (its own pluck moment +1.2s decay to zero), then holds still like
+    // the rest of the committed field. Pure function of t: scrub-safe.
+    const pulseSettle = pluckAt !== undefined && isHi
+      ? 1 - clamp01((t - pluckAt - (idx % Math.max(1, highlight)) * 140 - 480) / 1200)
+      : 0;
+    const pulse = isHi ? 1 + 0.18 * Math.sin(t / 300 + idx * 1.7) * pulseSettle : 1;
     // FIX 3 (density payloads): 0.62 -> 0.8 — the wall of dots must READ
     // as mass at the 320px feed (the 0.62 register measured 2.2% info — the
     // phone gate read the field as gray mush). The gold highlight dots stay.

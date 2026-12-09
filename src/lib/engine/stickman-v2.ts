@@ -2114,7 +2114,14 @@ export function drawStickmanV2(
     shoeWedge(farFoot, farInk, pose.lToe ?? 0);
     ctx.restore();
   }
-  if (!drawRest) { ctx.restore(); ctx.restore(); return; }
+  // R3 FIX (canvas-state corruption): the far-only exit restored TWICE but
+  // only ONE save (the outer draw-start save) is outstanding here — the
+  // far-pass internals are already balanced (saves closed at their own
+  // restore points above). The extra restore popped the CALLER's canvas
+  // state on every phase:'far' call, shifting every subsequent
+  // save/restore level in the frame (clips, alphas, transforms drift by
+  // one stack slot for the rest of the frame).
+  if (!drawRest) { ctx.restore(); return; }
 
   // NEAR leg (support) — P0-3: both feet now get a shoe, slightly
   // oversized and forward-set.
