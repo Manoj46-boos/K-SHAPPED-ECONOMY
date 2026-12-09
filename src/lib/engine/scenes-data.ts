@@ -6,6 +6,7 @@
  */
 
 import { clamp, clamp01, easeInOutCubic, easeInOutSine, easeOutBack, easeOutCubic, hash01, hashStr, lerp, seamArrival, springTo, settleSquash } from './easing';
+import { eventClock } from './beat-events';
 import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, setRoomLook, roomInk, LAB_PLATE , mixHex } from './theme';
 import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
 import { SceneCtx } from './scene-context';
@@ -622,7 +623,12 @@ export function chartTwinScene(g: SceneCtx): void {
   // right 1901.6 ≤ 1910 at x = 1680. Reach: shoulder→dot 144.4 scene px
   // = 99.6 rig ≤ 110 — the arm lands with a natural near-straight reach.
   declareHostContact(`lineChart:plot@${Math.round(plotX1)}`, 'lineChart:xLabels');
-  hostSmall(g, 1660, 'present', 3, H * 0.66, 2.0, 0, 'aha', 1.4, 1,
+  // R3 (F7): the staging now MATCHES its own certification — the comment
+  // chain above certifies x ≥ 1672 at rig 1.45 (hip ±101.5 clears the
+  // card's 1568.6 right edge; reach 99.6 ≤ 110), but the call shipped
+  // x=1660 at rig 2.0 (hip ±140 — inside the card's lane). Restored to
+  // the certified numbers; the reach math below was computed for them.
+  hostSmall(g, 1672, 'present', 3, H * 0.66, 1.45, 0, 'aha', 1.4, 1,
     false, 0.4, undefined, undefined,
     { x: dotX, y: dotY, hand: 'palm', bend: 1, easeAt: 2900 },
     'left');
@@ -1501,7 +1507,11 @@ export function pieChartScene(g: SceneCtx): void {
   // 'left' — he stands left of centre but his content is further left).
   hostSmall(g, hxPie, 'pointL', 6, hyPie, heroRig(t, 1.9, 4200, 2.3), 0, 'aha', 1.4, 1, true, 0.4,
     undefined, undefined, { x: pieTouch.x, y: pieTouch.y, hand: 'palm' }, 'left', undefined,
-    resolveProp('pieChart', 'holdCard', true) ? 'holdCard' : undefined);
+    resolveProp('pieChart', 'holdCard', true) ? 'holdCard' : undefined,
+    // R3 (F53): the held card carries the beat's OWN reading — the grey
+    // squiggle placeholder (the "unfinished UI" read at feed scale) is
+    // retired here too.
+    { value: String(s.centerBig || '38%'), label: s.donut ? 'top decile' : 'top 10' });
   sourceTag(ctx, W, s.source as string, H - 60);
 }
 
@@ -2031,6 +2041,37 @@ export function trioConvergeScene(g: SceneCtx): void {
       t, showYAxis: false, gridLines: 2, emphasizeLast: false,
     });
   });
+  // R3 (U3 — THE DATA-EVENT CLOCK): the cards, values, check and motto all
+  // land inside ~4.3s of an ~36s group. Each further spoken sentence now
+  // fires ONE event: the focused card re-rings (tone color) and its
+  // reading re-stamps with the land settle-squash — a purposeful visible
+  // change every few seconds instead of captions over a finished board.
+  {
+    const u3 = eventClock(g.gWordTimes);
+    const u3K = u3.fired(t);
+    if (u3K > 0) {
+      const fi = (u3K - 1) % arcs.length;
+      const at = u3.lastAt(t);
+      const dt = Math.max(0, t - at);
+      const x = W * 0.06 + fi * (W * 0.24);
+      const y = H * 0.26;
+      const w = W * 0.19;
+      const h = H * 0.3;
+      impactRing(ctx, x + w / 2, y + h + 6, t, at, 54, 0.8, TONE(arcs[fi].tone).main);
+      const sq = settleSquash(dt);
+      if (sq.sy !== 1) {
+        ctx.save();
+        ctx.globalAlpha = clamp01((t - 300 - fi * 320) / 700) * clamp01((t - 1800 - fi * 320) / 600);
+        ctx.translate(x + w / 2, y + h + 6);
+        ctx.scale(sq.sx, sq.sy);
+        setFont(ctx, 34, 700);
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = 'center';
+        ctx.fillText(realValues[fi], 0, 0);
+        ctx.restore();
+      }
+    }
+  }
   // converge → checkmark
   const cp = clamp01((t - 2600) / 900);
   // motto hand-off progress (computed early — the checkmark caption fades
@@ -2799,6 +2840,40 @@ export function gasPumpScene(g: SceneCtx): void {
     ctx.fillText((c.stats as string[])[0], x + 40, y + (wrapped ? 196 : 168));
     ctx.restore();
   });
+  // R3 (U3 — THE DATA-EVENT CLOCK): the pump, cards, roads and walkers all
+  // land by ~5.7s of an ~34s group. Each further sentence fires ONE event:
+  // the focused outcome's fork junction re-rings and an energy dot runs
+  // the focused road once (up = teal, down = coral) — the two roads keep
+  // re-stating their story under the voice.
+  {
+    const u3 = eventClock(g.gWordTimes);
+    const u3K = u3.fired(t);
+    if (u3K > 0) {
+      const fi = (u3K - 1) % 2; // 0 = up road, 1 = down road
+      const at = u3.lastAt(t);
+      const dt = Math.max(0, t - at);
+      // the road geometry is block-scoped to the roads/walkers staging
+      // above; recompute it here from the same constants (fork = pump
+      // neck px, py+336; endpoints identical to upPts/dnPts).
+      const forkX = px, forkY = py + 336;
+      const road: Array<[number, number]> = fi === 0
+        ? [[forkX, forkY], [forkX - 166, 568], [forkX - 366, 511]]
+        : [[forkX, forkY], [forkX + 180, 670], [forkX + 360, 674], [forkX + 520, 674]];
+      impactRing(ctx, forkX, forkY, t, at, 44, 0.7, fi === 0 ? PALETTE.up : PALETTE.down);
+      const f = clamp01(dt / 900);
+      if (f > 0 && f < 1 && road.length > 1) {
+        const i0 = Math.min(road.length - 2, Math.floor(f * (road.length - 1)));
+        const lf = f * (road.length - 1) - i0;
+        const ex = lerp(road[i0][0], road[i0 + 1][0], lf);
+        const ey = lerp(road[i0][1], road[i0 + 1][1], lf);
+        ctx.fillStyle = fi === 0 ? PALETTE.upVivid : PALETTE.downVivid;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 7 * (1 - f * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+        impactRing(ctx, ex, ey, t, at, 30, 0.6, fi === 0 ? PALETTE.up : PALETTE.down);
+      }
+    }
+  }
   // v10 (D-02): the caption — moved from y≈992 (ON the source tag) to the
   // open band under the pump+cards (clear of the plinth at 670 and the pill
   // at 796), registered as reading text.
@@ -2910,6 +2985,19 @@ export function recessionGaugeScene(g: SceneCtx): void {
     const whoW = ctx.measureText(who).width;
     const plateW = whoW + 36 + 26 + 46;
     card(ctx, W * 0.07, y, plateW, 88, { r: 26 });
+    // R3 (U3): the plate of the sentence's quoted voice lights up — a gold
+    // edge keyed to the same sentence hash the needle uses, so the quote
+    // the VO is speaking is the plate the eye lands on. One event per
+    // sentence, settled by design (the edge stays on the focused voice).
+    const u3fi = debates.length
+      ? Math.floor(hashStr(g.sentenceId ?? '') * debates.length) % debates.length
+      : -1;
+    if (g.speaking && i === u3fi) {
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 3;
+      roundRect(ctx, W * 0.07, y, plateW, 88, 26);
+      ctx.stroke();
+    }
     // the quote bar — "a voice lives here" (the quoteCard glyph), toned to
     // the house's side: teal for the dissent, coral for the alarm
     ctx.fillStyle = toneC;
@@ -3145,6 +3233,9 @@ export function recessionGaugeScene(g: SceneCtx): void {
         alpha: 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180),
         look: -0.8, scarf: true, talk, hostBody: true, satchel: resolveProp(g.beat.scene.type, 'satchel', true),
         prop: resolveProp('recessionGauge', 'holdCard', true) ? 'holdCard' : undefined, // U12: the stat card rides with him
+        // R3 (F53): the carried card shows the LIVE dial reading — the grey
+        // squiggle placeholder is retired (the last sub-floor holdCard).
+        holdCardData: { value: ((s.gaugeTo as number) || 48) + '%', label: 'recession odds' },
         // The host rides the GAUGE's own plane (parallax off): a hand
         // resting on an instrument must not drift off it under the camera —
         // the same plane rule the fundSplit host established for the 493
@@ -3185,6 +3276,17 @@ export function recessionGaugeScene(g: SceneCtx): void {
 export function aiDatacenterScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   paintBg(ctx, W, H, t, g.chapterTone);
+  // R3 (U3 — THE DATA-EVENT CLOCK): one event per further spoken sentence,
+  // ≥2.8s apart. The event index drives (a) the hero-rack LED sweep
+  // replaying once per sentence and (b) the focused stat card's re-press
+  // micro-shake — the ~50s staging keeps a purposeful visible change on
+  // the report's cadence instead of parking after its 1.4s landing.
+  const u3 = eventClock(g.gWordTimes);
+  const u3K = u3.fired(g.t);
+  const u3At = u3.lastAt(g.t);
+  const u3SweepU = u3At >= 0 && g.t - u3At < 800
+    ? Math.min(8, Math.floor(((g.t - u3At) / 800) * 9))
+    : -1;
   // P1-2 (report §12.2): the datacenter room plate — the biggest build-out
   // scene was the last raw-white room in the film.
   // the aiDatacenter's RACKS are this chapter's scene-level owned object
@@ -3647,9 +3749,14 @@ export function aiDatacenterScene(g: SceneCtx): void {
         // S2 (upgrade pack): one unit-by-unit LED sweep fires around beatP
         // 0.8 — the datacenter's third content event after the stat row and
         // the share panel (the long hold re-stages instead of parking).
-        const sweepU = g.beatP > 0.8 && g.beatP < 0.94
-          ? Math.floor(((g.beatP - 0.8) / 0.14) * 8) + 1
-          : -1;
+        // R3 (U3): the sweep ALSO replays once per spoken sentence
+        // (u3SweepU) — each further sentence re-runs the 8-unit power run.
+        const sweepU = Math.max(
+          g.beatP > 0.8 && g.beatP < 0.94
+            ? Math.floor(((g.beatP - 0.8) / 0.14) * 8) + 1
+            : -1,
+          u3SweepU,
+        );
         const on = Math.sin(t / (150 + led * 70) + u * 2.3 + led * 1.1) > 0.1 || u === sweepU;
         const lx = hx + hw / 2 - 30 - led * 11;
         const ly = uy + unitH / 2;
@@ -3711,6 +3818,13 @@ export function aiDatacenterScene(g: SceneCtx): void {
   // footprint, gold rule accent, numeral stepped to the text-safe tone.
   const valuePlane = valuePlaneFor(g.chapterIdx);
   stats.forEach((st, i) => {
+    // R3 (U3): the sentence-focused card RE-PRESSES — the same land
+    // grammar at half strength (3px micro-shake in the 120ms after the
+    // card's event), so the reading row re-acknowledges the voice.
+    const focus = u3K > 0 && u3At >= 0 && (u3K - 1) % Math.max(1, stats.length) === i && g.t - u3At < 120;
+    const sh = focus ? microShake(g.t, u3At, 3) : { dx: 0, dy: 0 };
+    ctx.save();
+    if (sh.dx || sh.dy) ctx.translate(sh.dx, sh.dy);
     statCard(ctx, {
       // P0-4 sweep fix round 2 — the STEPPED CASCADE: card 1 sits LOW
       // (y 186: the exit camera lifts it ~95px into the watermark's
@@ -3735,6 +3849,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
       p: clamp01((t - 300 - i * 280) / 500), t, // B18: the card cascade lands <= 1.4s
       landT: 800 + i * 280, // P2 U9: the 2-frame land settle fires at the card's own impact
     });
+    ctx.restore();
   });
   // ── 100-JUDGE PANEL / Phase 4 item 4.1 — THE SECOND CONTENT ARRIVAL AT
   // THE 55% SEAM. This stage runs 49.9s on one staging (D-07, the film's
@@ -5422,6 +5537,15 @@ export function oddsSpreadScene(g: SceneCtx): void {
       const chx = chipPos.cx - cw / 2;
       const chy = chipPos.band === 'above' ? trackY - 100 - spread.h : bandsY[chipPos.band](0);
       registerRect('oddsSpread:spreadChip', chx, chy, cw, spread.h);
+      // R3 (U3): each further sentence re-rings the chip's gold edge once —
+      // the honest-range plate keeps re-acknowledging the voice instead of
+      // sitting as furniture for the beat's last ~40 s (the pins keep
+      // their per-sentence focus rings from the U12 pass).
+      const u3o = eventClock(g.gWordTimes);
+      const u3oAt = u3o.lastAt(g.t);
+      if (u3oAt >= 0 && g.t - u3oAt < 380) {
+        impactRing(ctx, chx + cw + 10, chy + spread.h / 2, g.t, u3oAt, 36, 0.7, PALETTE.gold);
+      }
       ctx.save();
       ctx.globalAlpha = Math.min(1, chipP * 1.3);
       ctx.translate(0, (1 - easeOutCubic(chipP)) * -26);

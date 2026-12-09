@@ -820,7 +820,14 @@ export function takeawaysScene(g: SceneCtx): void {
     for (let i = 0; i < 3; i++) {
       const ap = clamp01((t - 300 - i * 260) / 700);
       if (ap <= 0) continue;
-      const x = W * 0.2 + i * (W * 0.22);
+      // R3 (F52): the host at 1596 is PINNED by the frame-edge bound under
+      // the guard camera (1620 crossed it by 23px — M/U6 arbitration), but
+      // his body core grazed card 3's registered band (right edge 1574).
+      // The fix moves the CARD COLUMN left one step (W*0.2 → W*0.19:
+      // card 3 right edge 1574 → 1550) instead of moving the host —
+      // the host staging keeps its certified edge clearance and the
+      // intro cards gain 24px of host-side air.
+      const x = W * 0.19 + i * (W * 0.22);
       const y = H * 0.3 + Math.sin(t / 900 + i * 2) * 10;
       ctx.save();
       ctx.globalAlpha = ap;
@@ -875,7 +882,7 @@ export function takeawaysScene(g: SceneCtx): void {
     // onto that edge — the contact verb holds, the title reads.
     // M/U6 GUARD ARBITRATION: 1620 → 1596 — the stouter U6 envelope
     // crossed the frame edge by 23px under the guard camera at this rig.
-    drawStickmanV2(ctx, 1596, H * 0.667, 1.3, t, { pose, alpha: clamp01(t / 600), look: -0.5, contact: { x: 1566, y: 480, hand: 'palm' } }, 34);
+    drawStickmanV2(ctx, 1596, H * 0.667, 1.3, t, { pose, alpha: clamp01(t / 600), look: -0.5, contact: { x: 1561, y: 480, hand: 'palm' } }, 34);
   } else {
     // focused card zooms; other two minimized to the left rail
     for (let i = 1; i <= 3; i++) {
