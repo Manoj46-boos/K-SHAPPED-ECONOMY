@@ -72,6 +72,14 @@ export interface Pose {
    *  The four-finger splay fan is retired. */
   lHand?: 'fist' | 'grip' | 'count1' | 'count2' | 'count3' | 'palm' | 'point';
   rHand?: 'fist' | 'grip' | 'count1' | 'count2' | 'count3' | 'palm' | 'point';
+  /** R3 (F47 — GLYPH CROSSFADE): set by blendPose when a blend's two poses
+   *  disagree on the hand glyph — the outgoing glyph + a 1→0 mix, so the
+   *  renderer cross-fades the two glyphs instead of popping at the blend
+   *  midpoint. Optional; absent = no blend active. */
+  __lHandPrev?: string;
+  __lHandMix?: number;
+  __rHandPrev?: string;
+  __rHandMix?: number;
   /** 100-JUDGE PANEL / Phase 1 item 3 — TAKE GRAMMAR (report §6 Phase 1):
    * 0..1 blink closure the take() helper drives through its overshoot
    * (closed → opening across the settle). The v2 renderer multiplies it
@@ -219,7 +227,7 @@ export const POSES: Record<string, Pose> = {
   // recoils LOW with the elbow bent, the head rocks back with the weight
   // settling onto the back foot (pelvisTilt flips), shoulders dropped.
   // Reads as recoil with zero motion — the test a hero shock must pass.
-  shock: { ...base(), lean: -6, headTilt: -6, rootY: 7, lAU: -102, lAL: -124, rAU: -26, rAL: -70, lLU: -11, lLL: 4, rLU: 12, rLL: -8, browRaise: 0.95, smile: 0.02, pelvisTilt: -6, shoulderTilt: -3.5, shoulderDrop: 10, eyeL: 1.45, eyeR: 1.45 }, // PHASE-1 re-key: deeper recoil (lean -6, rootY 7, drop 10) — the flinch silhouette
+  shock: { ...base(), lean: -6, headTilt: -6, rootY: 7, lAU: -102, lAL: -124, rAU: -40, rAL: -112, lLU: -11, lLL: 4, rLU: 12, rLL: -8, browRaise: 0.95, smile: 0.02, pelvisTilt: -6, shoulderTilt: -3.5, shoulderDrop: 10, eyeL: 1.45, eyeR: 1.45 }, // PHASE-1 re-key: deeper recoil (lean -6, rootY 7, drop 10) — the flinch silhouette // R3 (F49): the near arm flings UP-forward (-40/-112, mirrored to the far arm's recoil) instead of sweeping ACROSS the torso (-26/-70 read as arm-through-chest at profile stagings)
   // wry: the paradox resolve (c7-paradox) — the knowing half-smile: one brow
   // up, one down, head tilted, hand low like “well, actually”.
   // P1-4: + silhouette terms — the near eye squints to 0.55 while the far
@@ -294,6 +302,15 @@ export function blendPose(a: Pose, b: Pose, t: number): Pose {
     const bv = b[k];
     if (typeof av === 'string' || typeof bv === 'string') {
       (o as unknown as Record<string, unknown>)[k] = t < 0.5 ? (av ?? bv) : (bv ?? av);
+      // R3 (F47): a hand-key change across a blend is a GLYPH change, not
+      // a number to lerp — carry the outgoing glyph + the blend mix so the
+      // renderer cross-fades the two glyphs (the mix is continuous across
+      // the old 0.5 switch: 1-t below it, t above it).
+      if ((k === 'rHand' || k === 'lHand') && av && bv && av !== bv) {
+        const o2 = o as unknown as Record<string, unknown>;
+        o2[k === 'rHand' ? '__rHandPrev' : '__lHandPrev'] = t < 0.5 ? av : bv;
+        o2[k === 'rHand' ? '__rHandMix' : '__lHandMix'] = t < 0.5 ? 1 - t : t;
+      }
       return;
     }
     (o as unknown as Record<string, unknown>)[k] = lerp(av ?? 0, bv ?? 0, t);
@@ -324,8 +341,14 @@ interface DrawOpts {
   shadow?: number;
 }
 
-export class Stickman {
-  /** deterministic time-based pose evaluation */
+// R3 (F48, partial): the walk-key table's type + a module-level cache —
+// the table was rebuilt (8 object literals) on EVERY walkPose call, every
+// frame, for every walking figure. Built once, reused everywhere.
+interface WKey { at: number; lu: number; ll: number; lift: number;
+                 toe: number; root: number; lean: number; chin: number }
+let WK_CACHE: WKey[] | null = null;
+
+export class Stickman {  /** deterministic time-based pose evaluation */
   static poseAt(t: number, opts: {
     gesture: string;
     speaking: boolean;
@@ -425,15 +448,24 @@ export class Stickman {
         // strike still lands ON the word, 200ms of held anticipation
         // ahead of it. Pure function of (t, word data) — scrub-safe.
         let holdD: number | null = null;
+        let strikeLive = false;
         if (opts.wordTimes && opts.words) {
           for (let wi = 0; wi < opts.wordTimes.length; wi++) {
             const d = opts.wordTimes[wi] - t;
             if (d > 0 && d <= 200 && accentFire(opts.words[wi] ?? '')) {
               holdD = holdD === null ? d : Math.min(holdD, d);
             }
+            // R3 (F47): an accent whose 40-120ms strike window is live now
+            const dd = t - opts.wordTimes[wi];
+            if (dd >= 0 && dd < 120 && accentFire(opts.words[wi] ?? '')) strikeLive = true;
           }
         }
-        const stEff = holdD !== null ? st - (200 - holdD) : st;
+        // R3 (F47 — HOLD REWIND HITCH): while a strike window is live the
+        // hold stands down. Without this, the nearest-onset min jumps from
+        // ~0 (the accent that just fired) back to the next accent's onset
+        // distance and stEff leaps backward — a visible spring hitch per
+        // adjacent accent pair. Pure function of (t, word data).
+        const stEff = holdD !== null && !strikeLive ? st - (200 - holdD) : st;
         const anti = stEff < 150 ? Math.sin((stEff / 150) * Math.PI) * 0.45 : 0;
         const sT = Math.max(0, stEff - 150);
         // P1 — the same spring sampled 105ms late: the torso's lean delayed
@@ -708,9 +740,7 @@ export class Stickman {
     // pelvis exaggeration ON TOP of the analytic ground anchor (low at
     // contact/down, tall at pass); `chin` is the head key (the tuck
     // into each plant).
-    interface WKey { at: number; lu: number; ll: number; lift: number;
-                     toe: number; root: number; lean: number; chin: number }
-    const WK: WKey[] = [
+    const WK: WKey[] = (WK_CACHE ??= [
       // PUSH / toe-off — the trailing leg extends, body drives forward
       // B11: the push toe 22 -> 12 — the pointed-toe kick read as a
       // goose-step; 12 keeps the roll-through without the ballet foot.
@@ -749,7 +779,7 @@ export class Stickman {
       // ROLL-THROUGH — the heel lifts, the toe loads toward the next push
       // (iter-2: stays tall into the push, root -1 → -3)
       { at: 0.90, lu: -12, ll: -8,  lift: 0,  toe: 10,  root: -3, lean: 4,  chin: 1 },
-    ];
+    ]);
     // sample the table: smoothstep between adjacent keys — the pose
     // HOLDS near each extreme (a drawn in-between, not a linear slide)
     const sample = (p: number): WKey => {
@@ -778,7 +808,12 @@ export class Stickman {
     // vertical reach; the swing lift keeps the airborne leg out of
     // contention. The keyed `root` rides ON TOP (the DOWN sink past the
     // anatomical floor, the PASS stretch above it).
-    const U = 54, L = 50; // the v2 rig (5.1 heads)
+    // R3 (F45): the anchor MUST use the legs the v2 renderer actually
+    // draws (U_LEG 36 / L_LEG 33). The stale 54/50 literals predate four
+    // proportion passes — the anchor computed a pelvis height for legs
+    // 104 units long on a rig with 69-unit legs, planting the drawn feet
+    // ~10-15 rig units BELOW the floor line on every walk-in.
+    const U = 36, L = 33; // matches stickman-v2 U_LEG/L_LEG (the drawn rig)
     const reachL = Math.cos(lLU * D2R) * U + Math.cos(lLL * D2R) * L - liftL;
     const reachR = Math.cos(rLU * D2R) * U + Math.cos(rLL * D2R) * L - liftR;
     const rootY = (U + L) - Math.max(reachL, reachR) + sL.root * S;
@@ -1035,6 +1070,15 @@ export function drawStickman(
   r: StickmanRender,
   seed = 0
 ): void {
+  // R3 (F50 — THE DEAD v1 RENDERER IS ARMED): nothing in the film, the
+  // tools or the shorts pipeline calls this renderer — every figure draws
+  // through drawStickmanV2. It ships only as a trap: it fills heads with a
+  // STALE background hex and draws the pre-V2 proportions. Calling it now
+  // fails loudly instead of rendering a subtly wrong character.
+  throw new Error(
+    'drawStickman (v1 renderer) is retired — draw through drawStickmanV2. ' +
+    'The v1 body fills heads with a stale background hex and draws superseded proportions.'
+  );
   const pose = r.pose;
   const alpha = r.alpha ?? 1;
   if (alpha <= 0.001) return;
@@ -1297,6 +1341,24 @@ export function walkIn(
     pose = arrive ?? Stickman.poseAt(t - dur, { gesture: 'idle', speaking: false });
   }
   return { x, pose, walking, phase };
+}
+
+/** U5c (visual-quality market review §5.2) — THE WALK-OUT: the exit twin of
+ *  walkIn. The same trapezoid velocity profile, planted-foot stride keyed
+ *  to eased distance, walk personality and acceleration lean — but with NO
+ *  arrival settle: the figure decelerates INTO its last step and leaves the
+ *  frame mid-stride-ready, exactly the reverse of the entrance. Exits can
+ *  now be walks instead of fades or pops (the audit's "exits currently pop
+ *  or fade"). Pure function of t — scrub-safe. */
+export function walkOut(
+  t: number,
+  from: number,
+  to: number,
+  dur: number,
+  rigScale = 1,
+  pSeed?: number
+): { x: number; pose: Pose; walking: boolean; phase: number } {
+  return walkIn(t, from, to, dur, undefined, rigScale, pSeed);
 }
 
 /** Entrance helper used by host scenes: fade+rise. */
