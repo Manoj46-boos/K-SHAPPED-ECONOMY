@@ -1786,12 +1786,22 @@ export function gauge(
       // engine still guards the geometry: a long label would re-collide,
       // so the draw asserts the bowl's clear width and floors the text
       // into the safe band left of the host column.
-      const maxLabelW = 300; // bowl half-width minus margins; scene labels stay under it
+      const maxLabelW = 320; // bowl half-width minus margins; scene labels stay under it
       const labelText = opts.label.length > 0 ? opts.label : '';
-      // R3 (F54): the guard is ENFORCED again — the label is measured with
-      // its own font and ellipsized into the bowl's clear width. Voiding
-      // the bound (the v3 state) re-opened the exact host-column collision
-      // the adjacent comment claims is guarded.
+      // R3 (F54): the guard is ENFORCED again — fit-shrink first (40 → 34,
+      // the label floor), ellipsize only as the last resort. The v3 state
+      // voided the bound entirely (re-opening the host-column collision);
+      // the first cut of this fix measured against 300 and clipped
+      // "Zandi's model" by a hair — the bound widens to the bowl's true
+      // clear width and the type shrinks before any character is lost.
+      let ls = TYPE_FLOOR;
+      setFont(ctx, ls, 600);
+      let lw = ctx.measureText(labelText).width;
+      while (lw > maxLabelW && ls > LABEL_FLOOR) {
+        ls -= 2;
+        setFont(ctx, ls, 600);
+        lw = ctx.measureText(labelText).width;
+      }
       let draw = labelText;
       while (draw.length > 4 && ctx.measureText(draw + '\u2026').width > maxLabelW) {
         draw = draw.slice(0, -1);
