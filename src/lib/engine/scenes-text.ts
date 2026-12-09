@@ -831,18 +831,23 @@ export function takeawaysScene(g: SceneCtx): void {
       ctx.fillText(String(i + 1), x + W * 0.09, y + 108);
       const tl0 = introTitles[i];
       if (tl0) {
-        // fit-to-two-lines: the title shrinks (28 → 22 floor) until the wrap
-        // fits two lines INSIDE the card — a dropped tail word is a defect,
-        // never a windowing choice (the house "never truncate" law).
+        // R3 (F21): NEVER slice — the title shrinks (28 → 24 floor) until
+        // the wrap fits up to THREE lines inside the card, with a tighter
+        // pitch for the 3-line case so the block stays inside the 220px
+        // card. The old code bottomed at 22px and then sliced to two
+        // lines, silently dropping a wrapped third line (the house
+        // "never truncate" law violation).
         let ts = 28;
         let lines = wrapText(ctx, tl0, W * 0.18 - 44, ts, 600);
-        while (lines.length > 2 && ts > 22) {
+        while (lines.length > 3 && ts > 24) {
           ts -= 1;
           lines = wrapText(ctx, tl0, W * 0.18 - 44, ts, 600);
         }
         setFont(ctx, ts, 600);
         ctx.fillStyle = PALETTE.inkSoft;
-        lines.slice(0, 2).forEach((ln, j) => ctx.fillText(ln, x + W * 0.09, y + 152 + j * 34));
+        const pitch = lines.length > 2 ? 30 : 34;
+        const ty0 = lines.length > 2 ? 148 : 152;
+        lines.forEach((ln, j) => ctx.fillText(ln, x + W * 0.09, ty0 + j * pitch));
       }
       ctx.restore();
     }
