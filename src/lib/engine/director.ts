@@ -11,6 +11,7 @@ import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamSta
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, beatAt } from './timeline';
+import { SCRIPT } from './script-data';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
 import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction } from './collision';
 import { AMP, HERO } from './perception';
@@ -88,6 +89,24 @@ const CHAPTER_TONES: Array<'up' | 'down' | 'gold' | 'neutral'> = [
   'up',      // ch8 — what to actually do
   'gold',    // ch9 — takeaways / end
 ];
+
+// R3 (F31): hysteresis state for the chrome alpha (watermark/progress/rail)
+let chromeAState = 1;
+// R3 (F34): log-once set for unknown scene types
+const unknownSceneLogged = new Set<string>();
+// R3 (F35): chapter tones keyed by the script's own chapter ids
+// (ch2 was removed from the script, so ids jump ch1 -> ch3)
+const TONES_BY_ID: Record<string, 'up' | 'down' | 'gold' | 'neutral'> = {
+  ch1: 'neutral',
+  ch3: 'up',
+  ch4: 'down',
+  ch5: 'down',
+  ch6: 'up',
+  ch7: 'neutral',
+  ch8: 'gold',
+  ch9: 'up',
+  ch10: 'gold',
+};
 
 interface Group {
   startMs: number;
@@ -529,8 +548,13 @@ function cameraV2(
   // (easeOutCubic). A cut reads as an operator re-framing, not a slide;
   // the tripod holds everywhere else - restraint is part of the look.
   if (groupIdx > 0 && gt < 300) {
+    // R3 FIX (F28/U6): the continuation whip STACKED 90px on top of the
+    // 40px base whip — up to ~130px first-frame displacement, double the
+    // certified envelope. Total entry whip is capped at 48px: the cut
+    // still reads as an operator re-frame, without the full-frame smear.
     const whipDir = hashStr(sceneKey) % 2 === 0 ? 1 : -1;
-    camX += whipDir * 90 * (1 - easeOutCubic(clamp01(gt / 300)));
+    const whipExtra = Math.max(0, 48 - AMP.whipPx);
+    camX += whipDir * whipExtra * (1 - easeOutCubic(clamp01(gt / 300)));
   }
   // AUDIT-ROUND-2 (fix 27 — SCENE-GROUP CAPS, the mid-scene REFRAME): any
   // group longer than 12 seconds holding ONE staging is a swipe risk
@@ -690,14 +714,12 @@ function cameraV2(
   // rises to the report's 1.25; the exit-window trade below still governs
   // the exit stack, and the guard sweep is the referee.
   if (camScale > 1.25) camScale = 1.25;
-  if (groupDur > 1400) {
-    const exitP0 = clamp01((gt - (groupDur - 420)) / 420);
-    if (exitP0 > 0 && camScale > 1.06) {
-      // the exit recede must not compound with a high push: trade the
-      // scale for pure motion (the lift/truck still reads; the crop dies)
-      camScale = 1.06 + (camScale - 1.06) * (1 - exitP0);
-    }
-  }
+  // R3 FIX (F29): the exit-window clamp pulled the camera scale back
+  // toward 1.06 from up to 1.25 — a visible ~15% zoom-shrink in the last
+  // 420ms of every hero-push cut. The cut itself provides the reset; the
+  // exit lifts/trucks still yield via their own small recede terms above.
+  // (D3's original edge-violation concern is owned by the tightened exit
+  // recedes + the guard, not by popping the whole frame.)
   camState.dx = camX * camScale;
   camState.dy = camY * camScale;
   camState.scale = camScale;
@@ -737,7 +759,9 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
   ctx.save();
   if (style === 0) {
     // settle — a soft ivory veil thins out while the content settles down
-    ctx.globalAlpha = 0.34 * fade;
+    // R3 FIX (F27): entry veils peaked at 0.34-0.54 alpha — at feed speed
+    // whole boundary frames read as glitches. Capped to keep committed ink.
+    ctx.globalAlpha = 0.22 * fade;
     ctx.fillStyle = '#FFF9EE';
     ctx.fillRect(0, 0, W, H);
   } else if (style === 1) {
@@ -746,20 +770,20 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
     const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.78);
     g.addColorStop(0, 'rgba(255,255,255,0)');
     g.addColorStop(Math.min(0.98, k), 'rgba(255,255,255,0)');
-    g.addColorStop(1, `rgba(255,252,244,${0.5 * fade})`);
+    g.addColorStop(1, `rgba(255,252,244,${0.28 * fade})`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   } else if (style === 2) {
     // wipe — a warm slab slides off right, revealing the scene behind it
     const x = easeOutCubic(p) * W;
-    ctx.globalAlpha = 0.42 * fade + 0.12;
+    ctx.globalAlpha = 0.26 * fade + 0.06;
     ctx.fillStyle = '#FFFCF4';
     ctx.fillRect(x, 0, W - x, H);
   } else {
     // K-wipe — the brand's own sweep opens the chapter (a lighter, faster
     // pass of the chapter-card transition)
     kWipe(ctx, W, H, gt * 1.6, DUR * 1.6);
-    ctx.globalAlpha = 0.18 * fade;
+    ctx.globalAlpha = 0.12 * fade;
     ctx.fillStyle = '#FFF9EE';
     ctx.fillRect(0, 0, W, H);
   }
@@ -828,7 +852,11 @@ export function drawFrame(
     });
   }
   // v8: this chapter's ambient tone rides the background wash
-  const chapterTone = CHAPTER_TONES[Math.min(beat.chapter, CHAPTER_TONES.length - 1)];
+  // R3 FIX (F35): tones were indexed by position while the script ids
+  // jump ch1 -> ch3 (ch2 removed). Key by the chapter's own id so a
+  // future mid-sequence chapter insert cannot silently re-tint chapters.
+  const chapterTone = TONES_BY_ID[(SCRIPT[beat.chapter] as { id?: string }).id ?? '']
+    ?? CHAPTER_TONES[Math.min(beat.chapter, CHAPTER_TONES.length - 1)];
   // B15 (MINT MONOTONY): the wash tint derives from the chapter.
   setWashChapter(beat.chapter);
 
@@ -921,9 +949,21 @@ export function drawFrame(
   };
 
   // scale context for non-1080p targets (design grid is 1920×1080)
-  const sx = W / 1920;
-  const sy = H / 1080;
+  // R3 FIX (F33): x and y scaled INDEPENDENTLY, so any non-16:9 canvas
+  // silently stretched figures and circles. Contain-fit + letterbox bars
+  // (the design bleed already covers the scaled field; bars fill the rest).
+  const sFit = Math.min(W / 1920, H / 1080);
+  const lbOx = (W - 1920 * sFit) / 2;
+  const lbOy = (H - 1080 * sFit) / 2;
+  const letterboxed = Math.abs(W / H - 16 / 9) > 0.01;
+  if (letterboxed) {
+    ctx.fillStyle = PALETTE.inkDeep;
+    ctx.fillRect(0, 0, W, H);
+  }
+  const sx = sFit;
+  const sy = sFit;
   ctx.save();
+  if (letterboxed) ctx.translate(lbOx, lbOy);
   ctx.scale(sx, sy);
   // camera v2: scene-aware push/pull + consistent drift (PATCH 5)
   // P1-2: + chapter hero moves, bigText anticipation, scene exits
@@ -954,7 +994,17 @@ export function drawFrame(
     ctx.translate(-960, -540);
   }
 
+  // R3 FIX (F39): during a chapter-card window beatAt resolves the NEXT
+  // beat, which then rendered with negative scene time at full entry-whip
+  // offset — washed, half-formed frames visible around the card's edges.
+  // Nothing draws beneath a card but the background (the card owns the
+  // frame; the beat's real entrance starts when the card releases).
+  const preEntry = bt < 0;
   const drawer = SCENES[beat.beat.scene.type] ?? hostScene;
+  if (!(beat.beat.scene.type in SCENES) && !(unknownSceneLogged.has(beat.beat.scene.type))) {
+    unknownSceneLogged.add(beat.beat.scene.type);
+    console.warn(`[director] unknown scene type "${beat.beat.scene.type}" renders as hostScene`);
+  }
   // BLUEPRINT Phase 4 (report §11): the TWO-FRAME CAMERA SMEAR on data
   // slams — a 45%-alpha re-draw of the scene offset 10px for the first
   // 66ms of every bigText / stampCard group: the visible two-frame
@@ -966,7 +1016,7 @@ export function drawFrame(
     (beat.beat.scene.type === 'bigText' || beat.beat.scene.type === 'stampCard') && gt < 66
       ? Math.sin((gt / 66) * Math.PI)
       : 0;
-  if (slamGhost > 0.02) {
+  if (slamGhost > 0.02 && !preEntry) {
     const gEnabled = guardRef.enabled;
     guardRef.enabled = false;
     ctx.save();
@@ -988,8 +1038,10 @@ export function drawFrame(
   // and statement scenes keep the ivory studio.
   setRoomLook('studio');
   try {
-    g.chapterTone = chapterTone;
-    drawer(g);
+    if (!preEntry) {
+      g.chapterTone = chapterTone;
+      drawer(g);
+    }
   } catch (err) {
     // PANEL-9 R5 (silent white frames): a throwing scene used to render a
     // blank background with NO trace — in a 35,049-frame render that is a
@@ -997,11 +1049,15 @@ export function drawFrame(
     // frame beats a dead render on an 8 GB laptop), but the failure is now
     // counted, logged once per scene, and surfaced to the studio UI via
     // __sceneRenderErrors so the render summary can list them.
-    const sceneId = `ch${beat.chapter + 1}·${beat.beat.scene.type}@${(t / 1000).toFixed(1)}s`;
-    if (!sceneRenderErrors.some((e) => e.scene === sceneId)) {
+    // R3 FIX (F32): the dedupe key embedded t/1000, so every frame of a
+    // throwing scene was a NEW entry — an unbounded log across a 35k-frame
+    // render. Key by scene identity; keep the timestamp in the message.
+    const sceneId = `ch${beat.chapter + 1}·${beat.beat.scene.type}`;
+    const seen = sceneRenderErrors.some((e) => e.scene === sceneId);
+    if (!seen) {
       const msg = err instanceof Error ? err.message : String(err);
-      sceneRenderErrors.push({ scene: sceneId, message: msg });
-      console.warn(`[director] scene render error (${sceneId}):`, msg);
+      sceneRenderErrors.push({ scene: sceneId, message: `${msg} (first at ${(t / 1000).toFixed(1)}s)` });
+      console.warn(`[director] scene render error (${sceneId}) first at ${(t / 1000).toFixed(1)}s:`, msg);
     }
     paintBg(ctx, 1920, 1080, gt, chapterTone);
   }
@@ -1060,7 +1116,16 @@ export function drawFrame(
   // it stops competing by fading to HALF ALPHA. The occupancy metric reads
   // the frame's own registered rects (the chrome registers separately, so
   // it never measures itself).
-  const chromeA = registeredAreaFraction(1920, 1080) < 0.18 ? 0.5 : 1;
+  // R3 FIX (F31): chromeA used to SNAP 0.5 <-> 1.0 in one frame when the
+  // registered-area fraction crossed 0.18 — watermark, progress bar, rail
+  // and chapter label all flickered together on sparse scenes near the
+  // threshold. Two thresholds + a per-frame ease = no snap band.
+  {
+    const frac = registeredAreaFraction(1920, 1080);
+    const target = frac > 0.20 ? 1 : frac < 0.16 ? 0.5 : chromeAState;
+    chromeAState += (target - chromeAState) * 0.25;
+  }
+  const chromeA = chromeAState;
   {
     const rf = getRoomFamily();
     if (rf) {
@@ -1167,6 +1232,7 @@ export function drawFrame(
   {
     const groups = groupsFor(tl);
     const gIdx = groups.indexOf(group);
+    const isFinalGroupOverlay = gIdx === groups.length - 1; // R3 (F25)
     const isChapterBoundary =
       gIdx === groups.length - 1 || groups[gIdx + 1]?.beatIdx !== undefined
         ? (() => {
@@ -1175,9 +1241,17 @@ export function drawFrame(
             return nextBeat ? nextBeat.chapter !== beat.chapter : true;
           })()
         : true;
-    const exitStyle = ((gIdx % 3) + 3) % 3;
+    // R3 FIX (F28/U6): the overlay dissolve rotated on gIdx % 3 while the
+    // camera exits rotated on groupIdx % 4 — on some cuts BOTH fired at
+    // once (walk-out exit AND K-wipe overlay). One clock: the overlay
+    // style index follows the camera's exitStyle.
+    const exitStyle = ((gIdx % 4) + 4) % 4;
     let white = 0;
-    if (groupDur > 1400) {
+    // R3 FIX (F25): the boundary detector treated the last group as a
+    // chapter boundary, ramping a 0.5 ivory veil in the final 420ms while
+    // the global ink fade ran concurrently — muddy, milky outro frames.
+    // The film's sign-off belongs to the ink fade alone.
+    if (groupDur > 1400 && !isFinalGroupOverlay) {
       const exitP = clamp01((gt - (groupDur - 420)) / 420);
       // the ivory veil ONLY at chapter boundaries (and the K-wipe close
       // keeps its reduced 0.22 breath — the sweep carries it)
@@ -1286,6 +1360,41 @@ export function drawFrame(
     'trioConverge', 'fundSplit', 'chartTwin', 'chartJourney',
   ]);
   const isOneRowScene = isHostScene || ONE_ROW_TYPES.has(beat.beat.scene.type);
+  // R3 FIX (F1/U2a): the brand plate drew LAST and covered the karaoke
+  // captions for the film's first ~0.9s while the cold-open VO already
+  // spoke — the exact dead-air window every retention study flags. The
+  // plate now renders BEFORE the caption pass: the hook reads AND reads.
+  const fadeIn = 1 - clamp01((t - 600) / 300);
+  if (fadeIn > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = fadeIn;
+    ctx.fillStyle = PALETTE.bgTop;
+    ctx.fillRect(0, 0, W, H);
+    drawK3D(ctx, W / 2, H / 2 - 130, 190, 1, 0, false);
+    const pillY = H / 2 + 160, pillW = 300, pillH = 112, gap = 64;
+    const pills: Array<{ dx: number; tone: string; big: string; sub: string }> = [
+      { dx: -pillW - gap / 2, tone: PALETTE.up, big: '+18%', sub: 'THE MARKET' },
+      { dx: gap / 2, tone: PALETTE.down, big: '16%', sub: 'THE MOOD' },
+    ];
+    for (const pl of pills) {
+      const px0 = W / 2 + pl.dx;
+      ctx.fillStyle = rgba(PALETTE.white, 0.97);
+      roundRect(ctx, px0, pillY, pillW, pillH, 22);
+      ctx.fill();
+      ctx.strokeStyle = rgba(pl.tone, 0.75);
+      ctx.lineWidth = 4;
+      roundRect(ctx, px0, pillY, pillW, pillH, 22);
+      ctx.stroke();
+      ctx.fillStyle = pl.tone;
+      ctx.textAlign = 'left';
+      ctx.font = `700 58px ${FONT_DISPLAY}`;
+      ctx.fillText(pl.big, px0 + 34, pillY + 62);
+      ctx.font = `600 27px ${FONT_UI}`;
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(pl.sub, px0 + 34, pillY + 94);
+    }
+    ctx.restore();
+  }
   drawCaptions(ctx, W, H, t, tl.captionLines, {
     mode: opts.captions,
     maxRows: isOneRowScene ? 1 : 2,
@@ -1398,42 +1507,12 @@ export function drawFrame(
   // U11 (feed-scale identity pack): the brand plate holds SOLID through the
   // feed's first 600ms and releases over the next 300 — a hold-then-release
   // (the old linear ramp read as a half-ghost double-exposure mid-ramp).
-  const fadeIn = 1 - clamp01((t - 600) / 300);
+  // R3 (F1): the brand plate moved ABOVE the caption pass (see captions
+  // section) — the fadeOut ink keeps the final word.
   const fadeOut = clamp01((t - (tl.durationMs - 1100)) / 1100);
   if (fadeOut > 0.001) {
     ctx.fillStyle = rgba(PALETTE.ink, fadeOut);
     ctx.fillRect(0, 0, W, H);
-  }
-  if (fadeIn > 0.02) {
-    ctx.save();
-    ctx.globalAlpha = fadeIn;
-    ctx.fillStyle = PALETTE.bgTop;
-    ctx.fillRect(0, 0, W, H);
-    drawK3D(ctx, W / 2, H / 2 - 130, 190, 1, 0, false);
-    // the two-number hook — the cold open's own paradox at pill scale
-    const pillY = H / 2 + 160, pillW = 300, pillH = 112, gap = 64;
-    const pills: Array<{ dx: number; tone: string; big: string; sub: string }> = [
-      { dx: -pillW - gap / 2, tone: PALETTE.up, big: '+18%', sub: 'THE MARKET' },
-      { dx: gap / 2, tone: PALETTE.down, big: '16%', sub: 'THE MOOD' },
-    ];
-    for (const pl of pills) {
-      const px0 = W / 2 + pl.dx;
-      ctx.fillStyle = rgba(PALETTE.white, 0.97);
-      roundRect(ctx, px0, pillY, pillW, pillH, 22);
-      ctx.fill();
-      ctx.strokeStyle = rgba(pl.tone, 0.75);
-      ctx.lineWidth = 4;
-      roundRect(ctx, px0, pillY, pillW, pillH, 22);
-      ctx.stroke();
-      ctx.fillStyle = pl.tone;
-      ctx.textAlign = 'left';
-      ctx.font = `700 58px ${FONT_DISPLAY}`;
-      ctx.fillText(pl.big, px0 + 34, pillY + 62);
-      ctx.font = `600 27px ${FONT_UI}`;
-      ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText(pl.sub, px0 + 34, pillY + 94);
-    }
-    ctx.restore();
   }
   ctx.restore();
 }

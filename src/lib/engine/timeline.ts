@@ -4,6 +4,7 @@
  */
 
 import { BeatSpec, ChapterSpec, SCRIPT } from './script-data';
+import { splitSentences } from './easing';
 import { CaptionLine } from './textfx';
 import { BeatRetention, beatRetention } from './analytics';
 
@@ -123,8 +124,13 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       // align with sentIdxs (both come from the same upstream split that
       // produced the TTS cache keys `${ci}-${bi}-${si}`) and now drive the
       // punctuation-aware gaps.
-      const chunks = beat.vo
-        .split(/\n/)
+      // R3 FIX (F36 — the dead gap system): chunks were the VO split on
+      // newlines, but the TTS manifest indexes SENTENCES — chunks[si] was
+      // undefined past the first newline-free sentence, so nearly every
+      // mid-beat gap collapsed to the flat 110ms and the script's designed
+      // breathing (full stops, dramatic landings) never fired. Split with
+      // the SAME sentence splitter the manifest pipeline uses.
+      const chunks = splitSentences(beat.vo)
         .map((sx) => sx.trim())
         .filter(Boolean);
       // sentence segmentation happens upstream (client sends per-sentence ids);
@@ -145,7 +151,9 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
           startMs: now + local,
           audioDurMs: entry.durationMs,
           words: entry.words,
-          text: '',
+          // R3 FIX (F38): sentence text was dropped — downstream consumers
+          // (pose solver, dedup, novelty audit) got blank strings.
+          text: chunks[si] ?? '',
         });
         const gap = chunks[si] !== undefined ? gapAfter(chunks[si]) : SENTENCE_GAP;
         lastGap = gap;
@@ -154,7 +162,13 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       const speakDur = Math.max(0, local - BEAT_LEAD_IN - lastGap);
       const pause = beat.pauseAfter ?? 350;
       const isEndScreen = beat.scene.type === 'endScreen';
-      const beatDur = BEAT_LEAD_IN + speakDur + pause + (isEndScreen ? END_SCREEN_HOLD : 0);
+      // R3 FIX (F37): no minimum meant a cache-miss beat collapsed to
+      // ~420ms — a flash cut with no captions. 2200ms floors a readable
+      // beat; the end screen keeps its own hold.
+      const beatDur = Math.max(
+        BEAT_LEAD_IN + speakDur + pause + (isEndScreen ? END_SCREEN_HOLD : 0),
+        isEndScreen ? END_SCREEN_HOLD : 2200,
+      );
       beats.push({
         chapter: ci,
         chapterTitle: chapter.title,
