@@ -114,8 +114,14 @@ interface Group {
   beatIdx: number; // index into timeline.beats
 }
 
-function computeGroups(tl: Timeline): Group[] {
-  const groups: Group[] = [];
+// U13 (F13): scene types whose own chrome owns the top band — the room
+// rail stands down on their frames (chrome stops stacking on chrome).
+const RAIL_YIELD_TYPES = new Set([
+  'magChips', 'takeaways', 'commentPrompt',
+  'credibilityChips', 'bigText', 'stampCard', 'quoteCard',
+]);
+
+function computeGroups(tl: Timeline): Group[] {  const groups: Group[] = [];
   // 100-JUDGE PANEL / Phase 4 item 1 — HARD 12-SECOND SCENE CAPS (report
   // §6 Phase 4, p.18: "Split any group over 12s at its natural sentence
   // seam (the reframe machinery already exists; the timeline builder
@@ -178,6 +184,22 @@ function computeGroups(tl: Timeline): Group[] {
         for (const s of beat.sentences.slice(1)) {
           seams.push(s.startMs);
         }
+        // U6 (visual review — F6): a SENTENCE longer than the cap gets a
+        // MID-SENTENCE seam at its exact midpoint. The atomicity rule kept
+        // the 21s sentence whole — and the greedy's keep-whole fallback
+        // then extended the group to the run's END (27.8s on one staging,
+        // the film's worst static window). The VO is never re-cut (audio
+        // untouched — the constraint is same length/language); the image
+        // alone reframes at the midpoint: the group clock resets, the
+        // camera/exits/bokeh machinery re-enters, and the scene clock
+        // (sceneT) keeps the presenter's blocking continuous. A visible
+        // change every ≤ ~10.5s — the retention cadence the cap exists
+        // for — without touching a single audio clip.
+        for (const s of beat.sentences) {
+          if (s.audioDurMs > capOf) {
+            seams.push(s.startMs + Math.round(s.audioDurMs / 2));
+          }
+        }
       }
     }
     // pass 2 — greedy pack: for the current group start, take the FARTHEST
@@ -207,12 +229,19 @@ function computeGroups(tl: Timeline): Group[] {
         gTo = runEnd; // the whole tail fits
       }
       if (gTo <= gFrom) {
-        // no seam fits — a single >cap sentence span: keep it WHOLE (a
-        // sentence is the atomic rhythm unit; the report caps groups,
-        // not sentences) — progress is guaranteed because the next
-        // iteration's seam scan starts after gFrom, and runEnd always
-        // terminates the loop when the tail fits
-        gTo = runEnd;
+        // U6 (F6 — THE ATOMICITY RULE, FIXED): a single >cap sentence span
+        // used to keep the WHOLE RUN ("gTo = runEnd") — the 43s splitNumbers
+        // run rendered as ONE group and the cap never fired on it. A group
+        // now always closes at the NEXT seam (at least one seam per group —
+        // the comment always promised this; the code kept the run whole).
+        const nextSeam = seams.find((c) => c > gFrom);
+        gTo = nextSeam !== undefined ? nextSeam : runEnd;
+      }
+      // U6: no flash groups — a sub-3s group extends to the farthest seam
+      // within a 1.35× budget (a 1.9s camera flash is its own swipe risk).
+      if (gTo - gFrom < 3000) {
+        const stretch = seams.filter((c) => c > gTo && c - gFrom <= capOf * 1.35);
+        if (stretch.length) gTo = stretch[stretch.length - 1];
       }
       groups.push({ startMs: gFrom, endMs: gTo, beatIdx: i });
       gFrom = gTo;
@@ -1139,7 +1168,11 @@ export function drawFrame(
         const ci = tl.chapters.findIndex((c) => t >= c.startMs && t < c.endMs);
         return ci > 0 && t - tl.chapters[ci].startMs < 5000 && !tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
       })();
-      if (!railLabelLive) drawRoomRail(ctx, 1920, 1080, rf, opts.channelName);
+      // U13 (F13 — THE CHROME DIET): scenes whose OWN chrome owns the top
+      // band (kicker chips, statement typography, the comment prompt) stand
+      // the room rail down — fixed layers stop stacking on one frame. The
+      // rail returns on every other beat.
+      if (!railLabelLive && !RAIL_YIELD_TYPES.has(String(beat.beat.scene.type))) drawRoomRail(ctx, 1920, 1080, rf, opts.channelName);
       // P2 U12 (ONE DESIGNED ROOM PER CHAPTER FAMILY): the wall object, the
       // horizon prop and the desk surface — the fundSplit grade — land right
       // after the rail, same screen-space call site, same fixed relationship

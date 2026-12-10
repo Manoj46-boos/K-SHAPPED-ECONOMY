@@ -131,7 +131,21 @@ function armIk(sx, sy, tx, ty, lenU, lenL, bend) {
     const base = Math.atan2(dx, dy);
     const cosA = Math.max(-1, Math.min(1, (lenU * lenU + d * d - lenL * lenL) / (2 * lenU * d)));
     const A = Math.acos(cosA);
-    const aU = base + bend * A;
+    // U8 (visual review — THE CONTACT-SOLVE ELBOW BIAS): the default hint
+    // (+1) solved the takeaways palm at rig 2.0 with the elbow UP across the
+    // chest — the "chicken wing" whose palm landed at the hip. When the
+    // caller did NOT tune the bend (null), the elbow side now follows
+    // GEOMETRY: for a target below the shoulder the elbow picks the LOWER
+    // solution (a human reach), for a target at/above it picks the higher
+    // one. Explicitly tuned bends (the cold open's fist, bend:1) are
+    // untouched — every certified verb keeps its solved side.
+    let useBend = bend;
+    if (useBend === null) {
+        const e1y = sy + Math.cos(base + A) * lenU;
+        const e2y = sy + Math.cos(base - A) * lenU;
+        useBend = ty > sy ? (e1y > e2y ? 1 : -1) : (e1y < e2y ? 1 : -1);
+    }
+    const aU = base + useBend * A;
     const ex = sx + Math.sin(aU) * lenU;
     const ey = sy + Math.cos(aU) * lenU;
     const aL = Math.atan2(tx - ex, ty - ey);
@@ -738,6 +752,30 @@ function rrSub(ctx, x, y, w, h, r) {
     ctx.arcTo(x, y, x + w, y, rr); // top-left corner
     ctx.closePath();
 }
+/**
+ * U7 (F7 — HANDS AT MID RIGS): the knuckle breaks were punched HOLES in
+ * the ivory mass at every rig ≥1.0 — at working rigs (1.4-2.0) the gaps
+ * read as white slits in a boxing glove. Two-tier treatment: hero rigs
+ * (≥2.0) keep the real punched separation (the drawn-character read at
+ * close-up); mid rigs draw INK NOTCHES on the ivory — the same finger
+ * language, without the glove read. `fys` are the break rows in hand-local
+ * units; (x0..x1) the notch span.
+ */
+function fingerNotches(ctx, ox, oy, ang, s, col, fys, x0, x1) {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(ang);
+    ctx.strokeStyle = (0, theme_1.rgba)(col, 0.55);
+    ctx.lineWidth = Math.max(1.6, s * 0.06);
+    ctx.lineCap = 'round';
+    for (const fy of fys) {
+        ctx.beginPath();
+        ctx.moveTo(x0 * s, fy * s);
+        ctx.lineTo(x1 * s, fy * s);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
 // exported for tools/pose-sheet.mjs — the character model-sheet renderer
 // R3 (F47 — GLYPH CROSSFADE): the public glyph entry. When a pose blend
 // changes the hand key, blendPose carries the outgoing glyph + a 1→0 mix;
@@ -852,7 +890,10 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         // break bars only drew from rig 1.25 - every mid-rig hand shipped as
         // a plain mitten. The breaks floor at rig 1.0, one glyph language at
         // every scale the film stages.
-        if (rigScale >= 1.0) {
+        // U7 (F7): the punched holes now ship ONLY at hero rigs (≥2.0) where
+        // the gaps read as drawn separation; mid rigs get the ink-notch
+        // treatment after the fill (the helper below) — no more glove slits.
+        if (rigScale >= 2.0) {
             // P1 U2: the knuckle breaks floor into the audit's readable band —
             // the old s*0.13 bars were 2.3px at rig 1.5 (invisible: the mitt).
             for (const fy of [-0.32, -0.115, 0.09, 0.295]) {
@@ -888,6 +929,11 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         ctx.lineWidth = Math.max(2.4, s * 0.16);
         ctx.lineJoin = 'round';
         ctx.stroke();
+        // U7 (F7): mid-rig knuckle notches (ink on ivory) — the tier under the
+        // hero-rig holes.
+        if (rigScale >= 1.0 && rigScale < 2.0) {
+            fingerNotches(ctx, x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1, a, s, col, [-0.32, -0.115, 0.09, 0.295], 0.05, 0.51);
+        }
         // the thumb bar across the fist — the closed-hand read
         taper(ctx, x + Math.sin(a) * s * 0.06, y + Math.cos(a) * s * 0.06, x + Math.sin(a + 1.15) * s * 0.52, y + Math.cos(a + 1.15) * s * 0.52, s * 0.28, s * 0.15, col);
         return;
@@ -936,7 +982,7 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         ctx.rotate(a);
         ctx.beginPath();
         (0, theme_1.roundRect)(ctx, -s * 0.62, -s * 0.44, s * 0.84, s * 0.9, s * 0.4);
-        if (rigScale >= 1.25) {
+        if (rigScale >= 2.0) {
             for (const fy of [-0.33, -0.15, 0.03]) {
                 rrSub(ctx, s * 0.02, fy * s, s * 0.44, s * 0.13, s * 0.055);
             }
@@ -966,6 +1012,10 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         ctx.lineWidth = Math.max(2.4, s * 0.16);
         ctx.lineJoin = 'round';
         ctx.stroke();
+        // U7 (F7): the point palm's mid-rig notches (ink on ivory).
+        if (rigScale >= 1.25 && rigScale < 2.0) {
+            fingerNotches(ctx, x + Math.sin(a) * s * 0.36, y + Math.cos(a) * s * 0.36, a, s, col, [-0.33, -0.15, 0.03], 0.02, 0.46);
+        }
         return;
     }
     // ── 100-JUDGE VISUAL AUDIT (Phase 1) — THE OPEN PALM ──
@@ -1069,7 +1119,7 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         ctx.fillStyle = theme_1.PALETTE.white;
         ctx.beginPath();
         (0, theme_1.roundRect)(ctx, -s * 0.4, -s * 0.34, s * 0.62, s * 0.7, s * 0.26);
-        if (rigScale >= 1.25) {
+        if (rigScale >= 2.0) {
             for (const fy of [-0.2, -0.02, 0.16]) {
                 rrSub(ctx, s * 0.02, fy * s, s * 0.4, s * 0.13, s * 0.05);
             }
@@ -1079,6 +1129,10 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         ctx.lineWidth = Math.max(2.4, s * 0.16);
         ctx.lineJoin = 'round';
         ctx.stroke();
+        // U7 (F7): mid-rig notches on the pinch/palm mass (no punched slits).
+        if (rigScale >= 1.25 && rigScale < 2.0) {
+            fingerNotches(ctx, x + Math.sin(fa) * s * 0.08, y + Math.cos(fa) * s * 0.08, fa, s, col, [-0.2, -0.02, 0.16], 0.02, 0.42);
+        }
         ctx.restore();
         // the index — curls from the mass to the pinch point (1.0s out)
         taper(ctx, x + Math.sin(fa) * s * 0.18, y + Math.cos(fa) * s * 0.18, x + Math.sin(fa) * s * 0.86, y + Math.cos(fa) * s * 0.86, s * 0.22, s * 0.13, col);
@@ -2038,12 +2092,18 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         if (!prof && !worker) {
             ctx.fillStyle = OUTFIT.vest;
             ctx.beginPath();
-            ctx.moveTo(rX(0.35, wW * 0.94), rY(0.35, wW * 0.94));
-            ctx.quadraticCurveTo(rX(0.62, wW * 0.99), rY(0.62, wW * 0.99), rX(0.75, wC * 0.90), rY(0.75, wC * 0.90));
+            // U7 (F7 — THE MIDRIFF BAND): the vest started at the 0.35 chest
+            // rail, leaving the tee's ivory band visible between the vest hem
+            // and the trouser line — at hero rigs it read as a bare midriff /
+            // crop-top. The vest now owns the FULL torso (0.05..0.98): the tee
+            // shows only at the deep-V notch, and the silhouette's dark-mass
+            // base reads continuously into the trousers.
+            ctx.moveTo(rX(0.05, wW * 0.96), rY(0.05, wW * 0.96));
+            ctx.quadraticCurveTo(rX(0.5, wW * 0.99), rY(0.5, wW * 0.99), rX(0.75, wC * 0.90), rY(0.75, wC * 0.90));
             ctx.quadraticCurveTo(rX(0.90, wC * 0.88), rY(0.90, wC * 0.88), rX(0.98, wS * 0.86), rY(0.98, wS * 0.86));
             ctx.lineTo(lX(0.98, wS * 0.86), lY(0.98, wS * 0.86));
             ctx.quadraticCurveTo(lX(0.90, wC * 0.88), lY(0.90, wC * 0.88), lX(0.75, wC * 0.90), lY(0.75, wC * 0.90));
-            ctx.quadraticCurveTo(lX(0.62, wW * 0.99), lY(0.62, wW * 0.99), lX(0.35, wW * 0.94), lY(0.35, wW * 0.94));
+            ctx.quadraticCurveTo(lX(0.5, wW * 0.99), lY(0.5, wW * 0.99), lX(0.05, wW * 0.96), lY(0.05, wW * 0.96));
             ctx.closePath();
             ctx.fill();
             ctx.strokeStyle = ink;
@@ -2289,7 +2349,7 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
             tLx2 = shX2 + (dxA / dA) * pulled;
             tLy2 = shY2 + (dyA / dA) * pulled;
         }
-        const ik = armIk(shX2, shY2, tLx2, tLy2, U_ARM, L_ARM, r.contact.bend ?? 1);
+        const ik = armIk(shX2, shY2, tLx2, tLy2, U_ARM, L_ARM, r.contact.bend ?? null);
         // Fix 5.7 (chartTwin — THE HAND ARRIVES WITH THE PEN): a contact that
         // switches on mid-scene must not teleport the arm — the hard-swap read
         // as a glitch is the exact defect the reaction-envelope round retired.
@@ -2424,7 +2484,7 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
                 wx = shXp + ((tLxp - shXp) / dA) * pulled;
                 wy = shYp + ((tLyp - shYp) / dA) * pulled;
             }
-            const ikP = armIk(shXp, shYp, wx, wy, U_ARM, L_ARM, pt.bend ?? 1);
+            const ikP = armIk(shXp, shYp, wx, wy, U_ARM, L_ARM, pt.bend ?? null);
             // R3 (F46): enforce mode blends the boundary solve in over the
             // easeAt clock (the same grammar contact.easeAt uses) instead of
             // snapping the arm to the boundary pose in one frame.
@@ -2478,7 +2538,12 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // gate. Drawn before the near arm so the arm drapes over the strap, the
     // way a worn bag hangs. Rig-space, scrub-safe: a pure function of the
     // pose's own anchors (hip, neck) and the breathing cycle.
-    if (r.satchel && scale >= 0.9) {
+    // U7 (F7 — A WORN BAG, ONLY WHERE IT READS): the rig gate rises 0.9 →
+    // 1.75 — below hero rigs the bag was a 50px pale blob clutched to the
+    // chest (the "white purse" read on every side staging), and the strap
+    // vanished under the near arm. At hero rigs it moves to the FAR hip so
+    // it never plates the near-hand contact verb.
+    if (r.satchel && scale >= 1.75) {
         (0, scene_props_1.notePropDraw)('satchel');
         // A3 (market review, defect A3 — A WORN BAG, NEVER A STICKER): the old
         // satchel read as a floating card — a 4.5-root strap lost under the near
@@ -2489,7 +2554,7 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // ON the bag. Rig-gated at 0.9 — below it the bag is noise, and noise
         // is retired.
         const bagW = 50, bagH = 40;
-        const bagX = hipRX + 24, bagY = pelvisY + 30 + Math.sin(t / 2400 + seed * 3.1) * 1.2;
+        const bagX = hipLX - 24, bagY = pelvisY + 30 + Math.sin(t / 2400 + seed * 3.1) * 1.2; // U7: far hip — the near-hand verb stays clear
         // the strap: far shoulder to the bag's top edge — under-shadow stroke
         // then the strap itself (the depth the old single taper lacked)
         taper(ctx, neckX - 5, neckY + 8, bagX - bagW * 0.3, bagY - bagH * 0.42, 10.5, 6.5, theme_1.PALETTE.shadow);

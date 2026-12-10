@@ -10,6 +10,7 @@ import { eventClock } from './beat-events';
 import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, setRoomLook, roomInk, LAB_PLATE , mixHex } from './theme';
 import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
 import { SceneCtx } from './scene-context';
+import { SCRIPT } from './script-data'; // U4: the gauge rung ladder reads the script's own beat list
 import { REACTIONS, reactionAt, reactionStart } from './scene-context';
 import { pivotTakeStart } from './pivots';
 import { lineChart, lineChartYBounds, pieChart, barRow, dotGrid, gauge, statCard, sourceTag, sceneTitle, wrapText, chartDebug, journeyChipFmt } from './charts';
@@ -27,6 +28,11 @@ import { scaleForFigureArea, registerHeroObject } from './composition';
 
 // v10 (panel COLOR-2): bg() takes an optional PLATE tone — data scenes sit on
 // a soft tinted plate instead of raw white.
+// U4 (F5): the recession gauge's rung ladder — the recessionGauge beats in
+// script order. The dial springs from the PREVIOUS rung to the current
+// beat's gaugeTo (matched by beat-object identity), so the instrument
+// never re-zeros between beats.
+const GAUGE_RUN = SCRIPT.flatMap((ch) => ch.beats).filter((b) => b.scene.type === 'recessionGauge');
 // P1-2 (report §12.2): the plate is no longer optional — EVERY scene sits in
 // a room. Callers that hand-picked a tone keep it; the rest inherit the
 // chapter's tone (the color journey), so the whole film carries a field.
@@ -737,25 +743,9 @@ export function chartJourneyScene(g: SceneCtx): void {
   // the title and the plot (swatch 251, text 265), the plot drops 18px to
   // make room, and the band registers with the guard so the next legend
   // regression fails the sweep instead of shipping.
-  if (series.length > 1) {
-    series.forEach((sr, i) => {
-      const lx = chartX + i * 560;
-      const ap = clamp01((t - 300 - i * 200) / 500);
-      if (ap <= 0) return;
-      ctx.save();
-      ctx.globalAlpha = ap;
-      ctx.fillStyle = TONE(sr.tone).main;
-      roundRect(ctx, lx, chartY + 26, 46, 12, 6);
-      ctx.fill();
-      setFont(ctx, 34, 600);
-      ctx.fillStyle = PALETTE.inkSoft;
-      ctx.textAlign = 'left';
-      registerRect(`journey:legend${i}`, lx, chartY + 14, 60 + ctx.measureText(sr.name).width, 44);
-      registerText(`journey:legendTxt${i}`, lx, chartY + 14, 60 + ctx.measureText(sr.name).width, 44);
-      ctx.fillText(sr.name, lx + 60, chartY + 40);
-      ctx.restore();
-    });
-  }
+  // U2 (F2 — THE LEGEND INSIDE THE CARD): moved to AFTER the lineChart call
+  // (round 2: the card plate painted OVER a pre-chart legend). The block
+  // now draws on top of the card, inside its top-right head band.
 
   // B18: the walker's CURRENT x — the same walkIn the presenter draw runs
   // below, computed early (walkIn is a pure function) so the annotation
@@ -883,7 +873,55 @@ export function chartJourneyScene(g: SceneCtx): void {
   // the report's two layouts; the white is never an empty field again.
   // 26px text (the U13 floor is 22), measured plates, registered.
   {
-    const pts0 = series[0].points;
+    // U2 (F2 — THE LEGEND INSIDE THE CARD): drawn AFTER the lineChart call so
+  // the card plate never paints over it. Placement: the card's top-right
+  // head band — below the title band (ends y 246), above the annotation
+  // pills (clamp ≥300), right-aligned to the card's right edge; labels
+  // shorten to the segment before '·' and floor at 26px. It can never
+  // touch the title again because nothing shares its band.
+  if (series.length > 1) {
+    ctx.save();
+    let lxR = chartX + chartW - 24;
+    const legendEntries = series.slice().reverse().map((sr) => {
+      let short = String(sr.name).split(' \u00b7 ')[0];
+      if (short.length > 24) short = short.slice(0, 23).trimEnd() + '\u2026';
+      setFont(ctx, 26, 600);
+      return { sr, short, w: 40 + 14 + ctx.measureText(short).width };
+    });
+    legendEntries.forEach(({ sr, short, w }) => {
+      const ap = clamp01((t - 300) / 500);
+      if (ap <= 0) return;
+      const lx = lxR - w;
+      ctx.save();
+      ctx.globalAlpha = ap;
+      ctx.fillStyle = TONE(sr.tone).main;
+      roundRect(ctx, lx, 272, 40, 11, 5.5);
+      ctx.fill();
+      setFont(ctx, 26, 600);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.textAlign = 'left';
+      registerRect(`journey:legend${sr.name.slice(0, 12)}`, lx, 264, w, 36);
+      registerText(`journey:legendTxt${sr.name.slice(0, 12)}`, lx, 264, w, 36);
+      ctx.fillText(short, lx + 54, 288);
+      ctx.restore();
+      lxR = lx - 30;
+    });
+    ctx.restore();
+  }
+  // U2 (visual review — F2/U2): the chips speak the STORY series — the
+    // one whose range carries the beat's movement — never blindly series[0].
+    // On c7-debtk the flat prime line printed "low 0% vs base" while the
+    // coral +17% subprime line was the entire story; on monotonic series
+    // "low 80" and "now 80" printed the SAME number twice. Both die here:
+    // story-series routing + duplicate suppression.
+    const ptsAll = series.map((sr) => sr.points);
+    const storyIdx = ptsAll.reduce((best, pts, i) => {
+      const range = Math.max(...pts.map((p) => p[1])) - Math.min(...pts.map((p) => p[1]));
+      const bestPts = ptsAll[best];
+      const bestRange = Math.max(...bestPts.map((p) => p[1])) - Math.min(...bestPts.map((p) => p[1]));
+      return range > bestRange ? i : best;
+    }, 0);
+    const pts0 = ptsAll[storyIdx];
     if (pts0 && pts0.length >= 3) {
       const peak = pts0.reduce((a, b) => (b[1] > a[1] ? b : a), pts0[0]);
       const low = pts0.reduce((a, b) => (b[1] < a[1] ? b : a), pts0[0]);
@@ -896,11 +934,24 @@ export function chartJourneyScene(g: SceneCtx): void {
       const fmt = (v: number): string => journeyChipFmt(v, s.yFormat as string | undefined);
       const colX = 1190;
       const colW = 236;
-      const chipsJ: Array<{ y: number; txt: string; tone: string; when: number }> = [
-        { y: 336, txt: `peak ${fmt(peak[1])}`, tone: 'up', when: 1500 },
-        { y: 404, txt: `low ${fmt(low[1])}`, tone: 'down', when: 3100 },
-        { y: 472, txt: `now ${fmt(last[1])}`, tone: 'gold', when: 4700 },
+      // U2: build the column, then drop any chip whose value duplicates its
+      // neighbour (peak == now on a rising series, low == now on a spent
+      // trough) — three labels for one fact trained the viewer that
+      // on-screen text is noise.
+      const chipsAll: Array<{ y: number; txt: string; tone: string; when: number; v: number }> = [
+        { y: 336, txt: `peak ${fmt(peak[1])}`, tone: 'up', when: 1500, v: peak[1] },
+        { y: 404, txt: `low ${fmt(low[1])}`, tone: 'down', when: 3100, v: low[1] },
+        { y: 472, txt: `now ${fmt(last[1])}`, tone: 'gold', when: 4700, v: last[1] },
       ];
+      // U2 round 2 (reviewer): drop 'now' when its value equals the peak OR
+      // the low (a rising series' peak IS the now; a spent trough's low IS
+      // the now) — and drop 'peak' when it equals the low. Three labels for
+      // one fact trained the viewer that on-screen text is noise.
+      const chipsJ = chipsAll.filter((c) => {
+        if (c.txt.startsWith('now') && (fmt(last[1]) === fmt(peak[1]) || fmt(last[1]) === fmt(low[1]))) return false;
+        if (c.txt.startsWith('peak') && fmt(peak[1]) === fmt(low[1])) return false;
+        return true;
+      });
       // U7 (market review Table 5 — ONE PLACEMENT SYSTEM): the peak/low/now
       // column was hand-pinned and drew OVER the chart's own annotation
       // pills (the c4-cb 'multi-year low' pill plated straight through the
@@ -1197,6 +1248,10 @@ export function chartJourneyScene(g: SceneCtx): void {
     // carries BOTH ids, computed from the same constants the draw uses.
     declareHostContact('lineChart:plot@330', 'lineChart:xLabels');
     declareHostContact(`lineChart:plot@${Math.round(chartX + 150)}`, 'lineChart:xLabels');
+    // U2 follow-up (guard sweep): the axis labels wrap to a second row on
+    // wide-label charts — the walker standing on the axis legitimately
+    // overlaps it (the same declared contact as row 1).
+    declareHostContact('lineChart:xLabelsRow2');
     // the chip row (when the beat carries one) sits at the walkway — the
     // figure's feet land on its plate edge; the ids are deterministic from
     // the chip text (theme.chip's own registration).
@@ -1335,6 +1390,39 @@ export function chartJourneyScene(g: SceneCtx): void {
       ctx.fill();
       ctx.restore();
     }
+    // U11 (F12 — THE WALKER'S VERB ROTATES): one parked verb per journey
+    // composition — A grips the line's endpoint, B (desk) POINTS the run's
+    // peak from behind the desk, C (stool) grips the endpoint beside the
+    // planted flag. Every journey beat ends in the family's staging, not
+    // the same body pose; when the grip cone is closed (a high line) the
+    // walker POINTS the endpoint instead of hovering.
+    let pointJ: { x: number; y: number; w: number; h: number; hand: 'point' } | undefined;
+    if (phaseJ === undefined && flagYJ > 0) {
+      const verbJ = compJ === 1 ? 'point-peak' : 'grip';
+      if (verbJ === 'point-peak') {
+        let sIdxJ = 0, sRangeJ = -1;
+        series.forEach((sr, si) => {
+          const vs = sr.points.map((p) => p[1]);
+          const rg = Math.max(...vs) - Math.min(...vs);
+          if (rg > sRangeJ) { sRangeJ = rg; sIdxJ = si; }
+        });
+        const ptsS = series[sIdxJ].points;
+        const peakPt = ptsS.reduce((a, b) => (b[1] > a[1] ? b : a), ptsS[0]);
+        const lastXJ2 = ptsS[ptsS.length - 1][0] || 1;
+        let yMinJ2 = Infinity, yMaxJ2 = -Infinity;
+        for (const sr of series) for (const [, v] of sr.points) { if (v < yMinJ2) yMinJ2 = v; if (v > yMaxJ2) yMaxJ2 = v; }
+        const bandJ2 = s.band as { from: number; to: number } | undefined;
+        if (bandJ2) { yMinJ2 = Math.min(yMinJ2, bandJ2.from); yMaxJ2 = Math.max(yMaxJ2, bandJ2.to); }
+        const padJ2 = (yMaxJ2 - yMinJ2) * 0.18 || 1;
+        yMinJ2 -= padJ2; yMaxJ2 += padJ2;
+        const plotYJ2 = chartY + (series.length > 1 ? 66 : 0);
+        const peakXJ = chartX + 150 + (peakPt[0] / lastXJ2) * (chartW - 150);
+        const peakYJ = plotYJ2 + chartH - ((peakPt[1] - yMinJ2) / (yMaxJ2 - yMinJ2)) * chartH;
+        pointJ = { x: peakXJ - 14, y: peakYJ - 14, w: 28, h: 28, hand: 'point' };
+      } else if (!gripJ) {
+        pointJ = { x: flagXJ - 14, y: flagYJ - 14, w: 28, h: 28, hand: 'point' };
+      }
+    }
     drawStickmanV2(ctx, hxJ, floorY - stoolJ, walkerRigJ, t, { // A1: the walker joins the presence band (U8: parked at the 1.3 tier)
       pose: poseJ,
       alpha: 0.85 + 0.15 * clamp01(g.sceneT / 180),
@@ -1348,7 +1436,10 @@ export function chartJourneyScene(g: SceneCtx): void {
       armSmear: g.speaking ? accentPulse(g.beatT, g.wordTimes, g.wordTexts) : 0,
       parallax: false,
       // B7 RE-SPEC: the planted grip — the near hand fists the line.
+      // U11: composition B points the peak instead; a closed grip cone
+      // yields the endpoint point.
       contact: gripJ,
+      pointAt: pointJ,
     }, 25);
     // U12: the ENDPOINT FLAG - drawn AFTER the walker so his park never
     // plates it. The pole rises from the primary series' endpoint, the
@@ -1514,11 +1605,12 @@ export function pieChartScene(g: SceneCtx): void {
   // 'left' — he stands left of centre but his content is further left).
   hostSmall(g, hxPie, 'pointL', 6, hyPie, heroRig(t, 1.9, 4200, 2.3), 0, 'aha', 1.4, 1, true, 0.4,
     undefined, undefined, { x: pieTouch.x, y: pieTouch.y, hand: 'palm' }, 'left', undefined,
-    resolveProp('pieChart', 'holdCard', true) ? 'holdCard' : undefined,
-    // R3 (F53): the held card carries the beat's OWN reading — the grey
-    // squiggle placeholder (the "unfinished UI" read at feed scale) is
-    // retired here too.
-    { value: String(s.centerBig || '38%'), label: s.donut ? 'top decile' : 'top 10' });
+    // U1 (F1): the held card retired — the palm ON the pulled wedge is the
+    // contact verb, and the donut's own center value + legend are the
+    // readouts. The white mini card used to ship ON the donut's top-right
+    // ring (a sticker on the data it annotated).
+    undefined,
+    undefined);
   sourceTag(ctx, W, s.source as string, H - 60);
 }
 
@@ -1990,7 +2082,12 @@ export function barsCompareScene(g: SceneCtx): void {
   // carried number retires here — the fist ON the bar cap is the stronger
   // contact verb, and the carried-number upgrade stays on the bigText /
   // fundSplit / gasPump beats.
-  hostSmall(g, 232, 'present', 13, H * 0.66, heroRig(t, 1.9, 4800, 2.35), 0, 'aha', 1.4, 1, true, 0.4,
+  // U1 (F1): the hero rig caps at 1.55 — at 2.35 the body core reached
+  // x≈364 and plated the row-label column's left edge ('S&P 500' behind
+  // his torso). At 1.55 the core ends at 319, 21px clear of the labels,
+  // the fist still solves onto the row plate (132px ≤ 174 reach), and the
+  // figure holds 37% of frame height — far above the subject floor.
+  hostSmall(g, 232, 'present', 13, H * 0.66, heroRig(t, 1.9, 4800, 1.55), 0, 'aha', 1.4, 1, true, 0.4,
     undefined, undefined, { x: 366, y: 458, hand: 'fist' as const }, 'right');
 }
 
@@ -3025,19 +3122,33 @@ export function recessionGaugeScene(g: SceneCtx): void {
   // a number the narration doesn't state.
   const nHash = hashStr(String(g.sentenceId ?? 'gauge'));
   const needleBias = ((nHash - 0.5) * 0.16) * easeOutCubic(clamp01((g.sentenceT ?? 1e9) / 900));
+  // U4 (F5 — THE INSTRUMENT NEVER FORGETS): the dial keyed its spring to
+  // the BEAT clock, so each of the five beats re-zeroed the needle and the
+  // readout — the dial visibly "forgot" the previous reading mid-argument.
+  // The value now springs from the PREVIOUS rung to this beat's rung on
+  // the beat's own clock (deterministic: the rung ladder is the script's
+  // own beat list, matched by object identity), and `p` passes settled so
+  // gauge()'s internal spring never re-zeros. Same targets, one
+  // continuous instrument.
+  const gIdx = GAUGE_RUN.indexOf(g.beat);
+  const gTo = (s.gaugeTo as number) || 48;
+  const gFrom = gIdx > 0 ? ((GAUGE_RUN[gIdx - 1].scene.gaugeTo as number) || gTo) : gTo;
+  const gSpring = springTo(0, 1, Math.min(Math.max(t - 1200, 0), 900), 60, 7.5);
+  const gValue = gFrom + (gTo - gFrom) * clamp01(gSpring);
   gauge(ctx, {
     // PHASE-0 VISUAL AUDIT (frame evidence BEFORE_fix4): the dial sat at
     // W*0.74 and the presenter at x 1770 — the "100%" end label (centered
     // cx+r+58 ≈ 1719) landed INSIDE the host torso band (1705-1835): the
-    // frame read "–100" with the "%" plated by his body. The dial moves to
+    // frame read "–100" with "%" plated. The dial moves to
     // its own column (W*0.70): the 100% label now clears the host torso by
     // ~28px and the arm corridor passes above the whole label band. The
     // coin chip below tracks the same constant.
     cx: W * 0.68, cy: H * 0.52, r: 225, // U-11 round-2: '100%'/'75%' arc labels clear the presenter
-    value: (s.gaugeTo as number) || 48,
+    value: gValue,
     needleBias,
     grabAt: 3000, // U12: the host grabs the needle - it resists (spring wobble)
-    p: clamp01((t - 1200) / 600), // B18: the hero needle lands at 1.8s
+    endLabelInside: true, // U4 round 2: the 100% label tucks inside the face — the operator lane plates nothing
+    p: 1, // U4: the dial's own spring is retired — the rung spring above owns the motion
     t,
     label: 'Zandi\u2019s model', // PHASE 2: short dial name — the qualifier lives in the VO
   });
@@ -3232,17 +3343,23 @@ export function recessionGaugeScene(g: SceneCtx): void {
     // M/U6 GUARD ARBITRATION: 1745 → 1712 — the stouter U6 envelope
     // crossed the frame edge by 13-25px under the guard camera at this
     // staging; the palm target is unchanged (the reach covers it).
-    drawStickmanV2(ctx, Math.min(1768, W - 180), H * 0.63, heroRig(t, subjectRig, 5200, 2.3), t,
+    // U4 (F5 — THE OPERATOR LANE): the hero rig (up to 2.3) put the solved
+    // palm 338px past REACH — the root dragged, the arm stretched across
+    // the 75–100% arc and the held card floated over the dial face. The
+    // operator re-stages at the dial's lower-right rim: fixed 1.45 rig,
+    // ground 0.70, palm ON the rim at (1520, 620) — reachable (150px ≤
+    // 162 reach), below the '75%' label band, clear of '100%'. The held
+    // card retires: the DIAL is the readout (the same rule U4 applies to
+    // the chip class everywhere — no mini card ever floats over its own
+    // hero object).
+    drawStickmanV2(ctx, 1600, H * 0.70, 1.45, t,
       {
         pose,
         // PHASE 3: participant grammar — the beat's hero is the dial system
         // (registered below); the host presents it.
         alpha: 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180),
         look: -0.8, scarf: true, talk, hostBody: true, satchel: resolveProp(g.beat.scene.type, 'satchel', true),
-        prop: resolveProp('recessionGauge', 'holdCard', true) ? 'holdCard' : undefined, // U12: the stat card rides with him
-        // R3 (F53): the carried card shows the LIVE dial reading — the grey
-        // squiggle placeholder is retired (the last sub-floor holdCard).
-        holdCardData: { value: ((s.gaugeTo as number) || 48) + '%', label: 'recession odds' },
+        // U4: prop/holdCardData retired — the dial is the readout.
         // The host rides the GAUGE's own plane (parallax off): a hand
         // resting on an instrument must not drift off it under the camera —
         // the same plane rule the fundSplit host established for the 493
@@ -3266,15 +3383,16 @@ export function recessionGaugeScene(g: SceneCtx): void {
         // unchanged (~126 scene px from the shoulder); the 48% needle
         // (x ≈ 1345) stays far left of the palm.
         // B16 FIX (VISUAL MARKET REVIEW - THE HAND ON THE LABEL): the
-        // palm parked ON the '100%' axis label's box. The contact moves up
-        // the rim (-30°): still the high-odds arc, ~115px clear of the
-        // label's glyphs, inside the arm envelope at this rig.
-        contact: { x: 1490, y: 490, hand: 'palm' }, // rim touch below the 75%/100% label zone (round-3 clearance)
+        // palm parked ON the '100%' axis label's box. U4 re-solves it to
+        // the rim's lower-right (1530, 630) — just past the arc's end,
+        // clear of both label glyph bands, inside reach at the fixed
+        // 1.45 rig (155px ≤ 162).
+        contact: { x: 1530, y: 630, hand: 'palm' }, // rim touch below the 75%/100% label zone (U4)
       }, 29);
     // PHASE 1 SCALE LAW: the gauge host registers as a subject — his palm
     // ON the dial's ring is the declared contact verb. PHASE 3: the rig
     // rides the occupancy raise above (the registry must match the draw).
-    registerFigure(g.beat.scene.type, 'gauge-host', 'subject', subjectRig, g.H, true);
+    registerFigure(g.beat.scene.type, 'gauge-host', 'subject', 1.45, g.H, true);
   }
   sourceTag(ctx, W, s.source as string, H - 60);
 }
@@ -4257,15 +4375,16 @@ export function statCardsScene(g: SceneCtx): void {
   // 1452/1.5 — the premium band; body core (1452±117) keeps 5px more
   // clearance off the hero card's registered right edge 1330, feet still
   // clear of the chip row; palm target (1338, 470) holds. Guard re-arbitrates.
-  hostSmall(g, 1490, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 2.45), 0, 'aha', 1.4, 1, true, 0.4,
+  // U1 (F1): the hero rig caps at 1.6 and the held card retires — at 2.45
+  // the palm target sat 295px past reach (the root dragged ~96px left and
+  // the white mini card shipped ON the hero card's border, plating its
+  // 'all-time high' chip zone). At 1.6 the palm solves true (177px ≤ 179
+  // reach), the body core clears the card's registered edge, and the hero
+  // card's own $18.8T numeral is the readout.
+  hostSmall(g, 1490, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 1.6), 0, 'aha', 1.4, 1, true, 0.4,
     undefined, undefined, { x: 1338, y: 470, hand: 'palm' }, 'left', true,
-    // P2 (Verdict report — HOLD THE NUMBERS): the host grips the hero
-    // card's edge — the ledger-resolved holdCard prop rides the near hand.
-    resolveProp('statCards', 'holdCard', true) ? 'holdCard' : undefined,
-    // A3 (market review, defect A3): the held card carries the beat's OWN
-    // hero stat — value + label rendered in the card, the grey placeholder
-    // retired. A card the host holds is a card the viewer can read.
-    { value: String(hero.big ?? ''), label: String(hero.tag || hero.label || '') });
+    undefined,
+    undefined);
 }
 
 // ── ownerWorker scene ────────────────────────────────────────────────────────

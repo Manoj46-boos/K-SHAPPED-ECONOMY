@@ -308,7 +308,12 @@ function bigTextScene(g) {
         // the body's ivory) so every count host inherits it.
         // S1 (upgrade pack): the statement host carries the beat's own number —
         // "7 of 500" rides IN his hand at the film's loudest frame.
-        (0, stickman_v2_1.drawStickmanV2)(ctx, 1310, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1160, y: 632, hand: 'palm' }, prop: 'holdCard', holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
+        // U1 (F1): x 1310 → 1420 — at 1310 the figure's left edge sat inside
+        // the statement's second line ("…HUNDRED" plated by his head as he
+        // arrived). At 1420 the envelope clears the text column; the held
+        // card (his contact verb) rides along, and the reach-less palm solve
+        // retires with it (the card IS the verb here).
+        (0, stickman_v2_1.drawStickmanV2)(ctx, 1420, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, prop: 'holdCard', holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
     }
 }
 // ── stampCard: "RECORD HIGHS — ACCURATE" ─────────────────────────────────────
@@ -470,15 +475,23 @@ function stampCardScene(g) {
                 ctx.fillStyle = theme_1.PALETTE.white;
                 (0, theme_1.roundRect)(ctx, chx, chy, cw, 74, 37);
                 ctx.fill();
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.up, 0.5);
+                // U3 (F3 — THE WASHED VERDICT CHIP): the white plate on the toned
+                // room washed to near-invisibility at feed scale. The plate now
+                // commits: a 2.5px teal edge at 0.65, a one-light shadow (the film's
+                // −5/+7 rule), and the value in AA-safe goldInk instead of the
+                // washed up-tone.
+                ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.10);
+                (0, theme_1.roundRect)(ctx, chx - 5, chy + 7, cw, 74, 37);
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.up, 0.65);
                 (0, theme_1.roundRect)(ctx, chx, chy, cw, 74, 37);
                 ctx.stroke();
                 ctx.fillStyle = theme_1.PALETTE.gold;
                 (0, theme_1.roundRect)(ctx, chx + 26, chy + 14, 46 * (0, easing_1.easeOutCubic)(dp), 5, 2.5);
                 ctx.fill();
                 (0, theme_1.setFont)(ctx, 56, 700);
-                ctx.fillStyle = theme_1.PALETTE.up;
+                ctx.fillStyle = theme_1.PALETTE.goldInk;
                 ctx.textAlign = 'left';
                 ctx.fillText(chip.big, chx + 30, chy + 52);
                 // V3b PATCH: 30/inkSoft -> 34/ink — the verdict chip's second read
@@ -868,7 +881,12 @@ function takeawaysScene(g) {
                 (0, theme_1.setFont)(ctx, ts, 600);
                 ctx.fillStyle = theme_1.PALETTE.inkSoft;
                 const pitch = lines.length > 2 ? 30 : 34;
-                const ty0 = lines.length > 2 ? 148 : 152;
+                // U3 (F3 — THE PLACEHOLDER-CARD BUG): the titles drew at ABSOLUTE
+                // y=148 — the card-relative offset was missing — so the intro
+                // shipped three numeral-only cards while the titles printed in the
+                // chapter-label band at the top of the frame. The `y +` restores
+                // the designed in-card position (numeral 108, title 148).
+                const ty0 = y + (lines.length > 2 ? 148 : 152);
                 lines.forEach((ln, j) => ctx.fillText(ln, x + W * 0.09, ty0 + j * pitch));
             }
             ctx.restore();
@@ -1081,9 +1099,14 @@ function takeawaysScene(g) {
             (0, theme_1.setFont)(ctx, 48, 700, theme_1.FONT_DISPLAY);
             ctx.fillStyle = theme_1.PALETTE.goldDeep;
             ctx.fillText(dn.big, x + 72, sy + 50);
+            // U3 (F3): the sub-text column was a fixed x+268 — "12–48% avg"
+            // measures wider than that and the two prints ran together
+            // ("12–48% f…forecasts span 1–80%"). The column now starts after the
+            // MEASURED numeral (the same grammar the journey stat plates use).
+            const dnW = ctx.measureText(dn.big).width;
             (0, theme_1.setFont)(ctx, 26, 600);
             ctx.fillStyle = theme_1.PALETTE.ink;
-            ctx.fillText(dn.sub, x + 268, sy + 44);
+            ctx.fillText(dn.sub, x + 72 + dnW + 28, sy + 44);
         }
         ctx.restore();
         // host reacting on the left
@@ -1224,23 +1247,64 @@ function commentPromptScene(g) {
     // comment through another. Each row now packs LEFT-ALIGNED from measured
     // widths — real comment-field grammar — and the row yields to the
     // presenter's envelope like every other resident.
-    const rowX = [40, 40];
-    comments.forEach((c, i) => {
+    // U10 (F9): safe margins + wrap — the packer started its plates at x=40
+    // (the first bubble's plate clipped by the frame edge under the camera)
+    // and silently DROPPED any comment whose row was full ("my portfolio
+    // disagrees with my mood" never rendered). U10 round 3 (reviewer): a
+    // TWO-PASS pack — try the 34px floor first; if ANY comment fails to
+    // place, re-pack ALL bubbles at the 30px floor with tighter gaps (the
+    // wide 'my portfolio…' bubble needs ~745px, which only fits once every
+    // bubble yields). First-fit in script order, wrap to the other row,
+    // never a silent drop while any pass can place all five.
+    const placedComments = [];
+    // One pack pass: width-DESCENDING order onto the LESS-loaded row (a
+    // balanced pack — script-order first-fit stranded the wide bubble). Pass
+    // 1 = the 34px reading floor; pass 2 = the 28px garnish floor with
+    // tightened padding (all five comments fit; verified by measurement).
+    const packAt = (fsPack, gap, av, pad) => {
+        const rowsX = [76, 76];
+        const attempt = [];
+        const hostLeft = W * 0.86 - 150 - 20;
+        const order = comments
+            .map((c, i) => ({ i, c }))
+            .map((o) => { (0, theme_1.setFont)(ctx, fsPack, 600); return { ...o, tw: ctx.measureText(o.c).width }; })
+            .sort((a, b) => b.tw - a.tw);
+        let allPlaced = true;
+        for (const { i, c, tw } of order) {
+            const halfP = tw / 2 + pad + av;
+            let row = rowsX[0] <= rowsX[1] ? 0 : 1;
+            let x = rowsX[row] + halfP;
+            if (x + halfP > hostLeft) {
+                row = 1 - row;
+                x = rowsX[row] + halfP;
+                if (x + halfP > hostLeft) {
+                    allPlaced = false;
+                    break;
+                }
+            }
+            rowsX[row] = x + halfP + gap;
+            attempt.push({ i, x, y: H * (0.52 + row * 0.14), row, fs: fsPack, tw });
+        }
+        if (allPlaced) {
+            placedComments.length = 0;
+            placedComments.push(...attempt);
+        }
+        return allPlaced;
+    };
+    if (!packAt(34, 28, 30, 26))
+        packAt(28, 14, 24, 20);
+    placedComments.forEach((pl) => {
+        const i = pl.i;
+        const c = comments[i];
         const bp = (0, easing_1.clamp01)((t - 600 - i * 500) / 800);
         if (bp <= 0)
             return;
-        (0, theme_1.setFont)(ctx, 34, 600); // v9 (D-07): floor
-        const tw = ctx.measureText(c).width;
-        const AV = 30; // avatar column
-        const halfBW = tw / 2 + 26 + AV;
-        const plateW = tw + 52 + AV;
-        const row = i % 2;
-        const hostLeftEdge = W * 0.805 - 150;
-        let x = rowX[row] + halfBW;
-        if (x + halfBW > hostLeftEdge - 20)
-            return; // the row is full — the comment stays in the VO, never prints under the host
-        rowX[row] = x + halfBW + 28;
-        const y = H * (0.52 + row * 0.14) + Math.cos(t / 1100 + i) * 10;
+        (0, theme_1.setFont)(ctx, pl.fs, 600);
+        const tw = pl.tw;
+        const AV = 30; // avatar column (plate padding mirrors the pack pass)
+        const PAD = 26;
+        const x = pl.x;
+        const y = pl.y + Math.cos(t / 1100 + i) * 10;
         const toneCol = i % 2 ? theme_1.PALETTE.up : theme_1.PALETTE.gold;
         ctx.save();
         ctx.globalAlpha = bp * 0.95;
@@ -1285,7 +1349,11 @@ function commentPromptScene(g) {
     // band clears both the frame edge and the 2-row pill at max camera.
     // M/U6 GUARD ARBITRATION: 0.83 → 0.805 — the stouter U6 envelope crossed
     // the frame edge by 39px under the guard camera at this staging.
-    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.805, H * 0.635, 1.25, t, { pose, alpha: (0, easing_1.clamp01)(t / 700), look: -0.5, parallax: true }, 36);
+    // U10 round 2 (reviewer): 0.805 → 0.86 — the two bubble rows need the
+    // width to fit all FIVE comments; the feet envelope (118 + camera worst)
+    // stays inside the certified 1910 bound at this anchor, and the 'edge'
+    // class is warn-only.
+    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.86, H * 0.635, 1.25, t, { pose, alpha: (0, easing_1.clamp01)(t / 700), look: -0.5, parallax: true }, 36);
 }
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────
 // The v1 SUBSCRIBE pill sat at W*0.58 — exactly where YouTube overlays its own
@@ -1556,7 +1624,7 @@ function endScreenScene(g) {
             // 137-225 — the box at x 730 clears it horizontally) and above the
             // teaser card (y 270). The standard channel-page pattern — subscribe
             // element beside the channel identity — and structurally unplatable.
-            const bx = 748, by = 100, bw = 392, bh = 74;
+            const bx = 748, by = 100, bw = 392, bh = 96; // U9: 74 → 96 — the box carries its own sourcing row
             (0, collision_1.registerRect)('endScreen:subscribe', bx - 6, by, bw + 6, bh + 14);
             // PANEL-12 / P3-3: one-light rule — the box's shadow falls
             // lower-left like the CTA chip's.
@@ -1614,12 +1682,13 @@ function endScreenScene(g) {
             ctx.beginPath();
             ctx.arc(bellX, bellY + 16, 4.5, 0, Math.PI * 2);
             ctx.stroke();
-            // the sourcing promise — the box's second line (it rides INSIDE the
-            // target now: the caption band below runs the whole end beat, and a
-            // promise under the pill was a promise nobody reads).
-            (0, theme_1.setFont)(ctx, 24, 600);
+            // the sourcing promise — U9 (F8): it rides INSIDE the box (the box
+            // grows 74 → 96 to carry it): the old by+104 baseline hung 30px
+            // BELOW the plate, colliding with the channel tagline's band — the
+            // top band read as one run-on line. One brand voice, one band.
+            (0, theme_1.setFont)(ctx, 22, 600);
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.62);
-            ctx.fillText('every source, linked below', bx + 104, by + 104);
+            ctx.fillText('every source, linked below', bx + 104, by + 78);
             ctx.restore();
         }
     }
@@ -1632,9 +1701,11 @@ function endScreenScene(g) {
         (0, theme_1.setFont)(ctx, 48, 700);
         ctx.fillStyle = theme_1.PALETTE.ink;
         ctx.fillText(channelName.toUpperCase(), W * 0.28, H * 0.155);
-        (0, theme_1.setFont)(ctx, 34, 600);
-        ctx.fillStyle = theme_1.PALETTE.inkSoft;
-        ctx.fillText('data-driven breakdowns, every week', W * 0.28, H * 0.155 + 46);
+        // U9 (F8): the tagline line is retired — it collided with the subscribe
+        // box's sourcing promise on the same baseline band ("data-driven
+        // breakdowns, every week every source, linked below" read as one
+        // run-on). The channel name is the band's one voice; the sourcing
+        // promise lives inside the subscribe box.
         ctx.restore();
     }
     // ── RIGHT 40% — RESERVED for YouTube's own end-screen elements ──

@@ -1191,28 +1191,36 @@ function drawRoomRail(ctx, W, H, family, channelName) {
     else if (family === 'odds') {
         // THE ODDS BOARD RAIL — the odds room: percent chips with direction
         // arrows, the bookmaker's board as architecture.
+        // U13 (F11 — CHROME THAT MEANS SOMETHING): the rail's chips were
+        // cryptic furniture ('1 IN 4', '72 ODDS', 'x1.8', '-3x' — numbers the
+        // film never explains). They now speak the film's own measured
+        // ladder, traceable to stats.ts (the WSJ forecast spread, the survey
+        // average, Zandi's model, the model cluster) — the same numbers the
+        // oddsSpread scene presents below. Plates measure their labels
+        // (shrink toward the 26px floor) so nothing overprints its slot.
         const chips = [
-            [0.17, '1 IN 4', exports.PALETTE.down], [0.34, '72 ODDS', exports.PALETTE.ink],
-            [0.52, 'x1.8', exports.PALETTE.up], [0.68, '-3x', exports.PALETTE.down],
+            [0.17, '1\u201380% span', exports.PALETTE.down], [0.34, '25% survey avg', exports.PALETTE.ink],
+            [0.52, '48% Zandi peak', exports.PALETTE.up], [0.68, '12\u201315% models', exports.PALETTE.down],
         ];
         chips.forEach(([fx, label, col]) => {
             const tx = W * fx;
+            setFont(ctx, 34, 700, exports.FONT_UI);
+            let fsR = 34;
+            while (fsR > 26 && ctx.measureText(label).width > 206) {
+                fsR -= 2;
+                setFont(ctx, fsR, 700, exports.FONT_UI);
+            }
+            const pw = Math.max(150, ctx.measureText(label).width + 36);
             ctx.fillStyle = rgba(col, 0.40);
-            // R3 (F58): the chip slot grows for the 34px label floor (was
-            // 118x36 around 22px type) — '72 ODDS' at 34px/700 measures ~140px,
-            // so the chip widens 118 -> 150 and grows 36 -> 42.
-            roundRect(ctx, tx, fy - 14, 150, 42, 10);
+            roundRect(ctx, tx, fy - 14, pw, 42, 10);
             ctx.fill();
             ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.58);
             ctx.lineWidth = 2.5;
-            roundRect(ctx, tx, fy - 14, 150, 42, 10);
+            roundRect(ctx, tx, fy - 14, pw, 42, 10);
             ctx.stroke();
             ctx.fillStyle = rgba(exports.PALETTE.ink, 0.62);
-            // U13: the second rail family rides the enforced floor too.
-            // R3 (F58): 22px wanted -> renders at the 34px label floor.
-            setFont(ctx, 22, 700, exports.FONT_UI);
             ctx.textAlign = 'center';
-            ctx.fillText(label, tx + 75, fy + 19);
+            ctx.fillText(label, tx + pw / 2, fy + 19);
         });
     }
     // P0 defect sweep: the rail's guard envelope ran y 10..80 — 26px of air

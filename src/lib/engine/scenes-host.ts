@@ -1162,14 +1162,18 @@ export function hostSceneV2(g: SceneCtx): void {
         ctx.arc(ep[0], ep[1], 2.8, 0, Math.PI * 2);
         ctx.fill();
         // the value badge — the exhibit's one number, data-true
+        // U3 (F3): the badge's plate top rode ep[1]-46 — at a plot-top
+        // endpoint it climbed into the card's title row and overprinted
+        // "NASDAQ-100 · 12 MONTHS". The plate clamps BELOW the title row.
         setFont(ctx, 30, 700);
         const bt2 = '+22% · 12 mo';
         const bw2 = ctx.measureText(bt2).width;
+        const badgeY2 = Math.max(ep[1] - 46, fy0 + 58);
         ctx.fillStyle = PALETTE.up;
-        roundRect(ctx, ep[0] - bw2 - 34, ep[1] - 46, bw2 + 26, 38, 19);
+        roundRect(ctx, ep[0] - bw2 - 34, badgeY2, bw2 + 26, 38, 19);
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(bt2, ep[0] - bw2 - 34 + 13, ep[1] - 19);
+        ctx.fillText(bt2, ep[0] - bw2 - 34 + 13, badgeY2 + 27);
       }
     }
     // short easel legs below the card — the easel read, inside the band
@@ -1700,9 +1704,18 @@ export function divergeKScene(g: SceneCtx): void {
     // but the first arm stroke only lands ~5500ms — the slide-to-spot
     // second sampled as a lone flailing figure on an empty field. The
     // whisper now holds through the gap and fades into the arms' arrival.
+    // U5 (F4 — THE REPLAY MOMENT): the ghost no longer dies at 5490 — the
+    // tear (5950) and the washed re-form (kA<0.4 until ~6720ms) left the
+    // brand letter ABSENT for ~1.2s at the film's peak event, and the right
+    // half empty. The committed ghost (0.30) now holds THROUGH the tear and
+    // fades only as the real letter's face commits — the K is on screen
+    // continuously from frame one of the beat.
     ? (t < 5490
-      ? (0.13 + 0.10 * clamp01((t - 3200) / 1600)) * (1 - clamp01((t - 5300) / 190))
-      : 0)
+      ? Math.max(
+          0.30 * clamp01(t / 300),
+          (0.13 + 0.10 * clamp01((t - 3200) / 1600)) * (1 - clamp01((t - 5300) / 190)),
+        )
+      : Math.max(0.30 * (1 - clamp01((t - 6300) / 500)), 0))
     // V2 FIX (market review §2.2 — THE DEAD SECOND MINUTE): the naming
     // beat's ghost K was a 0.16 whisper gone by 900ms — the beat's first
     // second sampled as "one small figure beside one small marker on an
@@ -1757,7 +1770,11 @@ export function divergeKScene(g: SceneCtx): void {
     // 10% figure floor from frame one), and the numbers COLLIDE in front
     // of the witness instead of into dead air. The impact clock (1700ms),
     // the tear flinch (5950ms) and the VO clock are untouched.
-    const shIn = clamp01((t - 900) / 260);         // close-up arrival — host in at f2
+    // U5 (visual review — F4/U5): the subject arrives in the FIRST HALF
+    // SECOND, not at 0.9s — the film's most expensive real estate opens
+    // with its signature asset (the 30s-hook benchmark: the promised
+    // character on screen from frame one of the beat, not from f2).
+    const shIn = clamp01((t - 450) / 260);         // close-up arrival — host in at ~0.45s
     // 100-JUDGE PANEL REPORT (defect D10 — THE VANISHING HOOK DATA): the
     // old dim floor of 0.12 made the cited numbers invisible in the exact
     // seconds the narration speaks them — the hook frame's data became two
@@ -1847,6 +1864,15 @@ export function divergeKScene(g: SceneCtx): void {
         POSES.shock,
         Math.min(1, shIn * 1.25)
       );
+      // U5 (F4 — THE HELD BREATH): the shock hold sampled as a still frame
+      // from 2.4s to 4.8s (identical pose two seconds apart). The hold now
+      // carries a slow chest-bounce (lean ±2.4°, pelvis ±2px on a ~1.4s
+      // cycle) keyed INSIDE the hold window — the classical "breathing
+      // statue" antidote; the reaction windows stay untouched.
+      if (t > 2300 && t < 4800) {
+        shk.lean += Math.sin(((t - 2300) / 900) * Math.PI) * 2.4;
+        shk.rootY += Math.sin(((t - 2300) / 700) * Math.PI) * 2.0;
+      }
       // P2 U8 (BODY-ACTION HERO EVENTS): the cold-open carries BOTH its
       // hero beats in the body — the shock's arrival (t=2400, the strike
       // into the gasp) and the tear flinch (t=5950, growP 0.5 — the K
@@ -2487,7 +2513,11 @@ export function recapSplitScene(g: SceneCtx): void {
   // owns the same K the cold open and the chapters own. The thin
   // line-drawn K stays retired (drawK is drawK3D's internal stroke
   // primitive only — no scene draws the thin variant).
-  const pw = W * 0.3;
+  // U1 round 2 (reviewer): the SENTIMENT panel narrows 0.30W → 0.26W and
+  // moves to 0.555W — its labels ('still weak', 'spring low') end ~1555, so
+  // the host's column (core 1603-1777) and the palm (1552, 560) can never
+  // print over them. The giant K (240) still owns the 750-1066 gap.
+  const pw = W * 0.26;
   const ph = H * 0.34;
   const py = H * 0.24;
   // PHASE-5 RE-STAGE (feed board: "two unlabeled squiggle lines pretending
@@ -2507,9 +2537,9 @@ export function recapSplitScene(g: SceneCtx): void {
     src: 'Investing.com · Nasdaq Composite',
   });
   // right mini panel: sentiment
-  // right mini panel: sentiment (right edge held at 0.61W + 0.30W — the
-  // host contact below rides this panel's lower-right face)
-  miniPanel(g, W * 0.61, py, pw, ph, 'SENTIMENT', PALETTE.down, 260, {
+  // right mini panel: sentiment (U1 round 2: 0.555W + 0.26W — the host's
+  // column and palm stay right of the panel's narrowed label band)
+  miniPanel(g, W * 0.555, py, pw, ph, 'SENTIMENT', PALETTE.down, 260, {
     series: [
       [0, 104], [2, 101], [4, 97], [6, 93], [8, 90.5], [10, 89],
       [11, 88.2], [12, 88.9], [13, 90.4], [14, 91.6], [15, 92.3],
@@ -2630,7 +2660,12 @@ export function recapSplitScene(g: SceneCtx): void {
   // band ~y 508-640 (clear of the pill's y 293-337 by ~170px), torso core
   // x ≥ 1745. The contact palm moves to the panel's right-edge face
   // (1740, 560); reach at rig 1.55 ≈ 155px vs the ~140px solved distance.
-  drawStickmanV2(ctx, W * 0.935, H * 0.70, 1.55, t, { pose, alpha: clamp01((t - 140) / 420), look: -0.55, talk, parallax: true, contact: { x: 1740, y: 560, hand: 'palm' } }, 17);
+      // U1 (F1): x W*0.935 → W*0.88 — at 1795 the drawn envelope rode the
+      // right frame edge (the exit truck pushed the far arm past 1920: the
+      // host shipped half-cropped). At 1680 the palm target (1740,560)
+      // stays inside reach and the envelope clears the edge at every
+      // camera.
+  drawStickmanV2(ctx, W * 0.88, H * 0.70, 1.55, t, { pose, alpha: clamp01((t - 140) / 420), look: -0.55, talk, parallax: true, contact: { x: 1552, y: 560, hand: 'palm' } }, 17);
 }
 
 function miniPanel(
@@ -2973,6 +3008,19 @@ export function paradoxResolveScene(g: SceneCtx): void {
   // diagonal — with the near fist on the stem the silhouette read as the
   // host CARRYING the letter like a beam. 'present' keeps the far arm
   // folded low; the near arm's stem grip carries the contact verb.
+  // U1 (F1 — THE FOCAL-LANE LAW): the old staging (rig 1.5 at W*0.80) put
+  // his torso, the reaching arm AND the white satchel inside the focal
+  // line's column (1000-1700) — the beat's one sentence plated by the
+  // figure presenting it. Worse, the fist contact (772,565) sat ~774px
+  // past REACH (168px at 1.5): the root dragged, the palm landed short,
+  // and the press shadow rendered at his hip. The host re-stages at the
+  // right margin: rig 1.15 (the 1.8× reaction faceScale keeps the
+  // close-up read), ground 0.70, NO reach verb (the reaction IS the verb —
+  // the wry blend, the camera push and the eyeline carry it), the satchel
+  // retired by the U7 rig gate, and the focal line narrows to 520 so
+  // figure envelope (1760-103=1657) and text (end 1520) can never meet —
+  // at the 1.55 reaction push the pivot stays with him, so the line maps
+  // inward, on-frame.
   let pose = Stickman.poseAt(t, {
     gesture: 'present',
     speaking: g.speaking,
@@ -2994,43 +3042,13 @@ export function paradoxResolveScene(g: SceneCtx): void {
   if (rP > 0.02) pose = blendPose(pose, POSES.wry, rP);
   const talk = g.speaking ? talkAt(g.beatT, g.wordTimes) * (1 - rP) : 0;
   drawStickmanV2(
-    // AUDIT-ROUND-2 (fix 4): W*0.14 → W*0.26 — the host stands BESIDE the
-    // K in his gesture cone instead of stranded at the frame's edge
-    // ("two unexplained tiny figures" at the gate). His raised hand now
-    // terminates toward the letter's stem.
-    // ── 100-JUDGE PANEL / PHASE 1 item 1 — CONTACT IS MANDATORY (report
-    // §6 Phase 1). "His raised hand terminates TOWARD the stem" becomes
-    // the armIk-solved verb: the host steps to W*0.344 (body core
-    // 605-715 — 24px clear of the K3D face wall at 739) and the near hand
-    // FISTS onto the K's stem at (772, 565) — THE GRIP ON THE LETTER, the
-    // same leanOnK grammar the cold open owns, now solver-true here.
-    // Reach check: shoulder (664, 483) → (772, 565) = 135px, inside the
-    // 146px envelope at 1.3. The contact hand registers cls 'contact'.
-    // 100-JUDGE REPORT (fix D24 — THE TINY PRESENTER AT THE PIVOT): the
-    // paradox resolve staged its host at the 1.3 side rig while the 96px
-    // word and the empty room dwarfed him — the film's emotional pivot
-    // rendered 85% empty. The host steps up to the 1.5 participant band
-    // (x holds 0.34W — the reaction push's left edge envelope re-measured
-    // by the sweep) and the K itself grows 115 → 150: the resolve frame
-    // now carries a presenter, a letter and a focal line instead of a
-    // word in a void.
-    // P0 defect sweep (STRIKE THROUGH THE HEAD + THE SUB-HEAD CLIP):
-    // the figure no longer shares the headline's column AT ALL — the old
-    // W*0.34 staging put his crown under the strike band the moment the
-    // reaction push (scale ~1.55 about HIS chest as pivot) lifted him, and
-    // the same push swung the right-column focal line out past the frame
-    // edge (pivot far left = everything right of it stretches out). The
-    // host owns the right column now: the push pivot moves WITH him, the
-    // pull on the text reverses inward, and the strike clears by a whole
-    // column at rest and at every push frame.
-    ctx, W * 0.80, H * 0.667, 1.5, t,
+    ctx, 1760, H * 0.70, 1.15, t,
     {
-      pose, alpha: clamp01((t - 600) / 500), look: 0.5, talk,
+      pose, alpha: clamp01((t - 600) / 500), look: -0.5, talk,
       // AUDIT-PHASE-3: faceScale peak 1.65 -> 1.8 — the paradox reaction
       // beat finally reads as a face close-up at phone scale.
       faceScale: 1 + 0.8 * rP,
       parallax: true,
-      contact: { x: 772, y: 565, hand: 'fist' },
     },
     23
   );

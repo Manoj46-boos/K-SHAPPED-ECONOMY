@@ -1608,8 +1608,16 @@ function gauge(ctx, opts) {
     for (let v = 0; v <= 100; v += 25) {
         const a = (0, easing_1.lerp)(a0, a1, v / 100);
         const isEnd = v === 0 || v === 100;
-        const tx = cx + Math.cos(a) * (r + (isEnd ? 58 : 34));
-        const ty = cy + Math.sin(a) * (r + (isEnd ? 58 : 34)) + 6;
+        // U4 round 2: `endLabelInside` tucks the 100% end label INSIDE the
+        // glass face — scenes whose operator stands at the dial's right margin
+        // (recessionGauge) plate the outside end label with their torso; inside
+        // the face it reads and the operator lane stays clean.
+        let tx = cx + Math.cos(a) * (r + (isEnd ? 58 : 34));
+        let ty = cy + Math.sin(a) * (r + (isEnd ? 58 : 34)) + 6;
+        if (isEnd && v === 100 && opts.endLabelInside) {
+            tx = cx + r - 100;
+            ty = cy + 4;
+        }
         ctx.fillText(`${v}%`, tx, ty);
     }
     // needle with spring

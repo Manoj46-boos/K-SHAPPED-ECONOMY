@@ -37,18 +37,40 @@ const flag = (n) => process.argv.includes('--' + n);
 
 // 1) compile the engine once (the repo ships "type": "module" — the CJS
 //    build dir gets its own marker, the fix the last commit started)
-if (flag('rebuild') || !fs.existsSync(path.join(BUILD, 'director.js'))) {
-  const files = [
-    'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
-    'collision', 'composition', 'scene-context', 'scene-props', 'scale-law', 'scenes-host',
-    'scenes-data', 'scenes-text', 'perception', 'pivots', 'stage',
-    'analytics', 'script-data', 'timeline', 'director',
-  ].map((f) => path.join(REPO, 'src/lib/engine', f + '.ts')).filter((f) => fs.existsSync(f));
+// U12 (F10 — THE BUNDLE HASH GUARD): the old guard compiled only when the
+// build directory was MISSING — the committed bundle rendered even when src
+// had moved ahead of it (shipped pixels silently diverging from the
+// reviewed source). The harness now hashes the engine sources and rebuilds
+// whenever the stamp mismatches; the stamp ships with the bundle.
+const crypto = require('node:crypto');
+const ENGINE_FILES = [
+  'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
+  'collision', 'composition', 'scene-context', 'scene-props', 'scale-law', 'scenes-host',
+  'scenes-data', 'scenes-text', 'perception', 'pivots', 'stage',
+  'analytics', 'script-data', 'timeline', 'director',
+];
+const srcHash = crypto.createHash('sha256')
+  .update(ENGINE_FILES
+    .map((f) => path.join(REPO, 'src/lib/engine', f + '.ts'))
+    .filter((f) => fs.existsSync(f))
+    .map((f) => fs.readFileSync(f))
+    .join(''))
+  .digest('hex')
+  .slice(0, 16);
+const stampPath = path.join(BUILD, '.src-hash');
+const stampFresh = fs.existsSync(stampPath) && fs.readFileSync(stampPath, 'utf8') === srcHash;
+if (flag('rebuild') || !stampFresh) {
+  const files = ENGINE_FILES
+    .map((f) => path.join(REPO, 'src/lib/engine', f + '.ts')).filter((f) => fs.existsSync(f));
   execSync(['node_modules/.bin/tsc', ...files,
     '--outDir', BUILD, '--module', 'commonjs', '--moduleResolution', 'node',
     '--target', 'es2022', '--skipLibCheck', '--esModuleInterop', '--resolveJsonModule'].join(' '),
     { stdio: 'inherit', cwd: REPO });
   fs.writeFileSync(path.join(BUILD, 'package.json'), JSON.stringify({ type: 'commonjs' }));
+  fs.writeFileSync(stampPath, srcHash);
+  console.log(`engine compiled (src hash ${srcHash})`);
+} else {
+  console.log(`engine bundle fresh (src hash ${srcHash})`);
 }
 
 const { createCanvas, registerFont } = require(path.join(REPO, 'node_modules', 'canvas'));
@@ -112,9 +134,35 @@ const proc = spawn(ff, args, { stdio: ['pipe', 'inherit', 'inherit'] });
 const total = Math.ceil((end - start) / (1000 / FPS));
 let n = 0;
 const t0 = Date.now();
+// U12 (F10 — THE RENDER GATE): the collision guard runs on every rendered
+// frame; critical classes (the ones that plate reading content) accumulate
+// and the harness writes RENDER-GATE-FAILED beside the MP4 when any fired.
+// upload_hf.py refuses to ship a gated cut — a fix is required, not an
+// exit code nobody reads.
+const collision = req('collision');
+collision.collisionGuard.enabled = true;
+const SEVERE = new Set(['pill', 'fixed', 'text', 'host', 'cardPad', 'hand']);
+let criticalCount = 0;
+const gateFile = path.join(path.dirname(out), 'RENDER-GATE-FAILED');
+if (fs.existsSync(gateFile)) fs.unlinkSync(gateFile);
+// Certified-transit rule (the guard's own philosophy, collision.ts): during
+// the certified camera entrances/exits (|dx|>40 or scale>1.08) figure-class
+// overlaps are transit artifacts — hand and chip travel WITH the camera, so
+// their relative geometry is unchanged. Criticals count in RESTING framing.
+const inTransit = () => {
+  const cam = collision.collisionGuard.camera || { dx: 0, dy: 0, scale: 1 };
+  return Math.abs(cam.dx) > 40 || Math.abs(cam.dy) > 40 || cam.scale > 1.08;
+};
 (async () => {
   for (let t = start; t < end; t += 1000 / FPS) {
     drawFrame(ctx, tl, t, OPTS);
+    if (!inTransit()) {
+      for (const v of collision.collectViolations()) {
+        if (SEVERE.has(v.kind)) criticalCount++;
+      }
+    } else {
+      collision.collectViolations(); // recorded, not gated
+    }
     const buf = canvas.toBuffer('image/png');
     if (!proc.stdin.write(buf)) await new Promise((r) => proc.stdin.once('drain', r));
     n++;
@@ -122,5 +170,11 @@ const t0 = Date.now();
   }
   proc.stdin.end();
   await new Promise((r) => proc.on('close', r));
+  if (criticalCount > 0) {
+    fs.writeFileSync(gateFile, String(criticalCount));
+    console.error(`RENDER GATE: ${criticalCount} critical collision violations — RENDER-GATE-FAILED written beside the MP4 (upload_hf.py will refuse it)`);
+  } else {
+    console.log('RENDER GATE: clean — 0 critical violations');
+  }
   console.log(`done ${n} frames → ${out}${audioFile ? ' (with voice + music)' : ' (silent preview span)'}`);
 })();

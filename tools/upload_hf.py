@@ -26,6 +26,20 @@ def main() -> None:
         print(__doc__)
         sys.exit(1)
     mp4, repo_id = sys.argv[1], sys.argv[2]
+    # U12 (F10 — THE UPLOAD GATE): the render harness writes RENDER-GATE-FAILED
+    # next to the MP4 when the collision guard counted critical violations.
+    # A defect-bearing render can no longer reach the channel — the fix is
+    # required, not the exit code.
+    mp4_dir = os.path.dirname(os.path.abspath(mp4)) or "."
+    gate = os.path.join(mp4_dir, "RENDER-GATE-FAILED")
+    if os.path.exists(gate):
+        with open(gate, encoding="utf-8") as fh:
+            count = fh.read().strip() or "?"
+        sys.exit(
+            f"UPLOAD BLOCKED: the render gate counted {count} critical collision "
+            f"violations ({gate}). Fix the staging defects and re-render; the "
+            f"upload path stays sealed until the cut passes."
+        )
     token = os.environ.get("HF_TOKEN")
     if not token:
         sys.exit("set HF_TOKEN (create a write token at hf.co/settings/tokens)")
