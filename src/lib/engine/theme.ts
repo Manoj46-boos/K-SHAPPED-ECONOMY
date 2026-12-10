@@ -1186,8 +1186,17 @@ export function drawRoomRail(
   W: number,
   H: number,
   family: string,
-  channelName?: string
+  channelName?: string,
+  // U11 (audit flaw 2 — THE RAIL DIET): the ticker tags rode every frame
+  // of the film — a permanent HUD whose chips the host's raised arm
+  // crossed in the opening close-up, and a chapter-specific stat set
+  // pinned on screen for 20 minutes. The rule + live dot stay as
+  // architecture; the stat tags draw only inside the chapter-entry window
+  // (the caller passes chipsLive=false after the chapter's first 5s), so
+  // the top band carries one brand voice at a time.
+  opts?: { chipsLive?: boolean }
 ): void {
+  const chipsLive = opts?.chipsLive ?? true;
   ctx.save();
   ctx.lineCap = 'round';
   // B9 RE-SPEC (the measured fix): the rail's left anchors were designed at
@@ -1230,6 +1239,7 @@ export function drawRoomRail(
         [0.56, '-7%', PALETTE.down], [0.76, '+11%', PALETTE.up],
       ];
       tags.forEach(([fx, label, col]) => {
+        if (!chipsLive) return; // U11: tags ride the chapter-entry window only
         const tx = W * fx;
         // V5 FIX (market review §2.2 — FURNITURE ON FURNITURE): the tags'
         // 0.42-alpha backing let the room wash's moving edge print THROUGH

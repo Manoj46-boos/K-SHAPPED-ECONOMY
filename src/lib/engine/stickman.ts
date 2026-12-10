@@ -11,6 +11,15 @@ import { AMP, HERO } from './perception';
 
 const D2R = Math.PI / 180;
 
+// ── U3 EMOTIONAL CONGRUENCE (audit flaw 13) ─────────────────────────────────
+// The director sets the current beat's tone once per frame (module state,
+// the setRoomLook pattern). poseAt damps the smile / lifts the inner brow
+// on bad-news and tense beats, film-wide, at every drawer's call site.
+import { BeatTone, SMILE_CEILING, BROW_FLOOR, toneOf } from './beat-tone';
+let BEAT_TONE: BeatTone = 'neutral';
+export function setBeatTone(tone: BeatTone): void { BEAT_TONE = tone; }
+export function resetBeatTone(): void { BEAT_TONE = 'neutral'; }
+
 export interface Pose {
   rootY: number;      // vertical offset of pelvis (bob)
   lean: number;       // torso lean, degrees (positive → screen right)
@@ -690,6 +699,24 @@ export class Stickman {  /** deterministic time-based pose evaluation */
     const headLag = leanDelayed !== null
       ? (leaned.lean - leanDelayed) * 0.55
       : (leaned.lean - leanLagged) * 0.6;
+    // U3 EMOTIONAL CONGRUENCE (audit flaw 13 — THE SMILING ANALYST): the
+    // talk cycle's 0.25-0.5 smile defaults shipped on EVERY beat — the
+    // presenter grinned through delinquency records and recession odds.
+    // The director sets the beat's tone per frame (beat-tone.ts keyword
+    // scan of the VO); bad-news beats cap the smile near zero and lift
+    // the inner brow, tense beats damp to a neutral set, good-news beats
+    // keep the warm register. Body language carries meaning — the
+    // benchmark the film is judged against.
+    const smileCeil = SMILE_CEILING[BEAT_TONE];
+    const browMin = BROW_FLOOR[BEAT_TONE];
+    if (smileCeil < 1 || browMin > 0) {
+      return {
+        ...leaned,
+        smile: Math.min(leaned.smile, smileCeil),
+        browAngle: Math.max(leaned.browAngle, browMin),
+        headTilt: leaned.headTilt + headLag,
+      };
+    }
     return {
       ...leaned,
       headTilt: leaned.headTilt + headLag,

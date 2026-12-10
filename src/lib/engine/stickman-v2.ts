@@ -819,8 +819,11 @@ function fingerNotches(
   ctx.save();
   ctx.translate(ox, oy);
   ctx.rotate(ang);
-  ctx.strokeStyle = rgba(col, 0.55);
-  ctx.lineWidth = Math.max(1.6, s * 0.06);
+  // U7 (audit flaw 10): the unified notch register — softer ink (0.45)
+  // and a thinner stroke, so the separation reads as DRAWN finger breaks
+  // on an ivory hand at every rig, never as slits in a dark mass.
+  ctx.strokeStyle = rgba(col, 0.45);
+  ctx.lineWidth = Math.max(1.4, s * 0.05);
   ctx.lineCap = 'round';
   for (const fy of fys) {
     ctx.beginPath();
@@ -963,16 +966,12 @@ function handGlyphCore(
     // break bars only drew from rig 1.25 - every mid-rig hand shipped as
     // a plain mitten. The breaks floor at rig 1.0, one glyph language at
     // every scale the film stages.
-    // U7 (F7): the punched holes now ship ONLY at hero rigs (≥2.0) where
-    // the gaps read as drawn separation; mid rigs get the ink-notch
-    // treatment after the fill (the helper below) — no more glove slits.
-    if (rigScale >= 2.0) {
-      // P1 U2: the knuckle breaks floor into the audit's readable band —
-      // the old s*0.13 bars were 2.3px at rig 1.5 (invisible: the mitt).
-      for (const fy of [-0.32, -0.115, 0.09, 0.295]) {
-        rrSub(ctx, s * 0.05, fy * s, s * 0.46, Math.max(s * 0.13, 5), s * 0.055);
-      }
-    }
+    // U7 (audit flaw 10 — ONE HAND DIALECT): the rig>=2.0 punched-hole
+    // tier is RETIRED — two finger dialects shipped (real gaps at hero,
+    // ink notches mid, nothing below), and at mid rigs the slits read as
+    // a dark paddle. fingerNotches now serves EVERY rig >= 1.0 (softer
+    // ink, thinner strokes — the drawn separation without the glove
+    // read); below 1.0 the plain mass holds (feed twin).
     ctx.restore();
     // the N extended fingers — PHASE-1: roots buried DEEP in the fist mass
     // (0.30s → 0.14s along the axis, base width 0.30s → 0.34s) so the
@@ -1002,9 +1001,9 @@ function handGlyphCore(
     ctx.lineWidth = Math.max(2.4, s * 0.16);
     ctx.lineJoin = 'round';
     ctx.stroke();
-    // U7 (F7): mid-rig knuckle notches (ink on ivory) — the tier under the
-    // hero-rig holes.
-    if (rigScale >= 1.0 && rigScale < 2.0) {
+    // U7 (audit flaw 10): the unified knuckle language — ink notches on
+    // the ivory mass at every rig >= 1.0 (the hero holes are gone).
+    if (rigScale >= 1.0) {
       fingerNotches(ctx, x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1, a, s, col,
         [-0.32, -0.115, 0.09, 0.295], 0.05, 0.51);
     }
@@ -1153,7 +1152,14 @@ function handGlyphCore(
     // fork/claw. The finger count caps at THREE below rig 1.6 (three gaps
     // read; four dissolve) — the fan spread is unchanged, so the hand
     // stays an open palm, just with fingers that survive the rig.
-    const fingerN = rigScale < 1.6 ? 3 : 4;
+    // U7 (audit flaw 10 — THE PADDLE READ, reviewer-verified): the ink
+    // finger bars are w0≈5px at a 5.3px pitch below rig ~2 — they TOUCH and
+    // the open hand ships as a dark slab with hairline slits. Separated
+    // fingers exist only where the pitch gives real gaps (hs >= 52, the
+    // hero rigs); below that the wedge carries the UNIFIED notch language
+    // (drawn finger breaks on ivory) + the thumb bar — the same hand
+    // dialect as the fist and point glyphs, never a slab.
+    const fingerN = hs >= 52 ? 4 : 0;
     for (let f = 0; f < fingerN; f++) {
       const off = (f - (fingerN - 1) / 2) * 0.20 * grip;
       const ffa = fa + off;
@@ -1167,6 +1173,15 @@ function handGlyphCore(
       ctx.quadraticCurveTo(ex + dx2 * w1 * 0.9, ey + dy2 * w1 * 0.9, ex + px2 * w1, ey + py2 * w1);
       ctx.lineTo(bx + px2 * w0, by + py2 * w0);
       ctx.closePath();
+    }
+    if (fingerN === 0) {
+      // the working-rig open hand: drawn finger breaks (ink on ivory) and
+      // the thumb bar — a drawn hand, not a mass
+      fingerNotches(ctx, x + Math.sin(fa) * hs * 0.30, y + Math.cos(fa) * hs * 0.30, fa, hs, col,
+        [-0.26, -0.02, 0.22], 0.24, 0.50);
+      taper(ctx, x + Math.sin(fa) * hs * 0.18, y + Math.cos(fa) * hs * 0.18,
+        x + Math.sin(fa + 1.05) * hs * 0.66, y + Math.cos(fa + 1.05) * hs * 0.66,
+        hs * 0.24, hs * 0.13, col);
     }
     // U-02: the open fingers fill ivory with the ink contour — separated
     // fingers with outlines read as fingers at every rig, not a fork.

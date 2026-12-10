@@ -119,10 +119,18 @@ const tl = buildTimeline(manifest, FPS);
 console.log(`timeline ${(tl.durationMs / 60000).toFixed(2)} min · ${tl.beats.length} beats`);
 
 const H = Number(arg('height', 1080));
-const W = Math.round(H * 16 / 9);
-const canvas = createCanvas(W, H);
+// U1 (audit flaw 20 — THE DESIGN-GRID CONTRACT): the engine composes on the
+// 1920x1080 design grid; the harness ALWAYS renders at 1920x1080 and lets
+// ffmpeg downscale when a smaller output was requested (--height 720 no
+// longer renders a 1280x720 canvas — that path shipped stub charts,
+// overprinted stat rows and head-cropped walkers before the fix).
+const RENDER_H = 1080;
+const RENDER_W = 1920;
+const canvas = createCanvas(RENDER_W, RENDER_H);
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingQuality = 'high';
+const OUT_H = (H === 1080 || H === 720 || H === 540) ? H : 1080; // supported ladder
+void H; void OUT_H; // consumed by the ffmpeg -vf below
 const OPTS = {
   captions: arg('captions', 'karaoke'), channelName: arg('channel', 'The Data Desk'),
   nextVideoTitle: 'The 7 Companies That ARE the Market',
@@ -134,11 +142,16 @@ const start = Number(arg('start', 0));
 const end = Math.min(Number(arg('end', tl.durationMs)), tl.durationMs);
 const out = arg('out', 'k-shaped-economy.mp4');
 const total = Math.ceil((end - start) / (1000 / FPS));
-console.log(`rendering ${total} frames ${W}x${H} @${FPS}fps → ${out}`);
+console.log(`rendering ${total} frames ${RENDER_W}x${RENDER_H} @${FPS}fps → ${out}${OUT_H !== 1080 ? ` (ffmpeg downscale → ${Math.round(OUT_H * 16 / 9)}x${OUT_H})` : ''}`);
 
 const ff = process.env.FFMPEG_PATH || 'ffmpeg';
+// U1: output ladder — 1080p is a straight encode; 720p/540p downscale the
+// full-fidelity 1080p frames (lanczos) instead of re-composing at a
+// smaller canvas.
+const vf = OUT_H !== 1080 ? ['-vf', `scale=${Math.round(OUT_H * 16 / 9)}:${OUT_H}:flags=lanczos`] : [];
 const proc = spawn(ff, [
   '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
+  ...vf,
   '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
   '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out,
 ], { stdio: ['pipe', 'inherit', 'inherit'] });
@@ -223,6 +236,11 @@ if (flag('audio') && fs.existsSync(path.join(REPO, '.render-assets', 'tts'))) {
 // evidence (t / scene / kind / severity / rects, first 200).
 console.log(`render-guard summary → ${guardPath} (${guardEntries.length} violations, ${criticalCount} critical)`);
 if (criticalCount > 0) {
-  console.log('WARNING: critical collision violations on the shipped cut — exiting 3 (mp4 complete, operator review)');
+  // U12 (audit flaw 21 — THE GATES BLOCK): the upload gate reads
+  // RENDER-GATE-FAILED next to the mp4 (tools/upload_hf.py refuses to
+  // publish while it exists) — the harness now actually writes it, which
+  // the v10 gate relied on but never did. Exit code stays 3 for wrappers.
+  fs.writeFileSync(path.join(path.dirname(path.resolve(out)), 'RENDER-GATE-FAILED'), String(criticalCount));
+  console.log('WARNING: critical collision violations on the shipped cut — RENDER-GATE-FAILED written (upload sealed until the layout passes), exiting 3');
   process.exitCode = 3;
 }

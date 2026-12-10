@@ -439,9 +439,15 @@ function drawHost(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
   // only where the figure has the headroom and the scale a walk reads at.
   const canWalkOut = exitCharP > 0 && scale <= 2.2 && hy - 251 * scale > 10;
   if (canWalkOut) {
-    exitWalkX = Math.min(520, 1830 - (x + 95)) * exitCharP;
+    // U-fix (audit flaw 16 — THE EXIT CLIP): the old bound let the walker's
+    // body band run 160-166px past the frame edge (guard edge hits @436s).
+    // The walk now stops short of the bound AND the figure dissolves over
+    // the last 28% of the exit — a character exit, not a half-clipped body
+    // held on screen (walk-out + edge fade is the premium grammar).
+    exitWalkX = Math.min(420, 1780 - (x + 95)) * exitCharP;
     walkPhase = (walkPhase ?? 0.45) + exitCharP * 2.6;
   }
+  const exitFade = canWalkOut ? 1 - 0.92 * clamp01((exitCharP - 0.72) / 0.28) : 1;
   // AUDIT-3 / §1.5 round 2 (panel: "eye-line should follow the gesture"):
   // the side hosts now commit their full gaze toward their content.
   const lookRight = g.s.lookRight ? 1 : g.s.lookLeft ? -1 : side === 'left' ? 1 : side === 'right' ? -1 : 0;
@@ -462,7 +468,7 @@ function drawHost(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
   const drawnPose = canWalkOut ? Stickman.walkPose(walkPhase ?? 0.45) : pose;
   drawStickmanV2(
     ctx, drawnX, hy, scale, t,
-    { pose: drawnPose, alpha: fade, look: canWalkOut ? 0 : lookRight, nod: nodP, scarf: true, talk, walkPhase, squash: walkPhase !== undefined ? walkStrike(walkPhase) : 0, parallax: true,
+    { pose: drawnPose, alpha: fade * exitFade, look: canWalkOut ? 0 : lookRight, nod: nodP, scarf: true, talk, walkPhase, squash: walkPhase !== undefined ? walkStrike(walkPhase) : 0, parallax: true,
       // PANEL ACCEPTANCE (audit FIX 2 — THE TOP-EDGE RULE): the presenting
       // host registers its FULL-BODY envelope (cls 'host'). The feet-only
       // band is why nine audit rounds of sweeps stayed green while the head
@@ -1301,17 +1307,22 @@ export function splitNumbersScene(g: SceneCtx): void {
     // body core INSIDE the mood panel's right margin; 0.875W with the
     // narrower panel restores the palm-on-edge contact (the contact target
     // rides vsW, so the solve follows automatically).
-    drawStickmanV2(ctx, W * 0.875, H * 0.645, 1.5, t, {
+    // U-fix (guard round, this audit — THE LAST CRITICAL CLASS): the
+    // palm-on-edge contact has been arbitrated three times (M/U6, G13, the
+    // py+372 move) and every landing band on this panel is occupied — the
+    // stat rows' registers fill the card edge-to-edge, so ANY solved hand
+    // grazes a row rect, and 0.875W pushed the figure's shadow past the
+    // frame edge. The staging returns to the certified no-contact present:
+    // the host BESIDE the panel, gesture cycle aimed at it (look -0.8),
+    // body envelope at 0.862W clear of both the edge and the rows. The
+    // contact verbs this scene needs live on the other beats (the beat's
+    // own hero is the two-panel system he stands beside).
+    drawStickmanV2(ctx, W * 0.862, H * 0.645, 1.5, t, {
       pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
       alpha: clamp01((t - 500) / 500),
       look: -0.8,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       parallax: true,
-      // M/U6 arbitration: the contact pulls 22 → 8px off the panel edge and
-      // rides the panel's UPPER band (py + 100 → + 48) — at the old offset
-      // the solved hand rect plated THE MOOD's chip by 13-21px under the
-      // guard camera; the upper band is clear of the chip row.
-      contact: { x: W * 0.545 + vsW + 8, y: py + 48, hand: 'palm' },
     }, 27);
   } else if (mode === 'left' || mode === 'right') {
     // single-panel modes: the host owns the empty half — presenting at the
@@ -1427,15 +1438,19 @@ export function splitNumbersScene(g: SceneCtx): void {
           // separation ring (adjacent dots never touch), commits to 0.88
           // alpha, and grows one step: the band reads as HOUSEHOLDS at the
           // feed, not as texture.
+          // U-fix (audit flaw 4 — COUNTABLE UNITS): one more size step and
+          // a heavier ring — the band must read as discrete households a
+          // viewer can count, not as a gradient wash (the premium
+          // data-viz benchmark: dots are units, not decoration).
           const isMarket = dcx < W / 2;
           ctx.strokeStyle = rgba(PALETTE.card, 0.9);
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.arc(dcx, dcy, 8.2, 0, Math.PI * 2);
+          ctx.arc(dcx, dcy, 9.6, 0, Math.PI * 2);
           ctx.stroke();
           ctx.fillStyle = isMarket ? rgba(PALETTE.up, 0.88) : rgba(PALETTE.down, 0.88);
           ctx.beginPath();
-          ctx.arc(dcx, dcy, 7.2, 0, Math.PI * 2);
+          ctx.arc(dcx, dcy, 8.4, 0, Math.PI * 2);
           ctx.fill();
         }
         // the half labels — the band says what it shows (LABEL_FLOOR: the

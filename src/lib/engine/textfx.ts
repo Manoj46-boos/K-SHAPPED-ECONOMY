@@ -8,7 +8,7 @@ import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './e
 import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR } from './theme';
 import { Stickman, walkIn } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
-import { registerPill, registerFixed } from './collision';
+import { registerPill, registerFixed, registerText } from './collision';
 import { captionDuplicatesHeadline } from './scene-context';
 // PHASE 4 (FEED THUMB-STOP): the chapter divider joins the stage system.
 import { drawStageWorld } from './stage';
@@ -109,6 +109,13 @@ export function drawCaptions(
     winStart = Math.max(0, lastSpoken - 1);
     winEnd = Math.min(len, winStart + maxWords);
   }
+  // U10 (audit flaw 19 — THE LONE FRAGMENT): at the sentence tail the
+  // sliding window could land on a single mid-word fragment alone in the
+  // pill ("…check"). The tail keeps a 3-word context instead.
+  if (lastSpoken >= len - 1 && winEnd - winStart < 3 && len >= 3) {
+    winStart = Math.max(0, len - 3);
+    winEnd = len;
+  }
   const continued = winStart > 0;
   // R3 (F62): MARK_W / ellW / trlW / trails deleted — the retired chevrons
   // reserved zero width, so every consumer branched on a constant 0.
@@ -124,7 +131,12 @@ export function drawCaptions(
     const curEnd = words[lastSpoken + 1]?.t ?? cur.t + 2600;
     const f = curEnd > cur.t ? clamp01((tMs - cur.t) / (curEnd - cur.t)) : 1;
     trailFade = 1 - f;
-    if (trailFade > 0.02) {
+    // U10 (audit flaw 19): the half-faded trail word only joins when it
+    // FITS its crossfade band — a long trailing word stuck out of the
+    // pill's left edge mid-fade ("once —" clipped at the edge). Short
+    // connectors (the trail's actual job) keep the crossfade; long words
+    // leave cleanly.
+    if (trailFade > 0.02 && ctx.measureText(words[winStart - 1].w).width < fontSize * 6.2) {
       winWords = [{ ...words[winStart - 1], __trail: true } as CaptionWord, ...winWords];
     }
   }
@@ -529,15 +541,53 @@ export function drawChapterCard(
   }
   // title — v4 (audit §4.3): serif like every scene headline; one family
   // policy for scene titles kills the “brand switches voice” note
-  setFont(ctx, 62, 700, FONT_DISPLAY);
+  // U4 (audit flaw 17 — THE DIVIDER TITLE CONTRACT): the one-line
+  // fitShrink floor (30px) let long titles overflow at non-1920 outputs,
+  // and the divider's dead band sat unfilled beneath the title. The title
+  // now WRAPS to two balanced centered lines (breaking at the space
+  // nearest the middle) when one line would shrink below 46px, fills the
+  // band below the rule, and registers every shipped line — a regression
+  // to truncation fails the sweep.
+  const titleMax = W - 400;
+  let titleSize = 62;
+  let titleLines: string[];
+  setFont(ctx, titleSize, 700, FONT_DISPLAY);
+  if (ctx.measureText(title).width > titleMax) {
+    titleSize = 56;
+    setFont(ctx, titleSize, 700, FONT_DISPLAY);
+    const words = title.split(' ');
+    let best = -1;
+    let bestDiff = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const w1 = ctx.measureText(words.slice(0, i).join(' ')).width;
+      const w2 = ctx.measureText(words.slice(i).join(' ')).width;
+      if (Math.max(w1, w2) <= titleMax && Math.abs(w1 - w2) < bestDiff) {
+        bestDiff = Math.abs(w1 - w2);
+        best = i;
+      }
+    }
+    if (best > 0) {
+      titleLines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+    } else {
+      titleSize = fitShrink(ctx, title, titleMax, 56, FONT_DISPLAY);
+      titleLines = [title];
+    }
+  } else {
+    titleSize = fitShrink(ctx, title, titleMax, 62, FONT_DISPLAY);
+    titleLines = [title];
+  }
   ctx.fillStyle = PALETTE.ink;
-  // D-4 (100-judge dossier): fitShrink re-sets the font as it shrinks —
-  // without the family it silently swapped the serif display face for the
-  // UI face and every chapter title rendered in Inter (verified on frame
-  // 20-chaptercard). The family now rides the shrink loop.
-  const size = fitShrink(ctx, title, W - 400, 62, FONT_DISPLAY);
-  void size;
-  ctx.fillText(title, W / 2, H * 0.56);
+  titleLines.forEach((ln, i) => {
+    const ty = H * (titleLines.length > 1 ? 0.525 + i * 0.055 : 0.56);
+    ctx.fillText(ln, W / 2, ty);
+    registerText(
+      `chapterCard:title${i}`,
+      W / 2 - ctx.measureText(ln).width / 2,
+      ty - titleSize,
+      ctx.measureText(ln).width + 8,
+      Math.ceil(titleSize * 1.3)
+    );
+  });
   // progress dots — v4 (audit P1-5): the active chapter dot is enlarged
   // and ringed so the row reads as navigation, not decoration
   // v10 (panel TYPE-5): dots became a RAIL — bigger dots (9px), a hairline
@@ -551,7 +601,7 @@ export function drawChapterCard(
   // PHASE-0 round 2: the rail drops from 0.5H+96 (0.59H) to 0.63H — it
   // now sits between the title (0.56H) and the signpost host (0.78H),
   // keeping every band on the card occupied.
-  const dotY = H * 0.63;
+  const dotY = H * 0.665; // U4: the rail sits INTO the card's dead band (the phone gate's 26% empty-band flag)
   // connector rail — the traveled span in gold, the rest in grid
   if (total > 1) {
     ctx.strokeStyle = rgba(PALETTE.grid, 0.55);
@@ -650,8 +700,12 @@ export function drawChapterCard(
     // P3 (Verdict report): a real walking entrance at 0.55 rig.
     const arrivePose = Stickman.poseAt(t, { gesture: 'pointR', speaking: false, seed: 3 });
     // U4 (upgrade pack): the walk completes INSIDE the card's dwell.
-    const w = walkIn(t, -90, 150, Math.min(1250, dur * 0.8), arrivePose, 0.55, 3);
-    drawStickmanV2(ctx, w.x, sy + 58, 0.55, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
+    const w = walkIn(t, -90, 150, Math.min(1250, dur * 0.8), arrivePose, 0.78, 3);
+    // U4: the guide rises to the presence band (0.55 → 0.78) — at 0.55 the
+    // divider's only figure read as 0.4% human mass at the feed and the
+    // bottom band stayed a loading screen. Same walk, same signpost; the
+    // guide now owns the frame's lower-left quadrant with the rail.
+    drawStickmanV2(ctx, w.x, sy + 58, 0.78, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
     ctx.restore();
   }
   ctx.restore();
@@ -681,7 +735,13 @@ export function drawWatermark(
   ctx: CanvasRenderingContext2D,
   W: number,
   channelName: string,
-  alpha = 0.85
+  alpha = 0.85,
+  // U-fix (audit flaw 2 — CHROME NEVER PLATES THE SUBJECT): on the cold
+  // open's shock close-up the host's head rises into the watermark's text
+  // band and the lockup shipped ON his face. When textYield is set the
+  // watermark draws the K MARK only — the brand stays, the text run
+  // yields to the figure (the same stand-down grammar the rail uses).
+  textYield = false
 ): void {
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -706,10 +766,13 @@ export function drawWatermark(
   ctx.fillStyle = rgba(PALETTE.ink, 0.92);
   ctx.textAlign = 'left';
   const wn = channelName.toUpperCase();
-  ctx.fillText(wn, 24, 8);
-  // measure while the watermark face is still active (after restore the
-  // font is whatever the caller last set — PANEL-10 caught this)
-  const tw = ctx.measureText(wn).width;
+  let tw = 0;
+  if (!textYield) {
+    ctx.fillText(wn, 24, 8);
+    // measure while the watermark face is still active (after restore the
+    // font is whatever the caller last set — PANEL-10 caught this)
+    tw = ctx.measureText(wn).width;
+  }
   ctx.restore();
   // PANEL-10 (guard v2): the watermark is FIXED furniture — it never rides
   // the camera, so scene content that the camera lifts or pushes into its
@@ -721,7 +784,7 @@ export function drawWatermark(
   // plated the 2.65 figure's dome apex on two walk beats (11 sweep
   // violations while the drawn head cleared the glyphs). The band now ends
   // at the drawn ink: 42 + tw.
-  registerFixed('watermark', 40, 30, Math.max(240, 42 + tw), 46);
+  registerFixed('watermark', 40, 30, textYield ? 44 : Math.max(240, 42 + tw), 46);
   void W;
 }
 

@@ -857,7 +857,7 @@ export const SCRIPT: ChapterSpec[] = [
             { big: '42%', label: 'of the 2025 return · seven stocks', tone: 'gold' },
             { big: '<1.5%', label: 'of the names', tone: 'down' },
           ],
-          callbackChip: 'sound familiar? the small-cap rotation from earlier',
+          callbackChip: 'sound familiar? — the small-cap rotation',
         }),
       },
       {

@@ -680,7 +680,14 @@ export function chartJourneyScene(g: SceneCtx): void {
   // chart down 90px re-stacked the annotation pills into the band label
   // (the self-review pair caught it). The comps now differ by FURNITURE +
   // presenter staging, not by plot geometry.
-  const chartY = H * 0.22 + (compJ === 2 ? -18 : 0);
+  // U2 (audit flaw 7 — THE CLIPPED TOP TICK): the plot's top rail sat at
+  // H*0.22 = 237.6 — INSIDE the scene title's registered band (170-246),
+  // so the card plate clamped its own top to 252 and the topmost y-tick
+  // label ('35k') shipped half-sliced by the card edge. The plot drops
+  // 43px (top rail 280.8, label top ~258 — 6px clear of the card top at
+  // 252) and the plot height yields the same delta so the walkway floor
+  // (and every lane certified against it) holds exactly.
+  const chartY = H * 0.26 + (compJ === 2 ? -18 : 0);
   const chartW = W - 330 - 340; // PLAYBOOK D3: 1310 → 1250 (truck clearance)
   const extraStats = (s.extraStats as any[]) || [];
   // v3 (panel P0-2 follow-up): with 2 stat rows the v2 stack reached
@@ -698,7 +705,7 @@ export function chartJourneyScene(g: SceneCtx): void {
   // registered band. The plot grows to 0.32H — the walker's crown clears
   // the title by ~49px, the chart's base drops to ~584 (still ~210px
   // above the caption zone), and the plot itself reads taller.
-  const chartH = H * (extraStats.length >= 1 ? 0.32 : 0.42);
+  const chartH = H * (extraStats.length >= 1 ? 0.32 : 0.42) - H * 0.04; // U2: floorY holds (see chartY note)
   // PHASE 2 item 4 (report §6 Phase 2 — TERRAIN STAGING): the plot floor is
   // the host's walkway — feet ON the axis while the pen draws. The
   // annotation pills yield ABOVE his crown (crownTopY below).
@@ -803,7 +810,7 @@ export function chartJourneyScene(g: SceneCtx): void {
     // Drawn RAW (not card()): the plate is room scenery the axis walker
     // stands INSIDE by design (the terrain grammar) — registering it would
     // convict every host band that legally crosses it.
-    const cardTop = Math.max(plotY0 - 46, 252);
+    const cardTop = Math.max(plotY0 - 46, 252); // U2: plot top now clears 252 (see chartY note)
     ctx.save();
     // V1 FIX: the journey plate casts the film's card-shadow grammar (two
     // soft passes, lower-left light) — the biggest card in the film stops
@@ -1629,7 +1636,12 @@ export function dotGridScene(g: SceneCtx): void {
   // moved INTO the caption line at the bottom — the ratio is stated in the
   // one place nothing can collide with.
   const gridY = H * 0.235;
-  const gridH = H * 0.46;
+  // U6 (audit flaw 9 — THE CAPTION LANE): the field ran to H*0.235+0.46H =
+  // 751 while the caption row sits at CAPTION_ZONE_TOP-46 = 754 with ~38px
+  // glyph ascent — the payoff line printed straight through the last two
+  // dot rows. The field yields the caption lane (bottom 702, 52px clear
+  // of the caption's glyph top).
+  const gridH = H * 0.415;
   // PLAYBOOK D3 (follow-up): the grid narrows (W-660 → W-720) so the
   // W*0.82 host's full-body envelope keeps clear of the registered field
   // through every exit-window camera state (the 0.86→0.82 move re-ran
@@ -2470,9 +2482,13 @@ export function credibilityChipsScene(g: SceneCtx): void {
     // B5 (market review — THE BURIED CAPTION): the year line's baseline at
     // +60 put its lower half inside CAPTION_ZONE_TOP (800) — the 2-row
     // caption pill plated "published in 2,0…" on every wide-caption frame.
-    // The caption now anchors in the 711-800 clear band, fully above the
-    // pill at every chip count, and registers as reading text.
-    const yearY = Math.min(H * 0.225 + chipsList.length * 96 + 48, CAPTION_ZONE_TOP - 30);
+    // The caption now anchors in the clear band, fully above the pill at
+    // every chip count, and registers as reading text.
+    // U-fix (audit flaw 23 class — THE 40px CLEARANCE LAW): the -30 anchor
+    // left the registered band 18px above the pill — the sweep's
+    // captionClearance class convicted it (19 hits @476-478s). The band
+    // bottom now clears the pill zone by the full 40px law.
+    const yearY = Math.min(H * 0.225 + chipsList.length * 96 + 48, CAPTION_ZONE_TOP - 56);
     registerRect('credibilityChips:year', W / 2 - 320, yearY - 44, 640, 56);
     ctx.fillText(s.year as string, W / 2, yearY);
     ctx.restore();
@@ -4113,12 +4129,15 @@ export function aiDatacenterScene(g: SceneCtx): void {
         // perspective, not on a decal. PANEL-12 / P2-1: foreground parallax.
         shadowSkew: (W / 2 - 1480) * 0.06,
         parallax: true,
-        // CONTACT VERB: palm ON the hero rack's TOP face (x 1375, y 408).
-        // The right face is 0.94-ink — an ink hand on it merges (ink-on-ink);
-        // the top face is the lit 0.16-white plane, so the palm and its
-        // contact shadow read against it, and the gesture is the classic
-        // rack-touch.
-        contact: { x: 1375, y: 408, hand: 'palm' },
+        // CONTACT VERB: palm ON the hero rack (x 1375). U-fix (audit flaw
+        // 14 — THE ARM-ACROSS-THE-FACE): the top-face target (y 408) sat at
+        // chin height — the solved arm crossed the host's own face zone to
+        // reach it. The palm now lands at chest height (y 490): the arm
+        // angles DOWN toward the machine, the face stays clear, and the
+        // ivory hand glyph (the ivory fill + ink contour language) reads
+        // against the rack's dark face — the ink-on-ink worry retired with
+        // the ivory hand language.
+        contact: { x: 1375, y: 490, hand: 'palm' },
       }, 27);
     // PHASE 1 SCALE LAW: the field host registers as a subject — palm ON
     // the hero rack's top face is the declared contact verb. PHASE 3: the
@@ -4963,18 +4982,30 @@ export function fundSplitScene(g: SceneCtx): void {
       roundRect(ctx, grayX + col * 27, gy + 132 + row * 46, 20, h + 4, 3);
       ctx.fill();
     }
-    // C2 FIX (100-JUDGE PANEL REPORT §2.2/§2.3 — WHISPER LABELS): '493
-    // others' rode inkSoft and its sub-line inkFaint — both under contrast
-    // after the transcode. Ink at 0.9 / 0.85, per the report's label law.
-    setFont(ctx, 40, 700);
+    // U6 (audit flaw 15 — THE WALL'S OWN LANE): '493 others' rode at
+    // gy+356 and 'sorted by return' at gy+404 — both INSIDE the wall's
+    // pillar rows (gy+132 .. gy+408), so the caption printed straight
+    // through the block stack it names. The count now rides an ivory chip
+    // anchored at the wall's top-right corner (above the first pillar
+    // row, right-aligned to the wall's edge, clear of the presenter's
+    // envelope at 1420±117); 'sorted by return' retires to the VO — the
+    // descending profile and the re-sort scan carry the encoding.
+    setFont(ctx, 34, 700);
+    const wl = '493 others';
+    const wlW = ctx.measureText(wl).width + 36;
+    const wlX = grayX + 513 - wlW;
+    const wlY = gy + 132 - 50;
+    registerText('fundSplit:wallLabel', wlX, wlY, wlW, 44);
+    ctx.fillStyle = rgba(PALETTE.white, 0.94);
+    roundRect(ctx, wlX, wlY, wlW, 44, 10);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.grid, 0.5);
+    ctx.lineWidth = 2;
+    roundRect(ctx, wlX, wlY, wlW, 44, 10);
+    ctx.stroke();
     ctx.fillStyle = rgba(PALETTE.ink, 0.9);
-    ctx.fillText('493 others', grayX, gy + 356);
-    setFont(ctx, 40, 600);
-    ctx.fillStyle = rgba(PALETTE.ink, 0.85);
-    const sw2 = ctx.globalAlpha;
-    ctx.globalAlpha = sw2 * clamp01((t - 2400) / 600);
-    ctx.fillText('sorted by return', grayX, gy + 404);
-    ctx.globalAlpha = sw2;
+    ctx.textAlign = 'left';
+    ctx.fillText(wl, wlX + 18, wlY + 31);
     // P0 defect sweep (THE FUND SLAB — "label the bar, give it an axis
     // baseline and a border — it is the film's biggest number"): the
     // seven-vs-493 block was a floating crop. It now stands on an AXIS:
@@ -5122,7 +5153,7 @@ export function fundSplitScene(g: SceneCtx): void {
     // assert convicted it at 12-14px under camera). The cascade raises 16px.
     // M-camera arbitration: another 8px up — the raised M2 drift consumed
     // the old 12px margin (0-1px grazes at the worst sampled camera).
-    const y = H * 0.5 - 24 + i * 120;
+    const y = H * 0.5 - 42 + i * 120; // U6: chip 1 clears the instrument's floor line (614) by 16px
     const c = TONE(st.tone || 'default');
     registerRect(`fundSplit:stat${i}`, W * 0.09, y, 420, 104);
     card(ctx, W * 0.09, y, 420, 104, { r: 24, settle: { t, landT: (i + 1) * 950 } }); // D2 settle
@@ -5179,18 +5210,37 @@ export function fundSplitScene(g: SceneCtx): void {
       // horizontally clear of the stat column (the centered plate starts
       // x≈735, the stat chips end x≈592) and clear of the 7-vs-493
       // graphic's band — one clean rectangle, every camera state.
-      const chy = CAPTION_ZONE_TOP - 70;
-      registerRect('fundSplit:callbackChip', W / 2 - tw / 2 - 28, chy, tw + 56, 54);
+      // U6 (audit flaw 15): the chip anchored at CAPTION_ZONE_TOP-70 = 730
+      // — the 7-vs-493 slab's own bottom border sits at gy+430 (gy =
+      // 0.28H), so the gold plate shipped ON the border line. The chip now
+      // centers in the free band between the slab bottom and the caption
+      // pill: top 738, bottom 792 — 6px clear of both.
+      // U6 (audit flaw 15): the chip anchored at CAPTION_ZONE_TOP-70 = 730
+      // — the slab's bottom border sits at gy+430 (732), so the gold plate
+      // shipped ON the border line, and every caption-lawful slot below it
+      // collides with the stat column or the callback's own length. The
+      // chip re-anchors as an ON-INSTRUMENT callout at the wall's lower
+      // left (y 610-664): the premium infographic grammar — the callout
+      // rides the data it annotates, one pillar column behind its plate,
+      // clear of the stat chips (end x 593), the caption pill and the
+      // presenter.
+      const chy = 610;
+      // U6 round 2 (sweep + reviewer): the host's satchel/hip register
+      // reaches x~1300 at 1420 — the 1040 center grazed it. The shortened
+      // callback text centers at 930: clear of chip2 (ends 593), the
+      // satchel (1300) and the caption pill.
+      const chxC = 930;
+      registerRect('fundSplit:callbackChip', chxC - tw / 2 - 28, chy, tw + 56, 54);
       ctx.fillStyle = PALETTE.goldWash;
-      roundRect(ctx, W / 2 - tw / 2 - 28, chy, tw + 56, 54, 27);
+      roundRect(ctx, chxC - tw / 2 - 28, chy, tw + 56, 54, 27);
       ctx.fill();
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = PALETTE.gold;
-      roundRect(ctx, W / 2 - tw / 2 - 28, chy, tw + 56, 54, 27);
+      roundRect(ctx, chxC - tw / 2 - 28, chy, tw + 56, 54, 27);
       ctx.stroke();
       ctx.fillStyle = PALETTE.goldDeep;
       ctx.textAlign = 'left';
-      ctx.fillText(cb, W / 2 - tw / 2, chy + 36);
+      ctx.fillText(cb, chxC - tw / 2, chy + 36);
       ctx.restore();
     }
   }

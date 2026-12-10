@@ -133,6 +133,16 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // close-up frames host-braced-against-the-wall, hand planted.
   'c8-fund': { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 1420, py: 560 },
   'c9-three': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 500, py: 560 },
+  // U8 (audit flaw 22 — THE EMOTION BUDGET): three reaction windows in
+  // 19.9 minutes shipped long parked-page stretches. Two more windows join
+  // at the NUDDLE register (amp ~0.15 vs the twist's 0.4): the record-high
+  // numbers beat (c3-twin) and the debt-cards beat (c7-debt) — the film's
+  // emotional peaks now land a camera answer every ~4 minutes. Pivots sit
+  // on each scene's staged host chest (chartTwin host x1672/H0.66; the
+  // debt cards' presenter column), and the interrupt scheduler yields to
+  // these windows, so the two systems never stack.
+  'c3-twin': { atFrac: 0.35, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1672, py: 570 },
+  'c7-debt': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1500, py: 560 },
 };
 
 /**

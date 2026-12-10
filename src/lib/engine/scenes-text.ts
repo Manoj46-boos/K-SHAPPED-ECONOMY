@@ -261,11 +261,14 @@ export function bigTextScene(g: SceneCtx): void {
   // sparkle burst is GONE from the statement beat — celebration VFX
   // never sits on statement typography; the slam's own impact grammar
   // (micro-shake + ring) carries the emphasis.
-  // PHASE-4 (report §11 Phase 4) + Table 2 receipt 8: the count host's
-  // alpha keys to BEAT time (a 12s-cap re-split group no longer replays his
-  // entrance mid-count) and commits to the 0.85 floor / 180ms ramp — he
-  // arrives after the slam at full presence instead of condensing.
-  const hp = g.beatT < 2200 ? 0 : 0.85 + 0.15 * clamp01((g.beatT - 2200) / 180);
+  // U9 (audit flaw 11 — THE STATEMENT HOST ALWAYS LANDS): the alpha keyed
+  // to BEAT time (beatT >= 2200) — on 12s-cap re-split groups the beat
+  // clock restarts and the count host vanished for whole windows (the
+  // harness frame 09 statement shipped with no body at all). The landing
+  // keys to the SCENE clock now (never resets inside a sceneKey run): he
+  // arrives once, 700ms after the slam, in every group.
+  const hpT = g.sceneT;
+  const hp = hpT < 700 ? 0 : 0.85 + 0.15 * clamp01((hpT - 700) / 180);
   if (hp > 0) {
     const pose = Stickman.poseAt(t, { gesture: 'count2', speaking: false });
     // v3 (panel P0-3): v2 renderer — one body style across the whole film
@@ -285,7 +288,7 @@ export function bigTextScene(g: SceneCtx): void {
     // → tip lands); the body core 1256-1404 stays 96px right of the
     // underline's full extent (wipe ends 1160). Ground 735 keeps the feet
     // band clear of the 2-row pill (top 796).
-    const sinceLand = t - 2200;
+    const sinceLand = hpT - 700;
     const squash = sinceLand >= 0 && sinceLand < 300
       ? Math.sin((sinceLand / 300) * Math.PI)
       : 0;
@@ -301,7 +304,11 @@ export function bigTextScene(g: SceneCtx): void {
       // arrived). At 1420 the envelope clears the text column; the held
       // card (his contact verb) rides along, and the reach-less palm solve
       // retires with it (the card IS the verb here).
-      drawStickmanV2(ctx, 1420, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, prop: 'holdCard' as const, holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
+      // U9 follow-up (this audit): the grid field's right edge is 1264 —
+      // the core at 1420±117 grazed its last column. 1490 puts the full
+      // body envelope clear of the field and inside the frame at the 2-row
+      // caption camera.
+      drawStickmanV2(ctx, 1490, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, prop: 'holdCard' as const, holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
   }
 }
 
@@ -1668,13 +1675,19 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.beginPath();
       ctx.arc(bellX, bellY + 16, 4.5, 0, Math.PI * 2);
       ctx.stroke();
-      // the sourcing promise — U9 (F8): it rides INSIDE the box (the box
-      // grows 74 → 96 to carry it): the old by+104 baseline hung 30px
-      // BELOW the plate, colliding with the channel tagline's band — the
-      // top band read as one run-on line. One brand voice, one band.
-      setFont(ctx, 22, 600);
+      // the sourcing promise — U9 (F8) put it INSIDE the box; the type
+      // floor forced the 22px request up to 34 and the line ran ~110px
+      // past the plate's right edge, printing over the room (audit flaw
+      // 18's shipped overlap). U5: the promise now owns its own band
+      // BELOW the box (box bottom 196, teaser card top ~270) — measured,
+      // registered, and structurally unable to touch the click target or
+      // the channel name.
+      setFont(ctx, 26, 600);
       ctx.fillStyle = rgba(PALETTE.ink, 0.62);
-      ctx.fillText('every source, linked below', bx + 104, by + 78);
+      ctx.textAlign = 'left';
+      const srcY = by + bh + 40;
+      registerText('endScreen:sourcing', bx + 2, srcY - 30, 420, 44);
+      ctx.fillText('every source, linked below', bx + 2, srcY);
       ctx.restore();
     }
   }

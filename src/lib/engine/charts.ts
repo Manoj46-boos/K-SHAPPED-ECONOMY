@@ -395,10 +395,32 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     // band's top rail is empty ink in every caller.
     // U-10 (THE 4.5:1 LAW): the label rides a white chip like the context
     // band's — goldInk on white clears AA by construction.
-    ctx.translate(bx + bw / 2, y + 26);
+    // U2 (audit flaw 6 — THE LABEL NEVER PLATES THE WALKER): the band sits
+    // on the chart's right where the axis walker PARKS (crownX) — the
+    // centered chip shipped behind his head, and his flag arm crossed it.
+    // When the band's centre enters the walker's envelope the chip slides
+    // to the band's far side (left edge first, then right), clamped inside
+    // the band, so label and presenter never share one rect.
     setFont(ctx, TYPE_FLOOR, 600); // v9 (D-07): 24→28 floor
+    const plWpre = ctx.measureText(opts.peakBand.label).width + 32;
+    const crownX2 = opts.crownX;
+    let cxL = bx + bw / 2;
+    if (crownX2 !== undefined) {
+      const crown = crownX2 as number;
+      // U2 (audit flaw 6): the walker's work envelope is his body column
+      // (±240) PLUS the raised flag arm's reach (~300 left of the park).
+      // The chip is often WIDER than its band, so dodging inside the band
+      // cannot clear the arm — the chip slides LEFT until its right edge
+      // owns 300px of air from the park (clamped inside the plot).
+      if (cxL + plWpre / 2 > crown - 300 && cxL - plWpre / 2 < crown + 240) {
+        cxL = Math.min(bx + bw / 2, crown - 300 - plWpre / 2);
+      }
+      cxL = Math.max(cxL, x + plWpre / 2 + 8);
+      cxL = Math.min(cxL, x + w - plWpre / 2 - 8);
+    }
+    ctx.translate(cxL, y + 26);
     ctx.textAlign = 'center';
-    const plW = ctx.measureText(opts.peakBand.label).width + 32;
+    const plW = plWpre;
     ctx.fillStyle = rgba(PALETTE.white, 0.94);
     roundRect(ctx, -plW / 2, -21, plW, 40, 10);
     ctx.fill();
@@ -409,6 +431,10 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     ctx.fillStyle = PALETTE.goldDeep;
     ctx.fillText(opts.peakBand.label, 0, 7);
     ctx.restore();
+    // U2: the moved chip registers so the guard sweep enforces the new
+    // lane (a regression back under the walker fails the build gate).
+    registerRect('chart:peakLabel', cxL - plW / 2, y + 26 - 21, plW, 40);
+    registerText('chart:peakLabelTxt', cxL - plW / 2, y + 26 - 21, plW, 40);
   }
 
   // B2b FIX (100-Judge report — CHART DRAW-ONS SHIP AS PALE VOIDS, 105s
@@ -446,9 +472,13 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     // rides high (record plateaus) the fill's upper boundary read as a HARD
     // horizontal edge across the card. The gradient now eases in over the
     // top 18% (0.20 → 0.42) so the field fades toward the plot rail.
-    g.addColorStop(0, rgba(tone0, 0.20));
-    g.addColorStop(0.18, rgba(tone0, 0.42));
-    g.addColorStop(1, rgba(tone0, 0.2));
+    // U2 RAISE (audit flaw 8 — THE WASHED PLOT): the area is the chart's
+    // largest data-ink mass and was its faintest element at the 320 twin —
+    // the top stops rise one committed step (0.20/0.42 → 0.30/0.55). The
+    // curve stays the darkest ink; the field reads as DATA at feed scale.
+    g.addColorStop(0, rgba(tone0, 0.30));
+    g.addColorStop(0.18, rgba(tone0, 0.55));
+    g.addColorStop(1, rgba(tone0, 0.28));
     ctx.fillStyle = g;
     ctx.fill();
     ctx.restore();
@@ -475,9 +505,9 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       const gF = ctx.createLinearGradient(0, y, 0, y + h);
       // V3b PATCH: the same soft top the single-series fill got — the
       // multi-series fields no longer print a hard edge at the plot rail.
-      gF.addColorStop(0, rgba(toneF, siF === 0 ? 0.14 : 0.10));
-      gF.addColorStop(0.18, rgba(toneF, siF === 0 ? 0.30 : 0.22));
-      gF.addColorStop(1, rgba(toneF, siF === 0 ? 0.12 : 0.08));
+      gF.addColorStop(0, rgba(toneF, siF === 0 ? 0.20 : 0.15));
+      gF.addColorStop(0.18, rgba(toneF, siF === 0 ? 0.42 : 0.32));
+      gF.addColorStop(1, rgba(toneF, siF === 0 ? 0.17 : 0.11));
       ctx.fillStyle = gF;
       ctx.fill();
       ctx.restore();
@@ -826,13 +856,17 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
         if (crownX !== undefined) {
           const laneL = lxA - tw / 2 - 16;
           const laneR = lxA + tw / 2 + 16;
-          if (laneR > (crownX as number) - 210 && laneL < (crownX as number) + 210) return true;
+          // U2 widen (audit flaw 6): the lane covered the torso column but
+          // the swinging arms/satchel reached wider — the hip-band hits
+          // shipped at the old ±210. The avoid-lane is the walker's full
+          // work envelope now.
+          if (laneR > (crownX as number) - 240 && laneL < (crownX as number) + 240) return true;
         }
         if (row + pillBot <= (crownBand as number) - 14) return false; // plate clears the crown
         if (crownX === undefined) return true; // a crown-band plate with no lane x: treat as hit
         const pL = lxA - tw / 2 - 16;
         const pR = lxA + tw / 2 + 16;
-        return pR > (crownX as number) - 170 && pL < (crownX as number) + 170;
+        return pR > (crownX as number) - 200 && pL < (crownX as number) + 200;
       };
       // B3 FIX: the band caption's rect (right-aligned at the band's right
       // edge, drawn above) — an obstacle for the annotation search, so the
@@ -1038,8 +1072,21 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
           const lxTry = Math.min(xHi, Math.max(xLo, lx2 + xOff));
           const pillXt = lxTry - half - 16;
           let lyTry = lyC;
+          // U2 (sweep round, this audit): the x-slide could walk a pill
+          // INTO the walker's lane after the pre-slide yield had passed —
+          // the hip-band and grip-hand hits at 240-320s. The slide skips
+          // candidates that hit the walker's body envelope or the band
+          // caption; if every offset fails, the least-harm/yield path
+          // below decides.
+          if (crownBand !== undefined && walkerHit(lyTry, lxTry)) continue;
+          if (bandHit(lyTry, lxTry)) continue;
           for (let step = 0; step < 6; step++) {
-            const r = { x: pillXt - 10, y: lyTry - pillTop - 10, w: pillW + 20, h: pillH + 20 };
+            // U2 (audit flaws 5-6 — THE VISUAL AIR LAW): the candidate rect
+            // tests with a 30px visual-air margin (was 10 — shipped pills
+            // could TOUCH: the stacked gold/teal pair on c3-ndq). Two pills
+            // closer than 30px now read as one unresolved collision to the
+            // search, and it keeps hunting.
+            const r = { x: pillXt - 30, y: lyTry - pillTop - 30, w: pillW + 60, h: pillH + 60 };
             let area = 0;
             for (const o of annOccupied) {
               const ox = Math.max(0, Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x));
@@ -1067,7 +1114,12 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
           // not text: the data dot persists, the information stays in the
           // VO. A chart that plates its own labels is worse than a chart
           // that trusts its narration.
-          if (best.area > pillW * pillH * 0.10) {
+          // U2 round 3 (final sweep, this audit): the 10% yield bar let
+          // 20-30px hip-band grazes ship as least-harm placements (the
+          // walker's hip register is a hard obstacle, not a preference).
+          // The bar drops to 2% — any real contact with the presenter's
+          // envelope yields to the anchor dot and the VO.
+          if (best.area > pillW * pillH * 0.02) {
             const pyYield = y + h - ((av - yMin) / (yMax - yMin)) * h;
             const pxYield = x + xf * w;
             ctx.save();
@@ -1089,7 +1141,9 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
           lx2 = best.lx;
           lyCrown = best.ly;
         }
-        annOccupied.push({ x: lx2 - half - 16, y: lyCrown - pillTop, w: pillW, h: pillH });
+        // U2: the shipped rect stores its own 16px keep-out so every later
+        // pill measures against the AIR, not the glyph edge.
+        annOccupied.push({ x: lx2 - half - 16 - 16, y: lyCrown - pillTop - 16, w: pillW + 32, h: pillH + 32 });
       }
       // U6 (upgrade pack): the last guard — if the shipped placement still
       // intersects a plate already on the chart, the pill YIELDS ENTIRELY
@@ -1097,7 +1151,10 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       // plates its own labels is worse than a chart that trusts its narration.
       {
         const wSelf = tw + 32;
-        const rSelf = { x: lx2 - wSelf / 2, y: lyCrown - pillTop, w: wSelf, h: pillH };
+        // U2: the last guard measures with the same 16px air margin the
+        // stored rects carry, so a shipped pill can never sit closer than
+        // the air law to an earlier one.
+        const rSelf = { x: lx2 - wSelf / 2 - 16, y: lyCrown - pillTop - 16, w: wSelf + 32, h: pillH + 32 };
         // the resolver's own push for THIS pill is the set's last entry — skip it
         const others = annOccupied.slice(0, Math.max(0, annOccupied.length - 1));
         const hit = others.some((o) => rSelf.x < o.x + o.w && o.x < rSelf.x + rSelf.w && rSelf.y < o.y + o.h && o.y < rSelf.y + rSelf.h);
