@@ -5,6 +5,7 @@ exports.resetHeadlineDedup = resetHeadlineDedup;
 exports.declareOnScreenHeadline = declareOnScreenHeadline;
 exports.captionDuplicatesHeadline = captionDuplicatesHeadline;
 exports.reactionAt = reactionAt;
+exports.activeReaction = activeReaction;
 exports.reactionStart = reactionStart;
 const easing_1 = require("./easing");
 const perception_1 = require("./perception");
@@ -55,6 +56,29 @@ exports.REACTIONS = {
     // close-up frames host-braced-against-the-wall, hand planted.
     'c8-fund': { atFrac: 0.42, durMs: perception_1.AMP.reactionWindowMs, amp: perception_1.AMP.reactionAmp.fund, px: 1420, py: 560 },
     'c9-three': { atFrac: 0.4, durMs: perception_1.AMP.reactionWindowMs, amp: perception_1.AMP.reactionAmp.three, px: 500, py: 560 },
+    // U8 (audit flaw 22 — THE EMOTION BUDGET): three reaction windows in
+    // 19.9 minutes shipped long parked-page stretches. Two more windows join
+    // at the NUDDLE register (amp ~0.15 vs the twist's 0.4): the record-high
+    // numbers beat (c3-twin) and the debt-cards beat (c7-debt) — the film's
+    // emotional peaks now land a camera answer every ~4 minutes. Pivots sit
+    // on each scene's staged host chest (chartTwin host x1672/H0.66; the
+    // debt cards' presenter column), and the interrupt scheduler yields to
+    // these windows, so the two systems never stack.
+    'c3-twin': { atFrac: 0.35, durMs: perception_1.AMP.reactionWindowMs, amp: 0.15, px: 1699, py: 570 }, // pivot follows the U4 park (1699)
+    // REPORT-U7 (Visual Audit upgrade plan — STAT-ROOM EVENT SCHEDULER): the
+    // four long stat rooms take multi-window reaction schedules so a camera
+    // answer lands every <= 12 s (the audit's benchmark law). Amplitudes ride
+    // the NUDDLE register (0.15-0.2) — a designed beat, never a second twist.
+    'c5-gauge': {
+        atFrac: 0.12, durMs: perception_1.AMP.reactionWindowMs, amp: 0.16, px: 960, py: 640,
+        windows: [
+            { atFrac: 0.42, durMs: perception_1.AMP.reactionWindowMs, amp: 0.16, px: 960, py: 640 }, // Zandi's quote answers the dial
+            { atFrac: 0.74, durMs: perception_1.AMP.reactionWindowMs, amp: 0.20, px: 960, py: 640 }, // the 48% coin-flip reveal
+        ],
+    },
+    'c6-ai': { atFrac: 0.30, durMs: perception_1.AMP.reactionWindowMs, amp: 0.18, px: 700, py: 330 },
+    'c8-odds': { atFrac: 0.52, durMs: perception_1.AMP.reactionWindowMs, amp: 0.18, px: 1230, py: 640 },
+    'c7-debt': { atFrac: 0.4, durMs: perception_1.AMP.reactionWindowMs, amp: 0.15, px: 1500, py: 560 },
 };
 /**
  * The reaction envelope 0..1 for this frame — a pure function of
@@ -63,14 +87,43 @@ exports.REACTIONS = {
  * the SAME clock and can never drift apart. 320ms ease in / hold / 320ms
  * ease out; the window clamps to stay inside the group.
  */
+function window4At(gt, d, atFrac, durMs) {
+    const dur = Math.min(durMs, Math.max(900, d * 0.3));
+    let start = Math.max(1400, d * atFrac);
+    start = Math.min(start, Math.max(800, d - dur - 250));
+    return { p: (0, easing_1.window4)(gt, start, start + 320, start + dur - 320, start + dur), start, dur };
+}
 function reactionAt(sceneKey, gt, d) {
     const spec = exports.REACTIONS[sceneKey];
     if (!spec)
         return 0;
-    const dur = Math.min(spec.durMs, Math.max(900, d * 0.3));
-    let start = Math.max(1400, d * spec.atFrac);
-    start = Math.min(start, Math.max(800, d - dur - 250));
-    return (0, easing_1.window4)(gt, start, start + 320, start + dur - 320, start + dur);
+    const base = window4At(gt, d, spec.atFrac, spec.durMs);
+    let p = base.p;
+    for (const w of spec.windows ?? []) {
+        const wp = window4At(gt, d, w.atFrac, w.durMs).p;
+        p = Math.max(p, wp);
+    }
+    return p;
+}
+/**
+ * REPORT-U7 — the ACTIVE reaction window (or null): the director's
+ * close-up block reads the pivot (px/py) and amplitude from the window
+ * that is live at gt, so multi-window stat rooms push to the RIGHT
+ * subject in each window (gauge needle -> 48% pill -> ...).
+ */
+function activeReaction(sceneKey, gt, d) {
+    const spec = exports.REACTIONS[sceneKey];
+    if (!spec)
+        return null;
+    const base = window4At(gt, d, spec.atFrac, spec.durMs);
+    if (base.p > 0.01)
+        return { amp: spec.amp, px: spec.px, py: spec.py };
+    for (const w of spec.windows ?? []) {
+        const wp = window4At(gt, d, w.atFrac, w.durMs);
+        if (wp.p > 0.01)
+            return { amp: w.amp, px: w.px, py: w.py };
+    }
+    return null;
 }
 /**
  * 100-JUDGE PANEL / Phase 1 item 3 — TAKE GRAMMAR (report §6 Phase 1):
@@ -84,9 +137,13 @@ function reactionStart(sceneKey, gt, d) {
     const spec = exports.REACTIONS[sceneKey];
     if (!spec)
         return -1;
-    const dur = Math.min(spec.durMs, Math.max(900, d * 0.3));
-    let start = Math.max(1400, d * spec.atFrac);
-    start = Math.min(start, Math.max(800, d - dur - 250));
-    // the take fires only while the window is actually live at this gt
-    return gt >= start && gt <= start + dur ? start : -1;
+    const base = window4At(gt, d, spec.atFrac, spec.durMs);
+    if (gt >= base.start && gt <= base.start + base.dur)
+        return base.start;
+    for (const w of spec.windows ?? []) {
+        const wp = window4At(gt, d, w.atFrac, w.durMs);
+        if (gt >= wp.start && gt <= wp.start + wp.dur)
+            return wp.start;
+    }
+    return -1;
 }

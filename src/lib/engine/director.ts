@@ -12,7 +12,7 @@ import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, beatAt } from './timeline';
 import { SCRIPT } from './script-data';
-import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
+import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, activeReaction, resetHeadlineDedup } from './scene-context';
 import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction } from './collision';
 import { AMP, HERO } from './perception';
 import { setBeatTone } from './stickman';
@@ -1222,7 +1222,7 @@ export function drawFrame(
         ctx.save();
         if (letterboxed) ctx.translate(lbOx, lbOy);
         ctx.scale(sx, sy);
-        drawRoomRail(ctx, 1920, 1080, rf, opts.channelName, { chipsLive: t - chStart < 5000 });
+        drawRoomRail(ctx, 1920, 1080, rf, opts.channelName, { chipsLive: t - chStart >= 5000 && t - chStart < 10000 }); // REPORT-T1: rail chips start only after the chapter label retires — the entry frame carries at most two brand voices
         ctx.restore();
       }
       // P2 U12 (ONE DESIGNED ROOM PER CHAPTER FAMILY): the wall object, the
@@ -1277,7 +1277,10 @@ export function drawFrame(
     // exit K-wipe YIELDS while a reaction is live (one transition at a time).
     const rP = reactionAt(beat.beat.scene.sceneKey, gt, groupDur);
     if (rP > 0.04) {
-      const spec = REACTIONS[beat.beat.scene.sceneKey];
+      // REPORT-U7: the pivot follows the ACTIVE window (multi-window stat
+      // rooms push to the window's own subject, not the base spec's).
+      const spec = activeReaction(beat.beat.scene.sceneKey, gt, groupDur)
+        ?? REACTIONS[beat.beat.scene.sceneKey];
       const sc = camState.scale;
       const camXs = camState.dx / sc;
       const camYs = camState.dy / sc;
@@ -1449,35 +1452,19 @@ export function drawFrame(
   // captions for the film's first ~0.9s while the cold-open VO already
   // spoke — the exact dead-air window every retention study flags. The
   // plate now renders BEFORE the caption pass: the hook reads AND reads.
-  const fadeIn = 1 - clamp01((t - 600) / 300);
-  if (fadeIn > 0.02) {
+  // REPORT-U3 (THE BRAND PLATE RETIRES TO A CORNER BADGE): the full-frame
+  // plate (a bgTop field + a centred K + the pill pair) painted OVER the
+  // scene for the first ~900 ms — it erased the shock close-up that frame
+  // zero now opens on (the audit's R2 finding: "a beige field, a small gold
+  // K and two stat pills"). The brand mark survives 600 ms as a corner
+  // glyph under the watermark rail; the hook face is never covered again.
+  // (REPORT-T3 companion applied at the caption call below: the one-row
+  // window widens 6 -> 7 words — the audit's churn fix.)
+  const badgeA = 1 - clamp01((t - 300) / 300);
+  if (badgeA > 0.02) {
     ctx.save();
-    ctx.globalAlpha = fadeIn;
-    ctx.fillStyle = PALETTE.bgTop;
-    ctx.fillRect(0, 0, W, H);
-    drawK3D(ctx, W / 2, H / 2 - 130, 190, 1, 0, false);
-    const pillY = H / 2 + 160, pillW = 300, pillH = 112, gap = 64;
-    const pills: Array<{ dx: number; tone: string; big: string; sub: string }> = [
-      { dx: -pillW - gap / 2, tone: PALETTE.up, big: '+18%', sub: 'THE MARKET' },
-      { dx: gap / 2, tone: PALETTE.down, big: '16%', sub: 'THE MOOD' },
-    ];
-    for (const pl of pills) {
-      const px0 = W / 2 + pl.dx;
-      ctx.fillStyle = rgba(PALETTE.white, 0.97);
-      roundRect(ctx, px0, pillY, pillW, pillH, 22);
-      ctx.fill();
-      ctx.strokeStyle = rgba(pl.tone, 0.75);
-      ctx.lineWidth = 4;
-      roundRect(ctx, px0, pillY, pillW, pillH, 22);
-      ctx.stroke();
-      ctx.fillStyle = pl.tone;
-      ctx.textAlign = 'left';
-      ctx.font = `700 58px ${FONT_DISPLAY}`;
-      ctx.fillText(pl.big, px0 + 34, pillY + 62);
-      ctx.font = `600 27px ${FONT_UI}`;
-      ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText(pl.sub, px0 + 34, pillY + 94);
-    }
+    ctx.globalAlpha = 0.75 * badgeA;
+    drawK3D(ctx, W - 170, 170, 56, 1, 0, false);
     ctx.restore();
   }
   // U1 companion (audit flaws 1/19): captions draw in DESIGN space so
@@ -1493,7 +1480,7 @@ export function drawFrame(
     drawCaptions(ctx, 1920, 1080, t, tl.captionLines, {
       mode: opts.captions,
       maxRows: isOneRowScene ? 1 : 2,
-      maxWords: isOneRowScene ? 6 : 8,
+      maxWords: isOneRowScene ? 7 : 8, // REPORT-T3: 7-word one-row windows cut the pill churn ~14%
       // PHASE-0 (§7-D2): the 16:9 path opts into the caption-vs-headline
       // dedup — while a scene's serif headline is on screen, the karaoke
       // pill stands down for windows that repeat its words.

@@ -273,11 +273,14 @@ function bigTextScene(g) {
     // sparkle burst is GONE from the statement beat — celebration VFX
     // never sits on statement typography; the slam's own impact grammar
     // (micro-shake + ring) carries the emphasis.
-    // PHASE-4 (report §11 Phase 4) + Table 2 receipt 8: the count host's
-    // alpha keys to BEAT time (a 12s-cap re-split group no longer replays his
-    // entrance mid-count) and commits to the 0.85 floor / 180ms ramp — he
-    // arrives after the slam at full presence instead of condensing.
-    const hp = g.beatT < 2200 ? 0 : 0.85 + 0.15 * (0, easing_1.clamp01)((g.beatT - 2200) / 180);
+    // U9 (audit flaw 11 — THE STATEMENT HOST ALWAYS LANDS): the alpha keyed
+    // to BEAT time (beatT >= 2200) — on 12s-cap re-split groups the beat
+    // clock restarts and the count host vanished for whole windows (the
+    // harness frame 09 statement shipped with no body at all). The landing
+    // keys to the SCENE clock now (never resets inside a sceneKey run): he
+    // arrives once, 700ms after the slam, in every group.
+    const hpT = g.sceneT;
+    const hp = hpT < 700 ? 0 : 0.85 + 0.15 * (0, easing_1.clamp01)((hpT - 700) / 180);
     if (hp > 0) {
         const pose = stickman_1.Stickman.poseAt(t, { gesture: 'count2', speaking: false });
         // v3 (panel P0-3): v2 renderer — one body style across the whole film
@@ -297,7 +300,7 @@ function bigTextScene(g) {
         // → tip lands); the body core 1256-1404 stays 96px right of the
         // underline's full extent (wipe ends 1160). Ground 735 keeps the feet
         // band clear of the 2-row pill (top 796).
-        const sinceLand = t - 2200;
+        const sinceLand = hpT - 700;
         const squash = sinceLand >= 0 && sinceLand < 300
             ? Math.sin((sinceLand / 300) * Math.PI)
             : 0;
@@ -313,7 +316,12 @@ function bigTextScene(g) {
         // arrived). At 1420 the envelope clears the text column; the held
         // card (his contact verb) rides along, and the reach-less palm solve
         // retires with it (the card IS the verb here).
-        (0, stickman_v2_1.drawStickmanV2)(ctx, 1420, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, prop: 'holdCard', holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
+        // U9 follow-up (this audit): the grid field's right edge is 1264 —
+        // the core at 1420±117 grazed its last column. 1490 puts the full
+        // body envelope clear of the field and inside the frame at the 2-row
+        // caption camera.
+        // REPORT-U4: 1.7 law tier (was 1.17)
+        (0, stickman_v2_1.drawStickmanV2)(ctx, 1490, H * 0.681, 1.7, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, prop: 'holdCard', holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
     }
 }
 // ── stampCard: "RECORD HIGHS — ACCURATE" ─────────────────────────────────────
@@ -467,7 +475,7 @@ function stampCardScene(g) {
                 ctx.globalAlpha = dp;
                 (0, theme_1.setFont)(ctx, 56, 700);
                 const bw = ctx.measureText(chip.big).width;
-                (0, theme_1.setFont)(ctx, 30, 600);
+                (0, theme_1.setFont)(ctx, 34, 600);
                 const lw2 = ctx.measureText(chip.label).width;
                 const cw = bw + lw2 + 96;
                 const chx = cx - cw / 2;
@@ -532,7 +540,8 @@ function stampCardScene(g) {
         // M/U6 arbitration: 0.19W → 0.21W — the stouter U6 body's apex band
         // grazed the frame-edge bound by 22px at the guard camera on this
         // staging; the figure steps right, the statement column is untouched.
-        (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.21, H * 0.597, 1.3, t, { pose, alpha: hp, look: 0.6, parallax: true }, 32); // PLAYBOOK D3: ground 0.667 -> 0.597 (full-figure rect clears the 2-row pill at max camera)
+        // REPORT-U4: 1.7 law tier (was 1.3)
+        (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.21, H * 0.597, 1.7, t, { pose, alpha: hp, look: 0.6, parallax: true }, 32); // PLAYBOOK D3: ground 0.667 -> 0.597 (full-figure rect clears the 2-row pill at max camera)
     }
 }
 // ── quoteCard: caveats, quotes, disclaimer ───────────────────────────────────
@@ -804,13 +813,24 @@ function quoteCardScene(g) {
         // presence band (1.55, ground H*0.72) — a full column figure presenting
         // beside the K mark, palm still ON the foot rule's end (contact verb
         // preserved; the guard sweep re-arbitrates the wider envelope).
-        (0, stickman_v2_1.drawStickmanV2)(ctx, 1585, H * 0.72, 1.55, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
+        // REPORT-U4: 1.7 law tier (was 1.55)
+        (0, stickman_v2_1.drawStickmanV2)(ctx, 1585, H * 0.72, 1.7, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
     }
 }
 // ── takeaways: numbered cards 1-2-3 ──────────────────────────────────────────
 function takeawaysScene(g) {
     const { ctx, W, H, t, s } = g;
     bg(g, 241, 0.5);
+    // REPORT-U9/R6 (THE TONE ROOM): each takeaway travels its own room wash —
+    // gold / coral / teal — so the chapter's three beats read as three places.
+    {
+        const accentP = s.accent;
+        const roomHex = accentP?.room === 'gold' ? '#D9B224' : accentP?.room === 'coral' ? '#C2542E' : accentP?.room === 'teal' ? '#0B6E63' : null;
+        if (roomHex) {
+            ctx.fillStyle = roomHex.startsWith('#') ? roomHex + '1a' : roomHex; // 10% tint
+            ctx.fillRect(0, 0, W, H);
+        }
+    }
     const focus = s.focus ?? 0;
     // QA-SWEEP: x 110→180, y 150→205 — the raised camera register (scenePush
     // 0.22 steady + drift ±22 + exit truck −26) crops a y=150 title ≈65px
@@ -916,7 +936,8 @@ function takeawaysScene(g) {
         // onto that edge — the contact verb holds, the title reads.
         // M/U6 GUARD ARBITRATION: 1620 → 1596 — the stouter U6 envelope
         // crossed the frame edge by 23px under the guard camera at this rig.
-        (0, stickman_v2_1.drawStickmanV2)(ctx, 1596, H * 0.667, 1.3, t, { pose, alpha: (0, easing_1.clamp01)(t / 600), look: -0.5, contact: { x: 1561, y: 480, hand: 'palm' } }, 34);
+        // REPORT-U4: 1.7 law tier (was 1.3)
+        (0, stickman_v2_1.drawStickmanV2)(ctx, 1596, H * 0.667, 1.7, t, { pose, alpha: (0, easing_1.clamp01)(t / 600), look: -0.5, contact: { x: 1561, y: 480, hand: 'palm' } }, 34);
     }
     else {
         // focused card zooms; other two minimized to the left rail
@@ -1104,11 +1125,82 @@ function takeawaysScene(g) {
             // ("12–48% f…forecasts span 1–80%"). The column now starts after the
             // MEASURED numeral (the same grammar the journey stat plates use).
             const dnW = ctx.measureText(dn.big).width;
-            (0, theme_1.setFont)(ctx, 26, 600);
+            (0, theme_1.setFont)(ctx, 34, 600);
             ctx.fillStyle = theme_1.PALETTE.ink;
             ctx.fillText(dn.sub, x + 72 + dnW + 28, sy + 44);
         }
         ctx.restore();
+        // REPORT-U9/R6 (THE ACCENT OBJECT): a data vignette on the right rail —
+        // bar / split / odds, one per takeaway — a third staging element that
+        // makes the three beats distinct (the card alone shipped one layout ×3).
+        {
+            const accentP = s.accent;
+            if (accentP && focus > 0) {
+                const ax = W * 0.805, ay = H * 0.36, aw = 264, ah = 150; // REPORT-U9: rail shifted right of the card column's right edge
+                const popA = (0, easing_1.easeOutBack)((0, easing_1.clamp01)((t - 900) / 700));
+                (0, theme_1.card)(ctx, ax - 16, ay - 44, aw + 32, ah + 62, { r: 20 });
+                ctx.save();
+                ctx.globalAlpha = (0, easing_1.clamp01)((t - 900) / 500);
+                ctx.translate(ax + aw / 2, ay + ah / 2);
+                ctx.scale(popA, popA);
+                ctx.translate(-(ax + aw / 2), -(ay + ah / 2));
+                (0, theme_1.setFont)(ctx, 34, 700);
+                ctx.fillStyle = theme_1.PALETTE.inkSoft;
+                ctx.textAlign = 'left';
+                if (accentP.kind === 'bar') {
+                    ctx.fillText('the 10 largest', ax, ay + 6);
+                    ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.track, 0.35);
+                    (0, theme_1.roundRect)(ctx, ax, ay + 26, aw, 26, 13);
+                    ctx.fill();
+                    ctx.fillStyle = theme_1.PALETTE.upVivid;
+                    (0, theme_1.roundRect)(ctx, ax, ay + 26, aw * 0.38 * popA, 26, 13);
+                    ctx.fill();
+                    (0, theme_1.setFont)(ctx, 44, 700, theme_1.FONT_DISPLAY);
+                    ctx.fillStyle = theme_1.PALETTE.goldDeep;
+                    ctx.fillText('38%', ax, ay + ah + 8);
+                }
+                else if (accentP.kind === 'split') {
+                    ctx.fillText('same year, two numbers', ax, ay + 2);
+                    ctx.fillStyle = theme_1.PALETTE.downVivid;
+                    (0, theme_1.roundRect)(ctx, ax, ay + 22, aw * 0.46, 62, 12);
+                    ctx.fill();
+                    ctx.fillStyle = theme_1.PALETTE.upVivid;
+                    (0, theme_1.roundRect)(ctx, ax + aw * 0.54, ay + 22, aw * 0.46, 62, 12);
+                    ctx.fill();
+                    (0, theme_1.setFont)(ctx, 40, 700, theme_1.FONT_DISPLAY);
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('16%', ax + aw * 0.23, ay + 62);
+                    ctx.fillText('+18%', ax + aw * 0.77, ay + 62);
+                    ctx.textAlign = 'left';
+                }
+                else {
+                    ctx.fillText('three models, one economy', ax, ay + 6);
+                    ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.7);
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(ax, ay + 44);
+                    ctx.lineTo(ax + aw, ay + 44);
+                    ctx.stroke();
+                    for (const [fx, lab, col] of [[0.12, '12%', theme_1.PALETTE.up], [0.25, '25%', theme_1.PALETTE.inkSoft], [0.48, '48%', theme_1.PALETTE.down]]) {
+                        const tx = ax + aw * fx;
+                        ctx.strokeStyle = col;
+                        ctx.lineWidth = 5;
+                        ctx.beginPath();
+                        ctx.moveTo(tx, ay + 32);
+                        ctx.lineTo(tx, ay + 56);
+                        ctx.stroke();
+                        (0, theme_1.setFont)(ctx, 30, 700);
+                        ctx.fillStyle = col;
+                        ctx.textAlign = 'center';
+                        ctx.fillText(lab, tx, ay + 92);
+                    }
+                    ctx.textAlign = 'left';
+                }
+                (0, collision_1.registerRect)('takeaway-accent', ax - 16, ay - 44, aw + 32, ah + 62);
+                ctx.restore();
+            }
+        }
         // host reacting on the left
         const hp = (0, easing_1.clamp01)((t - 700) / 600);
         if (hp > 0) {
@@ -1353,7 +1445,8 @@ function commentPromptScene(g) {
     // width to fit all FIVE comments; the feet envelope (118 + camera worst)
     // stays inside the certified 1910 bound at this anchor, and the 'edge'
     // class is warn-only.
-    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.86, H * 0.635, 1.25, t, { pose, alpha: (0, easing_1.clamp01)(t / 700), look: -0.5, parallax: true }, 36);
+    // REPORT-U4: 1.7 law tier (was 1.25)
+    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.86, H * 0.635, 1.7, t, { pose, alpha: (0, easing_1.clamp01)(t / 700), look: -0.5, parallax: true }, 36);
 }
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────
 // The v1 SUBSCRIBE pill sat at W*0.58 — exactly where YouTube overlays its own
@@ -1475,7 +1568,7 @@ function endScreenScene(g) {
             const bp3 = (0, easing_1.clamp01)((t - 900) / 400);
             if (bp3 > 0) {
                 ctx.globalAlpha *= bp3;
-                (0, theme_1.setFont)(ctx, 24, 700);
+                (0, theme_1.setFont)(ctx, 34, 700);
                 const bt2 = '+22% · 12 mo';
                 const bw2 = ctx.measureText(bt2).width;
                 ctx.fillStyle = theme_1.PALETTE.up;
@@ -1535,7 +1628,8 @@ function endScreenScene(g) {
     // camera — the near hand palms the card's right edge at (820, 505)
     // every frame, contact shadow where hand meets card (reach check:
     // shoulder (849, 460) → edge 52px, lands).
-    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.44, H * 0.645, 1.3, t, { pose, alpha: (0, easing_1.clamp01)((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: 820, y: 505, hand: 'palm' } }, 37);
+    // REPORT-U4: 1.7 law tier (was 1.3)
+    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.44, H * 0.645, 1.7, t, { pose, alpha: (0, easing_1.clamp01)((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: 820, y: 505, hand: 'palm' } }, 37);
     // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
     // The panel's verdict: "no thumbnail target = the most commercially
     // important frame does brand work only." YouTube fills the right 40% with
@@ -1682,13 +1776,19 @@ function endScreenScene(g) {
             ctx.beginPath();
             ctx.arc(bellX, bellY + 16, 4.5, 0, Math.PI * 2);
             ctx.stroke();
-            // the sourcing promise — U9 (F8): it rides INSIDE the box (the box
-            // grows 74 → 96 to carry it): the old by+104 baseline hung 30px
-            // BELOW the plate, colliding with the channel tagline's band — the
-            // top band read as one run-on line. One brand voice, one band.
-            (0, theme_1.setFont)(ctx, 22, 600);
+            // the sourcing promise — U9 (F8) put it INSIDE the box; the type
+            // floor forced the 22px request up to 34 and the line ran ~110px
+            // past the plate's right edge, printing over the room (audit flaw
+            // 18's shipped overlap). U5: the promise now owns its own band
+            // BELOW the box (box bottom 196, teaser card top ~270) — measured,
+            // registered, and structurally unable to touch the click target or
+            // the channel name.
+            (0, theme_1.setFont)(ctx, 34, 600);
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.62);
-            ctx.fillText('every source, linked below', bx + 104, by + 78);
+            ctx.textAlign = 'left';
+            const srcY = by + bh + 40;
+            (0, collision_1.registerText)('endScreen:sourcing', bx + 2, srcY - 30, 420, 44);
+            ctx.fillText('every source, linked below', bx + 2, srcY);
             ctx.restore();
         }
     }

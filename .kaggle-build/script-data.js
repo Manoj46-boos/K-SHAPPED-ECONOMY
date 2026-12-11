@@ -40,6 +40,9 @@ exports.SCRIPT = [
                 scene: P('divergeK', 'c1-k-open', {
                     twistChip: true,
                     opening: true,
+                    // REPORT-U3: the cold open starts AT the shock pose — frame zero
+                    // is the hook face, the K tear lands ~2.4 s in.
+                    shockAtZero: true,
                 }),
             },
             {
@@ -345,6 +348,19 @@ exports.SCRIPT = [
                 }),
             },
             {
+                vo: 'One honest caveat on that number, though: most of the interviews behind it wrapped up before fighting with Iran reignited and gas prices started climbing again — so the mood by the time you\u2019re watching this may already be softer than that five-month high suggests.',
+                pauseAfter: 600,
+                scene: P('quoteCard', 'c4-caveat', {
+                    kicker: 'one honest caveat',
+                    lines: [
+                        'most interviews wrapped before Iran tensions reignited',
+                        'the mood by the time you watch may already be softer',
+                    ],
+                    icon: 'asterisk',
+                    hostGesture: 'shrug',
+                }),
+            },
+            {
                 vo: 'Same story from the University of Michigan. Its Consumer Sentiment Index cratered to an all-time low in May, hit by that same energy-price spike. It\u2019s climbed for two straight months since, up to a five-month high in July — but it\u2019s still down roughly 12% from a year earlier, and the survey\u2019s own director put it bluntly: “consumers are hardly ebullient about the economy.”',
                 pauseAfter: 600,
                 scene: P('chartJourney', 'c4-umich', {
@@ -363,19 +379,6 @@ exports.SCRIPT = [
                         { big: '−12%', label: 'still down vs. a year earlier', tone: 'down' },
                     ],
                     quote: '“consumers are hardly ebullient about the economy” — the survey\u2019s own director',
-                }),
-            },
-            {
-                vo: 'One honest caveat on that number, though: most of the interviews behind it wrapped up before fighting with Iran reignited and gas prices started climbing again — so the mood by the time you\u2019re watching this may already be softer than that five-month high suggests.',
-                pauseAfter: 600,
-                scene: P('quoteCard', 'c4-caveat', {
-                    kicker: 'one honest caveat',
-                    lines: [
-                        'most interviews wrapped before Iran tensions reignited',
-                        'the mood by the time you watch may already be softer',
-                    ],
-                    icon: 'asterisk',
-                    hostGesture: 'shrug',
                 }),
             },
             {
@@ -784,7 +787,7 @@ exports.SCRIPT = [
                         { big: '42%', label: 'of the 2025 return · seven stocks', tone: 'gold' },
                         { big: '<1.5%', label: 'of the names', tone: 'down' },
                     ],
-                    callbackChip: 'sound familiar? the small-cap rotation from earlier',
+                    callbackChip: 'sound familiar? — the small-cap rotation',
                 }),
             },
             {
@@ -845,6 +848,10 @@ exports.SCRIPT = [
                         '2026\u2019s small-cap rotation proves it pays',
                     ],
                     dataNumber: { big: '38%', sub: 'of the index — the 10 largest' },
+                    // REPORT-U9/R6 (THE ACCENT OBJECT): each takeaway carries its own
+                    // data vignette + tone room — three distinct stagings, not one
+                    // layout three times.
+                    accent: { kind: 'bar', room: 'gold' },
                 }),
             },
             {
@@ -860,6 +867,7 @@ exports.SCRIPT = [
                         'crashed to a 2022 low — then clawed back',
                     ],
                     dataNumber: { big: '16%', sub: 'called it good · market +18%' },
+                    accent: { kind: 'split', room: 'coral' }, // REPORT-U9/R6
                 }),
             },
             {
@@ -878,6 +886,7 @@ exports.SCRIPT = [
                     // oddsSpread scene shows the 1–80% span — two “honest ranges” minutes
                     // apart. One line reconciles them (U4).
                     dataNumber: { big: '12\u201348% avg', sub: 'forecasts span 1\u201380% \u2014 the honest range' },
+                    accent: { kind: 'odds', room: 'teal' }, // REPORT-U9/R6
                 }),
             },
             {

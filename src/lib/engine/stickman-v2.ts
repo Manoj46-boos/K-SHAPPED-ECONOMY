@@ -512,7 +512,12 @@ function boilOff(): { dx: number; dy: number } {
   // P2-6: quiet = on-threes (3 phases, full amplitude); fast = on-twos
   // (2 phases), half amplitude.
   const mod = boilFast ? 2 : 3;
-  const capPx = boilRigScale >= 2 ? 6.0 : BOIL_CAP_PX;
+  // C2 (Visual Audit upgrade plan — THE BOIL REGISTER): ±6px of screen
+  // wobble at hero rigs made thumbnails read shivered and rattled the head
+  // outline around the static features. The cap drops to 3px at rigs >= 2 —
+  // the alive-ink read survives (still ±2px at side rigs via capPx/rig),
+  // but the close-up register stops vibrating where viewers study the face.
+  const capPx = boilRigScale >= 2 ? 3.0 : BOIL_CAP_PX;
   const amp = (boilFast ? 0.5 : 1) * Math.min(AMP.boilPx, capPx / boilRigScale);
   const phase = Math.floor(boilT / BOIL_MS) % mod;
   const j = boilJoint++;
@@ -1613,6 +1618,10 @@ export function drawStickmanV2(
      *  about the feet (see the transform note at the top of the body).
      *  Drive with a short decaying pulse at the impact time. */
     squash?: number;
+    /** REPORT-U1: optional torso-envelope half-width override (rig units).
+     *  The kflip editorial stages pass 72 so the presenting host's body band
+     *  never plates the headline column (guard criticals at 240s). */
+    envHalf?: number;
     /** PHASE-5 (report §11 Phase 5 — LET THE BODY ACT): the CHART-SATCHEL
      *  — the data chapters' signature silhouette change. Strap over the
      *  far shoulder, bag at the near hip, the K chart on the flap: the
@@ -1845,7 +1854,11 @@ export function drawStickmanV2(
     // BODY CORE (56 rig units — the drawn torso half-width + outline); the
     // reaching arm stays accounted for by the contact rect, as the comment
     // below always said.
-    const envHalf = r.contact ? 56 : 88;
+    // REPORT-U1 (Visual Audit upgrade plan — THE KFLIP LANE): the kflip
+    // editorial stages narrow the torso envelope band 88 -> 72 so the host's
+    // presenting reach cannot plate the headline column's certified band
+    // (the guard's 6 criticals at 240s were this band's far edge).
+    const envHalf = r.envHalf ?? (r.contact ? 56 : 88);
     // PANEL ACCEPTANCE (audit FIX 2 — THE TOP-EDGE RULE): the envelope is
     // TWO BANDS, true to the drawn silhouette. ONE tall rect's top corners
     // were empty air — at the 0.65 ground they grazed the 405px watermark
@@ -2215,13 +2228,14 @@ export function drawStickmanV2(
     // dark tee); every extra warm band on the arms was a fourth gold that
     // blurred the silhouette into "hoodie with a bag" at 1080p and a tan
     // blob at 320px. Ink arms, clean shoulders.
-    // U2 FIX (VISUAL MARKET REVIEW - THE DOUBLED HAND): while the near
-    // hand is ENGAGED (a contact verb or a point solve), the far hand's
-    // terminal glyph suppresses - the far limb still draws, but the two
-    // solved hands no longer stack in the same frame corner as a doubled
-    // ghost. The idle both-hands language is untouched.
-    const nearEngaged = !!r.contact || pose.rHand === 'point' || pose.rHand === 'palm';
-    if (!nearEngaged) handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand, grip,
+    // U5 (Visual Audit upgrade plan — GIVE THE FAR ARM ITS HAND BACK): the
+    // old nearEngaged suppression left the far limb terminating in a bare
+    // wrist ball in every presenting/pointing pose — a missing body part
+    // shipping in most talking frames. The glyph crossfade (R3 F47) and the
+    // near-hand priority already prevent the "doubled ghost" read; two
+    // solved hands are normal anatomy in presenting poses. The far hand
+    // glyph is now ALWAYS drawn.
+    handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand, grip,
       pose.__lHandPrev !== undefined && pose.__lHandMix !== undefined
         ? { prev: pose.__lHandPrev, mix: pose.__lHandMix }
         : undefined); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale
@@ -2433,99 +2447,76 @@ export function drawStickmanV2(
     // deep-V notch. Filled + 2.6px ink outline; FP0 CAST: the worker does NOT
     // wear the brand vest — the gray-ink torso is his silhouette.
     if (!prof && !worker) {
-      ctx.fillStyle = OUTFIT.vest;
-      ctx.beginPath();
-      // U7 (F7 — THE MIDRIFF BAND): the vest started at the 0.35 chest
-      // rail, leaving the tee's ivory band visible between the vest hem
-      // and the trouser line — at hero rigs it read as a bare midriff /
-      // crop-top. The vest now owns the FULL torso (0.05..0.98): the tee
-      // shows only at the deep-V notch, and the silhouette's dark-mass
-      // base reads continuously into the trousers.
-      ctx.moveTo(rX(0.05, wW * 0.96), rY(0.05, wW * 0.96));
-      ctx.quadraticCurveTo(rX(0.5, wW * 0.99), rY(0.5, wW * 0.99), rX(0.75, wC * 0.90), rY(0.75, wC * 0.90));
-      ctx.quadraticCurveTo(rX(0.90, wC * 0.88), rY(0.90, wC * 0.88), rX(0.98, wS * 0.86), rY(0.98, wS * 0.86));
-      ctx.lineTo(lX(0.98, wS * 0.86), lY(0.98, wS * 0.86));
-      ctx.quadraticCurveTo(lX(0.90, wC * 0.88), lY(0.90, wC * 0.88), lX(0.75, wC * 0.90), lY(0.75, wC * 0.90));
-      ctx.quadraticCurveTo(lX(0.5, wW * 0.99), lY(0.5, wW * 0.99), lX(0.05, wW * 0.96), lY(0.05, wW * 0.96));
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
-    // U10 FIX (VISUAL MARKET REVIEW - THE SIGNATURE SILHOUETTE): a 12px
-    // gold K pin on the vest's left chest - the channel mark the thumbnail
-    // and end screen reuse. It GLINTS on the accent clock: a 400ms white
-    // spark every 4.2s (pure function of t, scrub-safe).
-    if (!prof && !worker) {
-      const pinK = Math.pow(Math.max(0, Math.sin(t / 4200 + seed * 1.3)), 24);
-      // the pin sits on the vest's LEFT CHEST: 28% across the torso rail at
-      // the 0.60 height fraction (the vest band runs 0.50..0.98)
-      const pinLx = lX(0.60, wW * 0.85), pinRx = rX(0.60, wW * 0.85);
-      const px = pinLx + (pinRx - pinLx) * 0.28, py = lY(0.60, wW * 0.85);
-      ctx.save();
-      ctx.lineCap = 'round';
-      const ps = 6;
-      const pinPath = () => {
-        ctx.beginPath();
-        ctx.moveTo(px, py - ps);
-        ctx.lineTo(px, py + ps);
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + ps * 1.05, py - ps * 0.9);
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + ps * 1.05, py + ps * 0.9);
-      };
-      // ink under-stroke: the gold pin reads ON the gold vest
-      ctx.strokeStyle = rgba(ink, 0.85);
-      ctx.lineWidth = 4.4;
-      pinPath();
-      ctx.stroke();
-      ctx.strokeStyle = '#D9B224';
-      ctx.lineWidth = 2.4;
-      pinPath();
-      ctx.stroke();
-      if (pinK > 0.05) {
-        ctx.strokeStyle = `rgba(255, 255, 255, ${0.85 * pinK})`;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(px - ps * 0.7, py - ps * 0.7);
-        ctx.lineTo(px - ps * 0.2, py - ps * 0.2);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-      // A5 FIX (100-JUDGE PANEL REPORT §2.1 — THE MONOGRAM): the film's own
-      // signature letter rides the vest chest at hero rigs (≥ 2.2) — the
-      // one-glyph brand mark the report's identity prescription names.
-      // Small, dark-on-gold, pure geometry; it reads as the channel's mark
-      // at editorial scale and retires below it (no feed mush).
-      if (scale >= 2.2) {
-        const kx = rX(0.74, 0), ky = rY(0.74, 0);
-        const u = 4.2;
-        ctx.strokeStyle = rgba(OUTFIT.tee, 0.85);
-        ctx.lineWidth = 1.7;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(kx - u * 0.5, ky - u);
-        ctx.lineTo(kx - u * 0.5, ky + u);
-        ctx.moveTo(kx - u * 0.5, ky - u);
-        ctx.lineTo(kx + u * 0.62, ky + u * 0.72);
-        ctx.moveTo(kx - u * 0.5, ky + u * 0.05);
-        ctx.lineTo(kx + u * 0.75, ky + u);
-        ctx.stroke();
-      }
-      // the deep-V notch — the tee shows through the vest's opening
+      // U8 (Visual Audit upgrade plan — THE TAILORED CHARACTER SHEET): the
+      // single vest slab + deep-V notch is replaced with real tailoring —
+      // an ivory shirt column, an ink tie (knot + blade), and TWO gold vest
+      // fronts with lapel breaks and buttons. The silhouette gains the
+      // lapel notch and the center column the panel review asked for;
+      // C4 (SIGNATURE ITEMS): the K pin and the chest monogram are RETIRED —
+      // the vest is the brand, and five stacked accessories fused at feed
+      // scale. Glasses + crest + scarf stay; the watch (U8) rides the wrist.
+      // SHIRT: ivory center column behind the tie
       ctx.fillStyle = OUTFIT.tee;
       ctx.beginPath();
-      ctx.moveTo(rX(0.97, wS * 0.34), rY(0.97, wS * 0.34));
-      ctx.lineTo(rX(0.62, 0), rY(0.62, 0));
-      ctx.lineTo(lX(0.97, wS * 0.34), lY(0.97, wS * 0.34));
+      ctx.moveTo(rX(0.97, wS * 0.40), rY(0.97, wS * 0.40));
+      ctx.quadraticCurveTo(rX(0.80, wW * 0.17), rY(0.80, wW * 0.17), rX(0.40, wW * 0.11), rY(0.40, wW * 0.11));
+      ctx.lineTo(lX(0.40, wW * 0.11), lY(0.40, wW * 0.11));
+      ctx.quadraticCurveTo(lX(0.80, wW * 0.17), lY(0.80, wW * 0.17), lX(0.97, wS * 0.40), lY(0.97, wS * 0.40));
       ctx.closePath();
       ctx.fill();
-      // C3 FIX (market review §2.1 — THE VEST MONOGRAM): the small K
-      // monogram is retired. Below rig 2 it is unreadable noise; at hero
-      // rigs gold-on-gold. The K brand lives on the big set pieces where it
-      // reads — not as texture on the chest.
+      ctx.strokeStyle = rgba(ink, 0.80);
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      // TIE: ink knot + blade down the center line
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.moveTo(rX(0.935, wS * 0.10), rY(0.935, wS * 0.10));
+      ctx.lineTo(rX(0.885, wS * 0.17), rY(0.885, wS * 0.17));
+      ctx.lineTo(lX(0.885, wS * 0.17), lY(0.885, wS * 0.17));
+      ctx.lineTo(lX(0.935, wS * 0.10), lY(0.935, wS * 0.10));
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(rX(0.875, wS * 0.15), rY(0.875, wS * 0.15));
+      ctx.lineTo(rX(0.42, wW * 0.085), rY(0.42, wW * 0.085));
+      ctx.lineTo(rX(0.345, wW * 0.05), rY(0.345, wW * 0.05));
+      ctx.lineTo(lX(0.345, wW * 0.05), lY(0.345, wW * 0.05));
+      ctx.lineTo(lX(0.42, wW * 0.085), lY(0.42, wW * 0.085));
+      ctx.lineTo(lX(0.875, wS * 0.15), lY(0.875, wS * 0.15));
+      ctx.closePath();
+      ctx.fill();
+      // VEST PANELS: two gold fronts, lapel break at the top, the opening
+      // widening toward the hem so shirt + tie keep the center column
+      for (const sgn of [1, -1] as const) {
+        const vX = (h: number, w: number): number => (sgn > 0 ? rX(h, w) : lX(h, w));
+        const vY = (h: number, w: number): number => (sgn > 0 ? rY(h, w) : lY(h, w));
+        ctx.fillStyle = OUTFIT.vest;
+        ctx.beginPath();
+        ctx.moveTo(vX(0.985, wS * 0.80), vY(0.985, wS * 0.80));
+        ctx.lineTo(vX(0.90, wS * 0.28), vY(0.90, wS * 0.28));
+        ctx.lineTo(vX(0.72, wW * 0.34), vY(0.72, wW * 0.34));
+        ctx.lineTo(vX(0.06, wW * 0.30), vY(0.06, wW * 0.30));
+        ctx.lineTo(vX(0.06, wW * 0.94), vY(0.06, wW * 0.94));
+        ctx.quadraticCurveTo(vX(0.5, wW * 0.97), vY(0.5, wW * 0.97), vX(0.75, wC * 0.88), vY(0.75, wC * 0.88));
+        ctx.quadraticCurveTo(vX(0.90, wC * 0.86), vY(0.90, wC * 0.86), vX(0.985, wS * 0.80), vY(0.985, wS * 0.80));
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+      // BUTTONS: two deep-gold dots ON the right vest front (the overlap edge)
+      ctx.fillStyle = '#8F6E12';
+      for (const bh of [0.54, 0.38]) {
+        ctx.beginPath();
+        ctx.ellipse(rX(bh, wW * 0.44), rY(bh, wW * 0.44), 2.3, 2.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // the vest hem — the hem line the capsule already draws below covers
+      // the garment bottom; nothing else needed here.
+      // (U8/C4 — the gold K pin and the chest monogram are RETIRED: the
+      // tailored vest is the brand mark; five stacked signature items
+      // fused into a dark head/chest blob at 320px.)
     }
     // shoulder caps — small rounded delts at the shoulder line (vest gold:
     // the deltoid sits on the vest's shoulder strap; the worker's stay on
@@ -3005,6 +2996,22 @@ export function drawStickmanV2(
   }
   const hand = limb2(ctx, neckX + 4 + Math.sin(shT) * 4, neckY + 3 - Math.sin(shT) * 9 + shDrop, pose.rAU, pose.rAL, U_ARM, L_ARM, IKr.armNear[0], IKr.armNear[1], IKr.armNear[2], nearArmCol, 0, 0.92); // iter-3: elbow mass
   bbTouch(hand.ex, hand.ey, 18); // PHASE 3 bbox: near hand glyph
+  // U8 (Visual Audit upgrade plan — THE WATCH): an ink-strapped disc on the
+  // near wrist — the one accessory the tailored sheet adds back (a detail
+  // that reads as a person who checks time, not a costume). Sized in rig
+  // units, drawn BEFORE the hand glyph so the palm overlaps the strap.
+  {
+    const wa = pose.rAL * D2R;
+    const wx = hand.ex - Math.sin(wa) * 9, wy = hand.ey - Math.cos(wa) * 9;
+    const wR = 6.4;
+    ctx.fillStyle = OUTFIT.trouser;
+    ctx.beginPath(); ctx.arc(wx, wy, wR, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#F6F1E3';
+    ctx.beginPath(); ctx.arc(wx, wy, wR * 0.52, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = rgba(ink, 0.7);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(wx, wy, wR * 0.52, 0, Math.PI * 2); ctx.stroke();
+  }
   // C3 FIX (near arm): the bronze cuff band is retired with the far one —
   // two tones, one silhouette (see the far-arm note above).
   // AUDIT-ROUND-3 (Fix 1): the torso rim light block that drew here is

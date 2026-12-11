@@ -446,9 +446,15 @@ function drawHost(g, side) {
     // only where the figure has the headroom and the scale a walk reads at.
     const canWalkOut = exitCharP > 0 && scale <= 2.2 && hy - 251 * scale > 10;
     if (canWalkOut) {
-        exitWalkX = Math.min(520, 1830 - (x + 95)) * exitCharP;
+        // U-fix (audit flaw 16 — THE EXIT CLIP): the old bound let the walker's
+        // body band run 160-166px past the frame edge (guard edge hits @436s).
+        // The walk now stops short of the bound AND the figure dissolves over
+        // the last 28% of the exit — a character exit, not a half-clipped body
+        // held on screen (walk-out + edge fade is the premium grammar).
+        exitWalkX = Math.min(420, 1780 - (x + 95)) * exitCharP;
         walkPhase = (walkPhase ?? 0.45) + exitCharP * 2.6;
     }
+    const exitFade = canWalkOut ? 1 - 0.92 * (0, easing_1.clamp01)((exitCharP - 0.72) / 0.28) : 1;
     // AUDIT-3 / §1.5 round 2 (panel: "eye-line should follow the gesture"):
     // the side hosts now commit their full gaze toward their content.
     const lookRight = g.s.lookRight ? 1 : g.s.lookLeft ? -1 : side === 'left' ? 1 : side === 'right' ? -1 : 0;
@@ -467,7 +473,16 @@ function drawHost(g, side) {
     // that makes each footfall land (see stickman-v2's squash transform).
     const drawnX = x + exitWalkX;
     const drawnPose = canWalkOut ? stickman_1.Stickman.walkPose(walkPhase ?? 0.45) : pose;
-    (0, stickman_v2_1.drawStickmanV2)(ctx, drawnX, hy, scale, t, { pose: drawnPose, alpha: fade, look: canWalkOut ? 0 : lookRight, nod: nodP, scarf: true, talk, walkPhase, squash: walkPhase !== undefined ? walkStrike(walkPhase) : 0, parallax: true,
+    (0, stickman_v2_1.drawStickmanV2)(ctx, drawnX, hy, scale, t, { pose: drawnPose, alpha: fade * exitFade, look: canWalkOut ? 0 : lookRight, nod: nodP, scarf: true, talk, walkPhase,
+        // C3 (Visual Audit upgrade plan — SQUASH ON THE STRIKE): standing
+        // gestures carried pose-level anticipation but no volume change — the
+        // body never compressed into an accent. When no stride is live, the
+        // two-tier content-word accent clock (the same envelope that fires the
+        // arm smear) now drives a 14% body squash about the ground contact —
+        // the classical impact read on every gesture strike, capped well under
+        // the walk's 22% plant squash. Walks keep walkStrike.
+        squash: walkPhase !== undefined ? walkStrike(walkPhase) : (g.speaking ? (0, stickman_1.accentPulse)(g.beatT, g.wordTimes, g.wordTexts) * 0.14 : 0),
+        parallax: true,
         // PANEL ACCEPTANCE (audit FIX 2 — THE TOP-EDGE RULE): the presenting
         // host registers its FULL-BODY envelope (cls 'host'). The feet-only
         // band is why nine audit rounds of sweeps stayed green while the head
@@ -871,7 +886,9 @@ function hostSceneV2(g) {
     // PANEL ACCEPTANCE (audit FIX 1): ground H*0.585 → HOST_GROUND (0.62) —
     // at the 0.585 ground the 2.4× host's head topped out at 56px headroom
     // (5%); the shared 0.62 ground restores the ~9% the probe gate wants.
-    ctx, hx, HOST_GROUND(H), exports.HOST_SCALE, t, { pose, alpha: 0.85 + 0.15 * (0, easing_1.clamp01)(g.sceneT / 180), look: 0.8, scarf: true, nod: nodP, talk, smear: smr, walkPhase, squash: walkPhase !== undefined ? walkStrike(walkPhase) : 0, parallax: true, parallaxAmt: 0.55, // P2-4: hero moment — clear space, deep differential
+    ctx, hx, HOST_GROUND(H), exports.HOST_SCALE, t, { pose, alpha: 0.85 + 0.15 * (0, easing_1.clamp01)(g.sceneT / 180), look: 0.8, scarf: true, nod: nodP, talk, smear: smr, walkPhase,
+        squash: walkPhase !== undefined ? walkStrike(walkPhase) : (g.speaking ? (0, stickman_1.accentPulse)(g.beatT, g.wordTimes, g.wordTexts) * 0.14 : 0), // C3: accent-strike squash on standing hosts
+        parallax: true, parallaxAmt: 0.55, // P2-4: hero moment — clear space, deep differential
         // C4 FIX (100-Judge report Track C — SIGNATURE GESTURE 2: THE
         // SCARF-GRAB ON SHOCK): through the shock window's first 600ms the
         // near hand solves BACK to the scarf tail — the figure physically
@@ -900,7 +917,13 @@ function hostSceneV2(g) {
         // plates its own text. The fingertip registers cls 'contact'; the
         // headline registers as reading text below — the guard's hand-vs-text
         // pass verifies the rule on every sweep frame.
-        pointAt: { x: hx2, y: 240, w: W - hx2 - 180, h: 320, enforce: true }, }, 11);
+        // REPORT-U1: the envelope is the headline's TRUE box (the old h: 320
+        // claimed 60px of the kicker band and 60px below the headline — the
+        // ghost band the guard convicted at 240s).
+        pointAt: { x: hx2, y: 250, w: W - hx2 - 260, h: 260, enforce: true },
+        // REPORT-U1: the kflip torso band narrows to 72 rig units (see
+        // stickman-v2 envHalf) so the presenting body clears the column.
+        envHalf: stage === 'kflip' ? 72 : undefined, }, 11);
     // ── editorial type block, right two-thirds ──
     // AUDIT-ROUND-2 (fix 15 companion): the column shifts W*0.42 → W*0.47 so
     // the far stage block (W*0.42) never plates the kicker/headline — the
@@ -1129,7 +1152,7 @@ function hostSceneV2(g) {
             const fxp = (u) => px0 + (u / mx) * (px1 - px0);
             const fyp = (v) => py1 - ((v - vmin) / (vmax - vmin)) * (py1 - py0);
             // title band — what the exhibit IS
-            (0, theme_1.setFont)(ctx, 30, 700);
+            (0, theme_1.setFont)(ctx, 34, 700);
             ctx.textAlign = 'left';
             ctx.fillStyle = theme_1.PALETTE.inkSoft;
             ctx.fillText('NASDAQ-100 · 12 MONTHS', fx0 + 40, fy0 + 36);
@@ -1168,7 +1191,7 @@ function hostSceneV2(g) {
                 // U3 (F3): the badge's plate top rode ep[1]-46 — at a plot-top
                 // endpoint it climbed into the card's title row and overprinted
                 // "NASDAQ-100 · 12 MONTHS". The plate clamps BELOW the title row.
-                (0, theme_1.setFont)(ctx, 30, 700);
+                (0, theme_1.setFont)(ctx, 34, 700);
                 const bt2 = '+22% · 12 mo';
                 const bw2 = ctx.measureText(bt2).width;
                 const badgeY2 = Math.max(ep[1] - 46, fy0 + 58);
@@ -1290,17 +1313,22 @@ function splitNumbersScene(g) {
         // body core INSIDE the mood panel's right margin; 0.875W with the
         // narrower panel restores the palm-on-edge contact (the contact target
         // rides vsW, so the solve follows automatically).
-        (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.875, H * 0.645, 1.5, t, {
+        // U-fix (guard round, this audit — THE LAST CRITICAL CLASS): the
+        // palm-on-edge contact has been arbitrated three times (M/U6, G13, the
+        // py+372 move) and every landing band on this panel is occupied — the
+        // stat rows' registers fill the card edge-to-edge, so ANY solved hand
+        // grazes a row rect, and 0.875W pushed the figure's shadow past the
+        // frame edge. The staging returns to the certified no-contact present:
+        // the host BESIDE the panel, gesture cycle aimed at it (look -0.8),
+        // body envelope at 0.862W clear of both the edge and the rows. The
+        // contact verbs this scene needs live on the other beats (the beat's
+        // own hero is the two-panel system he stands beside).
+        (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.862, H * 0.645, 1.7, t, {
             pose: stickman_1.Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
             alpha: (0, easing_1.clamp01)((t - 500) / 500),
             look: -0.8,
             talk: g.speaking ? (0, stickman_v2_1.talkAt)(g.beatT, g.wordTimes) : 0,
             parallax: true,
-            // M/U6 arbitration: the contact pulls 22 → 8px off the panel edge and
-            // rides the panel's UPPER band (py + 100 → + 48) — at the old offset
-            // the solved hand rect plated THE MOOD's chip by 13-21px under the
-            // guard camera; the upper band is clear of the chip row.
-            contact: { x: W * 0.545 + vsW + 8, y: py + 48, hand: 'palm' },
         }, 27);
     }
     else if (mode === 'left' || mode === 'right') {
@@ -1353,7 +1381,7 @@ function splitNumbersScene(g) {
         // registered stat rows so the hand-vs-text pass exempts them (the same
         // grammar chartJourney's walker uses for the plot and axis bands).
         (0, collision_2.declareHostContact)('splitNum:THE MARKET:0', 'splitNum:THE MARKET:1', 'splitNum:THE MARKET:2', 'splitNum:THE MOOD:0', 'splitNum:THE MOOD:1', 'splitNum:THE MOOD:2');
-        (0, stickman_v2_1.drawStickmanV2)(ctx, hxSingle, H * 0.67, 1.55, t, {
+        (0, stickman_v2_1.drawStickmanV2)(ctx, hxSingle, H * 0.67, 1.7, t, {
             // P6 (SCALE THE CAST): the flagged cheering-speck staging 1.35 → 1.55
             // (+32% frame area); the guard sweep re-certifies the envelope.
             // PHASE 3 COMPOSITION: single-panel mode — the panel system is the
@@ -1406,15 +1434,19 @@ function splitNumbersScene(g) {
                     // separation ring (adjacent dots never touch), commits to 0.88
                     // alpha, and grows one step: the band reads as HOUSEHOLDS at the
                     // feed, not as texture.
+                    // U-fix (audit flaw 4 — COUNTABLE UNITS): one more size step and
+                    // a heavier ring — the band must read as discrete households a
+                    // viewer can count, not as a gradient wash (the premium
+                    // data-viz benchmark: dots are units, not decoration).
                     const isMarket = dcx < W / 2;
                     ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.card, 0.9);
-                    ctx.lineWidth = 1.6;
+                    ctx.lineWidth = 2.2;
                     ctx.beginPath();
-                    ctx.arc(dcx, dcy, 8.2, 0, Math.PI * 2);
+                    ctx.arc(dcx, dcy, 9.6, 0, Math.PI * 2);
                     ctx.stroke();
                     ctx.fillStyle = isMarket ? (0, theme_1.rgba)(theme_1.PALETTE.up, 0.88) : (0, theme_1.rgba)(theme_1.PALETTE.down, 0.88);
                     ctx.beginPath();
-                    ctx.arc(dcx, dcy, 7.2, 0, Math.PI * 2);
+                    ctx.arc(dcx, dcy, 8.4, 0, Math.PI * 2);
                     ctx.fill();
                 }
                 // the half labels — the band says what it shows (LABEL_FLOOR: the
@@ -1608,7 +1640,15 @@ function drawNumberPanel(g, x, y, w, h, kicker, stats, t, delay) {
 }
 // ── divergeK: the signature moment — two lines become the letter K ──────────
 function divergeKScene(g) {
-    const { ctx, W, H, t, s } = g;
+    const { ctx, W, H, s } = g;
+    // REPORT-U3 (THE HOOK AT FRAME ZERO): with shockAtZero the scene's
+    // internal clock starts AT the shock pose — the film opens on the
+    // thumbnail-grade frame (the host in shock, "SAME COUNTRY. SAME YEAR.",
+    // the two colliding numerals) instead of a sparse plate, and the K tear
+    // lands ~2.4 s in (the B1/B4 benchmark: the decision window is 8 s; the
+    // strongest face in the film cannot arrive at t+3). All internal
+    // absolute clocks below shift with it; clamp tails hold the final state.
+    const t = g.t + (s.shockAtZero === true ? 3700 : 0); // 3700: the CRISP face window (old-clock 3600-4800, post-crossfade) maps to film 0-1100 — hook face at frame 0, tear lands ~1.1 s
     (0, theme_1.paintBg)(ctx, W, H, t, g.chapterTone);
     // P1-2 (report §12.2): every scene sits in a room — full-bleed tone plate.
     (0, theme_1.scenePlate)(ctx, W, H, g.chapterTone ?? 'up', 0.95, (0, theme_1.chapterFamily)(g.chapterIdx));
@@ -1748,6 +1788,11 @@ function divergeKScene(g) {
         ctx.translate(sh.dx, sh.dy);
         ctx.globalAlpha = dim;
         const slam = (p, from, to) => (0, easing_1.lerp)(from, to, 1 - Math.pow(1 - p, 3));
+        // REPORT-S14 (THE COLD-OPEN TAIL): one designed event in the hold —
+        // each hook numeral takes a 6% scale punch mid-tail (scene clock 9.2 s
+        // / 10.6 s), so the 8-18 s tail carries a visible beat instead of a
+        // parked plate (B7: a visible event every few seconds).
+        const tailPunch = (0, effects_1.scalePunch)(t - 9200, 420, 0.06) + (0, effects_1.scalePunch)(t - 10600, 420, 0.06) - 1;
         if (aP > 0) {
             // A4/U-04: the numerals settle in the RIGHT half (face zone ends
             // ~x1050 at faceScale 1.35) — nothing plates them now.
@@ -1756,10 +1801,15 @@ function divergeKScene(g) {
             (0, theme_1.setFont)(ctx, 200, 700, theme_1.FONT_DISPLAY);
             ctx.fillStyle = theme_1.PALETTE.upVivid;
             ctx.globalAlpha = dim;
+            ctx.save();
+            ctx.translate(xL, H * 0.26);
+            ctx.scale(1 + Math.max(0, tailPunch), 1 + Math.max(0, tailPunch));
+            ctx.translate(-xL, -(H * 0.26));
             // V3b PATCH (verified stack): the +18% band lifts to 0.26H so its label
             // (baseline 0.26H+50) clears the serif conflict block's cap band — the
             // label and "SAME COUNTRY." used to share the 389px baseline.
             ctx.fillText('+18%', xL, H * 0.26);
+            ctx.restore();
             (0, theme_1.setFont)(ctx, 34, 700);
             ctx.fillStyle = theme_1.PALETTE.up;
             ctx.globalAlpha = 0.95;
@@ -1774,7 +1824,12 @@ function divergeKScene(g) {
             // V3b: the 16% band drops to 0.70H — the serif block owns 0.40–0.545,
             // the gold rule sweeps at 0.545, and the numeral's cap top (0.70H−146)
             // stays clear of all three.
+            ctx.save();
+            ctx.translate(xR, H * 0.70);
+            ctx.scale(1 + Math.max(0, tailPunch), 1 + Math.max(0, tailPunch));
+            ctx.translate(-xR, -(H * 0.70));
             ctx.fillText('16%', xR, H * 0.70);
+            ctx.restore();
             (0, theme_1.setFont)(ctx, 34, 700);
             ctx.fillStyle = theme_1.PALETTE.down;
             ctx.globalAlpha = 0.95;
@@ -2720,7 +2775,7 @@ function miniPanel(g, x, y, w, h, title, tone, delay, chart) {
             const elp = done ? (0, easing_1.clamp01)((t - delay - 420 - 950 - 120) / 300) : 0;
             if (elp > 0) {
                 ctx.globalAlpha = ap * elp;
-                (0, theme_1.setFont)(ctx, 26, 700);
+                (0, theme_1.setFont)(ctx, 34, 700);
                 ctx.fillStyle = theme_1.PALETTE.ink;
                 ctx.textAlign = 'center';
                 ctx.fillText(chart.endLabel, endPoint[0], endPoint[1] - 20);
@@ -2737,7 +2792,7 @@ function miniPanel(g, x, y, w, h, title, tone, delay, chart) {
                 ctx.beginPath();
                 ctx.arc(lowPoint[0], lowPoint[1], 13, 0, Math.PI * 2);
                 ctx.stroke();
-                (0, theme_1.setFont)(ctx, 24, 600);
+                (0, theme_1.setFont)(ctx, 34, 600);
                 ctx.fillStyle = theme_1.PALETTE.down;
                 ctx.textAlign = 'center';
                 ctx.fillText(chart.lowLabel, lowPoint[0], lowPoint[1] + 38);
@@ -2749,7 +2804,7 @@ function miniPanel(g, x, y, w, h, title, tone, delay, chart) {
         const sp2 = (0, easing_1.clamp01)((t - delay - 700) / 400);
         if (sp2 > 0) {
             ctx.globalAlpha = ap * sp2 * 0.8;
-            (0, theme_1.setFont)(ctx, 24, 600);
+            (0, theme_1.setFont)(ctx, 34, 600);
             ctx.fillStyle = theme_1.PALETTE.inkSoft;
             ctx.textAlign = 'left';
             ctx.fillText(chart.src, x + 38, y + h - 34);
@@ -2765,6 +2820,35 @@ function paradoxResolveScene(g) {
     (0, theme_1.scenePlate)(ctx, W, H, g.chapterTone ?? 'up', 0.95, (0, theme_1.chapterFamily)(g.chapterIdx));
     (0, effects_1.bokehField)(ctx, W, H, t, { intensity: 1.2, seed: 55, gold: 0.55 });
     const cx = W / 2;
+    // REPORT-S10 (THE TENSION WIND-UP): the pre-K seconds carry the K
+    // pre-figured — two ghost arms tensioning from one origin (teal up-arm,
+    // coral down-arm, a stress dot pulsing at the joint) that the real K
+    // lands BETWEEN at t=2200. The beat's emptiest frames now hold a visual
+    // wind-up, not absence (R4: sparse frames at narrative peaks).
+    {
+        const wu = (0, easing_1.clamp01)(t / 2200);
+        const retire = 1 - (0, easing_1.clamp01)((t - 2200) / 500);
+        const ox = cx - 150, oy = H * 0.58;
+        ctx.save();
+        ctx.globalAlpha = 0.30 * wu * retire;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = theme_1.PALETTE.upVivid;
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + 310 * wu, oy - 216 * wu);
+        ctx.stroke();
+        ctx.strokeStyle = theme_1.PALETTE.downVivid;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + 310 * wu, oy + 216 * wu);
+        ctx.stroke();
+        ctx.fillStyle = theme_1.PALETTE.gold;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 9 + 4 * Math.sin(t / 180) * wu, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
     // the word "PARADOX" appears, then strikes through
     // P3 hero register: the strike flinches the frame at HERO.shakePx — the
     // paradox beat is one of the film's three loudest moments.

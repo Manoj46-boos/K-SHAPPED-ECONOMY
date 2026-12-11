@@ -34,7 +34,29 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = path.join(REPO, '.kaggle-build');
 
 // 1. compile the engine to CommonJS once (same file list the repo harness uses)
-if (flag('rebuild') || !fs.existsSync(path.join(BUILD, 'director.js'))) {
+// REPORT-P1 (ONE RENDER PATH): this harness previously rebuilt only when the
+// bundle was MISSING, so a fresh clone rendered the committed (stale)
+// .kaggle-build bundle instead of the audited src — shipped pixels diverging
+// from the source. The same sha256 src-hash guard render_kaggle.cjs uses now
+// governs here too: the bundle rebuilds whenever the engine sources move.
+import crypto from 'node:crypto';
+const ENGINE_FILES = [
+  'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
+  'collision', 'composition', 'scene-context', 'scene-props', 'scale-law', 'scenes-host',
+  'scenes-data', 'scenes-text', 'perception', 'pivots', 'stage',
+  'analytics', 'beat-tone', 'script-data', 'timeline', 'director',
+];
+const srcHash = crypto.createHash('sha256')
+  .update(ENGINE_FILES
+    .map((f) => path.join(REPO, 'src/lib/engine', f + '.ts'))
+    .filter((f) => fs.existsSync(f))
+    .map((f) => fs.readFileSync(f))
+    .join(''))
+  .digest('hex')
+  .slice(0, 16);
+const stampPath = path.join(BUILD, '.src-hash');
+const stampFresh = fs.existsSync(stampPath) && fs.readFileSync(stampPath, 'utf8') === srcHash;
+if (flag('rebuild') || !stampFresh || !fs.existsSync(path.join(BUILD, 'director.js'))) {
   const files = [
     'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'collision', 'composition', 'scene-context', 'scene-props', 'scale-law', 'scenes-host',
@@ -48,6 +70,10 @@ if (flag('rebuild') || !fs.existsSync(path.join(BUILD, 'director.js'))) {
   // the repo ships "type": "module" — the compiled CJS build needs its own
   // commonjs marker or Node throws ERR_AMBIGUOUS_MODULE_SYNTAX on require()
   fs.writeFileSync(path.join(BUILD, 'package.json'), JSON.stringify({ type: 'commonjs' }));
+  fs.writeFileSync(stampPath, srcHash);
+  console.log(`engine compiled (src hash ${srcHash})`);
+} else {
+  console.log(`engine bundle fresh (src hash ${srcHash})`);
 }
 
 // 2. fonts + browser shims (identical to tools/render-check.mjs)

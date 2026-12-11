@@ -7,6 +7,8 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.softMix = exports.easeVal = exports.mixPose = exports.ACCENT_WINDOW_MS = exports.Stickman = exports.POSES = void 0;
+exports.setBeatTone = setBeatTone;
+exports.resetBeatTone = resetBeatTone;
 exports.blendPose = blendPose;
 exports.drawStickman = drawStickman;
 exports.walkIn = walkIn;
@@ -24,6 +26,14 @@ const easing_1 = require("./easing");
 const theme_1 = require("./theme");
 const perception_1 = require("./perception");
 const D2R = Math.PI / 180;
+// ── U3 EMOTIONAL CONGRUENCE (audit flaw 13) ─────────────────────────────────
+// The director sets the current beat's tone once per frame (module state,
+// the setRoomLook pattern). poseAt damps the smile / lifts the inner brow
+// on bad-news and tense beats, film-wide, at every drawer's call site.
+const beat_tone_1 = require("./beat-tone");
+let BEAT_TONE = 'neutral';
+function setBeatTone(tone) { BEAT_TONE = tone; }
+function resetBeatTone() { BEAT_TONE = 'neutral'; }
 const base = () => ({
     rootY: 0, lean: 0, headTilt: 0,
     lAU: -7, lAL: -4, rAU: 7, rAL: 4,
@@ -585,6 +595,24 @@ class Stickman {
         const headLag = leanDelayed !== null
             ? (leaned.lean - leanDelayed) * 0.55
             : (leaned.lean - leanLagged) * 0.6;
+        // U3 EMOTIONAL CONGRUENCE (audit flaw 13 — THE SMILING ANALYST): the
+        // talk cycle's 0.25-0.5 smile defaults shipped on EVERY beat — the
+        // presenter grinned through delinquency records and recession odds.
+        // The director sets the beat's tone per frame (beat-tone.ts keyword
+        // scan of the VO); bad-news beats cap the smile near zero and lift
+        // the inner brow, tense beats damp to a neutral set, good-news beats
+        // keep the warm register. Body language carries meaning — the
+        // benchmark the film is judged against.
+        const smileCeil = beat_tone_1.SMILE_CEILING[BEAT_TONE];
+        const browMin = beat_tone_1.BROW_FLOOR[BEAT_TONE];
+        if (smileCeil < 1 || browMin > 0) {
+            return {
+                ...leaned,
+                smile: Math.min(leaned.smile, smileCeil),
+                browAngle: Math.max(leaned.browAngle, browMin),
+                headTilt: leaned.headTilt + headLag,
+            };
+        }
         return {
             ...leaned,
             headTilt: leaned.headTilt + headLag,

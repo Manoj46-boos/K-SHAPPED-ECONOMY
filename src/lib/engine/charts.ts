@@ -197,7 +197,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     const axSize = Math.round(TYPE_FLOOR * axScale);
     const axWeight = opts.axisWeight ?? 400;
     axSizeTop = axSize; axWeightTop = axWeight;
-    const axColor = opts.axisColor ?? rgba(roomInk().ink, 0.78); // A6.2: committed ink — inkFaint was ghost-on-cream
+    const axColor = opts.axisColor ?? rgba(roomInk().ink, 0.62); // REPORT-T2: axis ink a whisper under the series (B6) — size floor kept
     ctx.save();
     setFont(ctx, axSize, axWeight); // v9 (D-07): 24→28 floor
     ctx.textBaseline = 'alphabetic';
@@ -325,7 +325,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       // Fix 5.7: the feed-scale axis — same size/weight/tone as the x-labels
       const axScale = opts.axisScale ?? 1;
       setFont(ctx, Math.round(TYPE_FLOOR * axScale), opts.axisWeight ?? 400);
-      ctx.fillStyle = opts.axisColor ?? rgba(roomInk().ink, 0.78); // A6.2
+      ctx.fillStyle = opts.axisColor ?? rgba(roomInk().ink, 0.62); // REPORT-T2: whisper axis ink
       ctx.fillText(label(v), x - 14 * axScale, gy);
     }
   }
@@ -358,10 +358,15 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     // clears AA by construction, and the chip reads as a plotted annotation,
     // not a floating wash.
     ctx.textAlign = 'right';
+    // REPORT-S2 (THE STICKER COLLAGE): when two annotation plates are live
+    // in the same card (the engine's own two-pill rule at capacity), the
+    // band chip yields one register — 0.94 -> 0.55 plate alpha — so the
+    // card's upper band never carries three full-value plates at once.
+    const bandYield = (opts.annotations?.length ?? 0) >= 2 ? 0.55 : 0.94;
     const blW = ctx.measureText(opts.band.label).width + 36;
     const blX = x + w - 16 - blW;
     const blY = Math.min(by1, by2) + 2;
-    ctx.fillStyle = rgba(PALETTE.white, 0.94);
+    ctx.fillStyle = rgba(PALETTE.white, bandYield);
     roundRect(ctx, blX, blY, blW, 44, 10);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.gold, 0.45);
@@ -1462,7 +1467,7 @@ export function barRow(
   // readable), gains a crisp ink edge like every drawn object, and the
   // value numeral rides ink instead of sage.
   const muted = tone === 'muted';
-  const cFill = muted ? mixHex(PALETTE.sage, PALETTE.ink, 0.45) : cVivid;
+  const cFill = muted ? mixHex(PALETTE.sage, PALETTE.ink, 0.60) : cVivid; // REPORT-D2: one-step tone commitment — the muted bar separates from the 0.30 track at 320px
   // P4: the land event — shake the row while the impact ring opens.
   const landAge = opts.t !== undefined && opts.landT !== undefined ? opts.t - opts.landT : -1;
   const shake = landAge >= 0 && landAge < 60 ? microShake(opts.t as number, opts.landT as number, 5) : { dx: 0, dy: 0 };
@@ -1991,6 +1996,13 @@ export function statCard(
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   let bigText = big;
+  // REPORT-U7 (THE PLATES COUNT): every stat plate rolls its leading
+  // number on the land clock (700ms ease-out) — the audit's stat-room law
+  // (a designed event, not a parked number). Clean numbers roll fully via
+  // bigIsNumber (unchanged); ranges and unit strings roll the LEADING
+  // token and keep the suffix, so '1.4-1.5%' and '$700-730B' animate too.
+  const rollEnv = landT !== undefined ? easeOutCubic(clamp01((t - landT) / 700)) : 1;
+  const mLead = big.match(/^([^0-9]*)([0-9]+(?:\.[0-9]+)?)(.*)$/);
   if (opts.bigIsNumber) {
     const v = parseFloat(big.replace(/[^0-9.\-]/g, ''));
     if (!Number.isNaN(v)) {
@@ -1999,6 +2011,11 @@ export function statCard(
       if (big.startsWith('$')) bigText = '$' + bigText;
       if (big.endsWith('T')) bigText = bigText.replace(/(\d+(\.\d+)?)$/, '$1T');
     }
+  } else if (mLead && rollEnv < 1) {
+    const [, pre, num, post] = mLead;
+    const v = parseFloat(num);
+    const decimals = num.includes('.') ? 1 : 0;
+    bigText = pre + (v * rollEnv).toFixed(decimals) + post;
   }
   setFont(ctx, bigSize, 700);
   // PHASE-0 (Fix 3): the big numeral rides cVivid (gold keeps goldDeep —
@@ -2008,7 +2025,13 @@ export function statCard(
   // goldInk for its AA-safe gold semantics); 'desk'/'card' keep the vivid
   // ramp on their lighter grounds.
   ctx.fillStyle = plane === 'room' ? PALETTE.ink : tone === 'gold' ? PALETTE.goldDeep : cVivid;
+  // REPORT-S17 (THE GHOST NUMERAL): the numeral commits ~2.6x faster than
+  // the plate's own alpha ramp — the mid-fade frame no longer reads the
+  // hero number as a washed watermark of itself on the cream plate.
+  const gaKeep = ctx.globalAlpha;
+  ctx.globalAlpha = Math.max(gaKeep, Math.min(1, ap * 2.6));
   ctx.fillText(bigText, x + 34, y + bigBase);
+  ctx.globalAlpha = gaKeep;
   // label
   setFont(ctx, labelSize, 600);
   ctx.fillStyle = plane === 'room' ? PALETTE.ink : PALETTE.inkSoft;

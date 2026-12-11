@@ -641,7 +641,11 @@ function chartTwinScene(g) {
     // card's 1568.6 right edge; reach 99.6 ≤ 110), but the call shipped
     // x=1660 at rig 2.0 (hip ±140 — inside the card's lane). Restored to
     // the certified numbers; the reach math below was computed for them.
-    hostSmall(g, 1672, 'present', 3, H * 0.66, 1.45, 0, 'aha', 1.4, 1, false, 0.4, undefined, undefined, { x: dotX, y: dotY, hand: 'palm', bend: 1, easeAt: 2900 }, 'left');
+    // U4 (Visual Audit upgrade plan — ONE HOST SCALE LAW): the certified
+    // 1.45 side-host staging moves to the 1.7 law tier; the park shifts to
+    // 0.885W so the wider hip band (±119 at 1.7) still clears the card's
+    // right edge by ~11px (S1: the body must never plate the card lane).
+    hostSmall(g, 1699, 'present', 3, H * 0.66, 1.7, 0, 'aha', 1.4, 1, false, 0.4, undefined, undefined, { x: dotX, y: dotY, hand: 'palm', bend: 1, easeAt: 2900 }, 'left');
 }
 // ── chartJourney: the generic annotated line chart scene ────────────────────
 function chartJourneyScene(g) {
@@ -683,7 +687,14 @@ function chartJourneyScene(g) {
     // chart down 90px re-stacked the annotation pills into the band label
     // (the self-review pair caught it). The comps now differ by FURNITURE +
     // presenter staging, not by plot geometry.
-    const chartY = H * 0.22 + (compJ === 2 ? -18 : 0);
+    // U2 (audit flaw 7 — THE CLIPPED TOP TICK): the plot's top rail sat at
+    // H*0.22 = 237.6 — INSIDE the scene title's registered band (170-246),
+    // so the card plate clamped its own top to 252 and the topmost y-tick
+    // label ('35k') shipped half-sliced by the card edge. The plot drops
+    // 43px (top rail 280.8, label top ~258 — 6px clear of the card top at
+    // 252) and the plot height yields the same delta so the walkway floor
+    // (and every lane certified against it) holds exactly.
+    const chartY = H * 0.26 + (compJ === 2 ? -18 : 0);
     const chartW = W - 330 - 340; // PLAYBOOK D3: 1310 → 1250 (truck clearance)
     const extraStats = s.extraStats || [];
     // v3 (panel P0-2 follow-up): with 2 stat rows the v2 stack reached
@@ -701,7 +712,7 @@ function chartJourneyScene(g) {
     // registered band. The plot grows to 0.32H — the walker's crown clears
     // the title by ~49px, the chart's base drops to ~584 (still ~210px
     // above the caption zone), and the plot itself reads taller.
-    const chartH = H * (extraStats.length >= 1 ? 0.32 : 0.42);
+    const chartH = H * (extraStats.length >= 1 ? 0.32 : 0.42) - H * 0.04; // U2: floorY holds (see chartY note)
     // PHASE 2 item 4 (report §6 Phase 2 — TERRAIN STAGING): the plot floor is
     // the host's walkway — feet ON the axis while the pen draws. The
     // annotation pills yield ABOVE his crown (crownTopY below).
@@ -756,6 +767,72 @@ function chartJourneyScene(g) {
     // entrance camera and the parked walker's grip hand then plated the
     // '−45 · May' pill by 39-59px — the arbitration sweep's kind:hand hits).
     const X_PARK_J = 1680; // V3b: +20px — the parked body's satchel no longer grazes the card's right border (1580) // U-04 (VISUAL MARKET REVIEW — THE CONTACT LAW): the park moves OUTSIDE the card's right edge (1580) — the figure stands on the room floor beside the plate and his fist REACHES IN to grip the line's endpoint; the body no longer overlaps the card's border line
+    // REPORT-U2 (THE STAGING DIRECTOR — REAL FRAMINGS): composition B (desk)
+    // parks the presenter on the LEFT stage (he stands behind the desk,
+    // pointing the run's peak from the far side) — the A/B/C rotation now
+    // varies PRESENTER SIDE + furniture + chart rail, not just offsets: a
+    // visible reframe at every staging seam (the audit's >=25% pixel rule).
+    const parkJ = compJ === 1 ? 250 : X_PARK_J;
+    // REPORT-U6 (THE WALKER IS AN ACTOR — ANNOTATION STEPS): the pen-clocked
+    // annotation schedule (the same clock lineChart draws the pills on) also
+    // drives the walker: on each pill pop he takes one <=340px step along the
+    // axis toward the annotation (900ms keyed walk, no glide) and solves
+    // pointAt AT the pill; between pops he rests one step off his park, so
+    // the silhouette changes across the beat ("parked mannequin" retired).
+    const annosJ = s.annotations || [];
+    const revealJ = drawP;
+    const plotY0J = chartY + (series.length > 1 ? 66 : 0);
+    let yMinJ0 = Infinity, yMaxJ0 = -Infinity;
+    for (const sr of series)
+        for (const [, v] of sr.points) {
+            if (v < yMinJ0)
+                yMinJ0 = v;
+            if (v > yMaxJ0)
+                yMaxJ0 = v;
+        }
+    const bandJ0 = s.band;
+    if (bandJ0) {
+        yMinJ0 = Math.min(yMinJ0, bandJ0.from);
+        yMaxJ0 = Math.max(yMaxJ0, bandJ0.to);
+    }
+    const padJ0 = (yMaxJ0 - yMinJ0) * 0.18 || 1;
+    yMinJ0 -= padJ0;
+    yMaxJ0 += padJ0;
+    const annoStep = (() => {
+        if (compJ === 1 || !annosJ.length || revealJ >= 1)
+            return { x: parkJ - (compJ === 1 ? 0 : 80), live: null, px: 0, py: 0, popAt: -1 };
+        const lastX0 = series[0].points[series[0].points.length - 1][0] || 1;
+        const interp = (pts, at) => {
+            if (at <= pts[0][0])
+                return pts[0];
+            if (at >= pts[pts.length - 1][0])
+                return pts[pts.length - 1];
+            for (let k = 1; k < pts.length; k++) {
+                if (pts[k][0] >= at) {
+                    const f = (at - pts[k - 1][0]) / Math.max(1e-6, pts[k][0] - pts[k - 1][0]);
+                    return [at, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f];
+                }
+            }
+            return pts[pts.length - 1];
+        };
+        let live = null, liveXf = 0, livePt = [0, 0];
+        for (const a of annosJ) {
+            const pts = series[a.series ?? 0].points;
+            const pt = interp(pts, a.at);
+            const xf = pt[0] / lastX0;
+            if (revealJ >= xf && revealJ - xf < 0.25 && xf >= liveXf) {
+                live = a;
+                liveXf = xf;
+                livePt = pt;
+            }
+        }
+        if (!live)
+            return { x: parkJ - 80, live: null, px: 0, py: 0, popAt: -1 };
+        const px = chartX + 150 + liveXf * (chartW - 150);
+        const py = plotY0J + chartH - ((livePt[1] - yMinJ0) / (yMaxJ0 - yMinJ0)) * chartH;
+        const target = Math.max(chartX + 220, Math.min(parkJ - 80, px + 96));
+        return { x: Math.max(parkJ - 420, target), live, px, py, popAt: 1150 + 1100 * liveXf };
+    })();
     let walkerXNow = 815;
     {
         // C8 FIX (market review §2.1 — NEVER TANGLE THE DATA): the station set
@@ -774,10 +851,16 @@ function chartJourneyScene(g) {
         // this scene used to get from station walks now comes from the U9
         // annotation column popping one chip per sentence.
         if (g.sceneT < 1150) {
-            walkerXNow = (0, stickman_1.walkIn)(Math.min(g.sceneT, 1150), 250, X_PARK_J, 1150, undefined, walkerRig, 11).x;
+            // REPORT-P2 (THE ENTRANCE LANE): the entrance approaches from the
+            // park's OWN side — a right-park walks in from the right (staying
+            // clear of the scene title's registered band, which spans the whole
+            // plot width), a desk-left park walks in from the left edge. The old
+            // left-edge entrance crossed the title band head-first during the
+            // entry whip (6 guard criticals at 240s).
+            walkerXNow = (0, stickman_1.walkIn)(Math.min(g.sceneT, 1150), parkJ > g.W / 2 ? Math.min(1930, parkJ + 250) : 60, parkJ, 1150, undefined, walkerRig, 11).x;
         }
         else {
-            walkerXNow = X_PARK_J;
+            walkerXNow = annoStep.x; // REPORT-U6: rest off-park / step to the live annotation
         }
     }
     // U8: the PARKED rig — the walker draws one step smaller once parked
@@ -804,7 +887,7 @@ function chartJourneyScene(g) {
         // Drawn RAW (not card()): the plate is room scenery the axis walker
         // stands INSIDE by design (the terrain grammar) — registering it would
         // convict every host band that legally crosses it.
-        const cardTop = Math.max(plotY0 - 46, 252);
+        const cardTop = Math.max(plotY0 - 46, 252); // U2: plot top now clears 252 (see chartY note)
         ctx.save();
         // V1 FIX: the journey plate casts the film's card-shadow grammar (two
         // soft passes, lower-left light) — the biggest card in the film stops
@@ -865,7 +948,7 @@ function chartJourneyScene(g) {
         // PHASE 2 terrain staging: the annotation layer clamps ABOVE the walker's
         // crown — pills never overprint the presenter pacing the chart's base.
         crownTopY: walkerCrownParked,
-        crownX: X_PARK_J, // U8: the lane keys to the park, not the entrance transient
+        crownX: parkJ, // U8 + REPORT-U2: the lane keys to the ACTIVE park (right or desk-left)
     });
     // U9 (market review §3.2 — FILL THE CHART CARD'S RIGHT 40%): an
     // annotation column — three stacked chips built from the series' own
@@ -887,7 +970,7 @@ function chartJourneyScene(g) {
                 let short = String(sr.name).split(' \u00b7 ')[0];
                 if (short.length > 24)
                     short = short.slice(0, 23).trimEnd() + '\u2026';
-                (0, theme_1.setFont)(ctx, 26, 600);
+                (0, theme_1.setFont)(ctx, 34, 600);
                 return { sr, short, w: 40 + 14 + ctx.measureText(short).width };
             });
             legendEntries.forEach(({ sr, short, w }) => {
@@ -900,7 +983,7 @@ function chartJourneyScene(g) {
                 ctx.fillStyle = (0, theme_1.TONE)(sr.tone).main;
                 (0, theme_1.roundRect)(ctx, lx, 272, 40, 11, 5.5);
                 ctx.fill();
-                (0, theme_1.setFont)(ctx, 26, 600);
+                (0, theme_1.setFont)(ctx, 34, 600);
                 ctx.fillStyle = theme_1.PALETTE.inkSoft;
                 ctx.textAlign = 'left';
                 (0, collision_1.registerRect)(`journey:legend${sr.name.slice(0, 12)}`, lx, 264, w, 36);
@@ -978,13 +1061,17 @@ function chartJourneyScene(g) {
                 const cp = (0, easing_1.clamp01)((t - c.when) / 380);
                 const laterC = chipsJ[k + 2];
                 const exitC = laterC ? (0, easing_1.clamp01)((t - (laterC.when + 800)) / 700) : 0;
-                const vis = cp * (1 - exitC);
+                // REPORT-S2 (THE STICKER COLLAGE): while two annotation pills are live on
+                // the card (the engine's own two-pill rule at capacity), the peak/low/now
+                // column yields one register — the card's upper band never carries the
+                // full-value stack the audit photographed on the Nasdaq beat.
+                const vis = cp * (1 - exitC) * (annosJ.length >= 2 ? 0.55 : 1);
                 if (vis <= 0.01)
                     return;
                 // U18 (VISUAL MARKET REVIEW - THE 30PX FLOOR): the journey chips
                 // ran 26px - under the floor for a feed-critical scene. They grow
                 // to 30px (the plate follows the text).
-                (0, theme_1.setFont)(ctx, 30, 700);
+                (0, theme_1.setFont)(ctx, 34, 700);
                 const tw = ctx.measureText(c.txt).width;
                 const plateW = Math.max(colW, tw + 44);
                 let y0 = c.y;
@@ -1145,7 +1232,7 @@ function chartJourneyScene(g) {
         // sentence at the floor size beats a wrapped stack or a demoted plate.
         const totalW0 = metas.reduce((a2, m2) => a2 + m2.w, 0) + 26 * (metas.length - 1);
         if (totalW0 > STACK_RIGHT - 330) {
-            (0, theme_1.setFont)(ctx, 28, 600);
+            (0, theme_1.setFont)(ctx, 34, 600);
             metas = metas.map((m2) => {
                 if (m2.kind === 'stat') {
                     // R3 (F51): same no-pre-cut law at the compressed register —
@@ -1300,16 +1387,23 @@ function chartJourneyScene(g) {
         // right edge; the entrance is the chapter's one hero in-plot crossing.
         if (g.sceneT < 1150) {
             // THE DRAW-ON ENTRANCE — the walkway read itself: he paces the axis
-            // from the left edge as the chart draws in above him (1150ms — a
-            // walk, not a glide), then parks at the card's edge for the body of
-            // the stage.
-            const r = (0, stickman_1.walkIn)(Math.min(g.sceneT, 1150), 250, X_PARK_J, 1150, arriveJ, walkerRig, 11);
+            // as the chart draws in above him (1150ms — a walk, not a glide),
+            // then parks for the body of the stage.
+            const r = (0, stickman_1.walkIn)(Math.min(g.sceneT, 1150), parkJ > g.W / 2 ? Math.min(1930, parkJ + 250) : 60, parkJ, 1150, arriveJ, walkerRig, 11);
+            hxJ = r.x;
+            poseJ = r.walking ? r.pose : arriveJ;
+            phaseJ = r.walking ? r.phase : undefined;
+        }
+        else if (annoStep.live) {
+            // REPORT-U6: step to the live annotation and POINT it (clearance
+            // solved by the renderer's pointAt pass), then drift back to rest.
+            const r = (0, stickman_1.walkIn)(g.sceneT - 1150, parkJ, annoStep.x, 900, arriveJ, walkerRig, 11);
             hxJ = r.x;
             poseJ = r.walking ? r.pose : arriveJ;
             phaseJ = r.walking ? r.phase : undefined;
         }
         else {
-            hxJ = X_PARK_J;
+            hxJ = annoStep.x;
             poseJ = arriveJ;
         }
         const talkJ = g.speaking ? (0, stickman_v2_1.talkAt)(g.beatT, g.wordTimes) : 0;
@@ -1439,7 +1533,13 @@ function chartJourneyScene(g) {
         // the same body pose; when the grip cone is closed (a high line) the
         // walker POINTS the endpoint instead of hovering.
         let pointJ;
-        if (phaseJ === undefined && flagYJ > 0) {
+        // REPORT-U6: the live annotation's pill zone owns the pointing verb
+        // while it pops (the peak/flag verbs yield), and the head nods on the
+        // pop clock — the walker answers each annotation as it lands.
+        if (annoStep.live) {
+            pointJ = { x: annoStep.px - 14, y: annoStep.py - 14, w: 28, h: 28, hand: 'point' };
+        }
+        if (!annoStep.live && phaseJ === undefined && flagYJ > 0) {
             const verbJ = compJ === 1 ? 'point-peak' : 'grip';
             if (verbJ === 'point-peak') {
                 let sIdxJ = 0, sRangeJ = -1;
@@ -1484,6 +1584,7 @@ function chartJourneyScene(g) {
             alpha: 0.85 + 0.15 * (0, easing_1.clamp01)(g.sceneT / 180),
             look: -0.3, scarf: true, satchel: (0, scene_props_1.resolveProp)(g.beat.scene.type, 'satchel', true), hostBody: true,
             talk: talkJ, walkPhase: phaseJ,
+            nod: annoStep.live && annoStep.popAt >= 0 ? 0.8 * (0, easing_1.clamp01)((g.sceneT - annoStep.popAt) / 300) : 0,
             squash: phaseJ !== undefined ? (0, scenes_host_1.walkStrike)(phaseJ) : 0,
             stretch: phaseJ !== undefined ? (0, scenes_host_1.walkPush)(phaseJ) : 0,
             // PHASE 1 audit Part 8.2: the viseme wiring on the walking presenter.
@@ -1681,7 +1782,12 @@ function dotGridScene(g) {
     // moved INTO the caption line at the bottom — the ratio is stated in the
     // one place nothing can collide with.
     const gridY = H * 0.235;
-    const gridH = H * 0.46;
+    // U6 (audit flaw 9 — THE CAPTION LANE): the field ran to H*0.235+0.46H =
+    // 751 while the caption row sits at CAPTION_ZONE_TOP-46 = 754 with ~38px
+    // glyph ascent — the payoff line printed straight through the last two
+    // dot rows. The field yields the caption lane (bottom 702, 52px clear
+    // of the caption's glyph top).
+    const gridH = H * 0.415;
     // PLAYBOOK D3 (follow-up): the grid narrows (W-660 → W-720) so the
     // W*0.82 host's full-body envelope keeps clear of the registered field
     // through every exit-window camera state (the 0.86→0.82 move re-ran
@@ -2141,7 +2247,9 @@ function barsCompareScene(g) {
     // his torso). At 1.55 the core ends at 319, 21px clear of the labels,
     // the fist still solves onto the row plate (132px ≤ 174 reach), and the
     // figure holds 37% of frame height — far above the subject floor.
-    hostSmall(g, 232, 'present', 13, H * 0.66, heroRig(t, 1.9, 4800, 1.55), 0, 'aha', 1.4, 1, true, 0.4, undefined, undefined, { x: 366, y: 458, hand: 'fist' }, 'right');
+    // U4: the settled rig joins the 1.7 side-host law tier (was 1.55); the
+    // body core ends ~327, still clear of the row-label column at 364.
+    hostSmall(g, 232, 'present', 13, H * 0.66, heroRig(t, 1.9, 4800, 1.7), 0, 'aha', 1.4, 1, true, 0.4, undefined, undefined, { x: 366, y: 458, hand: 'fist' }, 'right');
 }
 // ── trioConverge scene ─────────────────────────────────────────────────────
 function trioConvergeScene(g) {
@@ -2526,9 +2634,13 @@ function credibilityChipsScene(g) {
         // B5 (market review — THE BURIED CAPTION): the year line's baseline at
         // +60 put its lower half inside CAPTION_ZONE_TOP (800) — the 2-row
         // caption pill plated "published in 2,0…" on every wide-caption frame.
-        // The caption now anchors in the 711-800 clear band, fully above the
-        // pill at every chip count, and registers as reading text.
-        const yearY = Math.min(H * 0.225 + chipsList.length * 96 + 48, theme_1.CAPTION_ZONE_TOP - 30);
+        // The caption now anchors in the clear band, fully above the pill at
+        // every chip count, and registers as reading text.
+        // U-fix (audit flaw 23 class — THE 40px CLEARANCE LAW): the -30 anchor
+        // left the registered band 18px above the pill — the sweep's
+        // captionClearance class convicted it (19 hits @476-478s). The band
+        // bottom now clears the pill zone by the full 40px law.
+        const yearY = Math.min(H * 0.225 + chipsList.length * 96 + 48, theme_1.CAPTION_ZONE_TOP - 56);
         (0, collision_1.registerRect)('credibilityChips:year', W / 2 - 320, yearY - 44, 640, 56);
         ctx.fillText(s.year, W / 2, yearY);
         ctx.restore();
@@ -3279,7 +3391,7 @@ function recessionGaugeScene(g) {
             if (gp > 0) {
                 ctx.save();
                 ctx.globalAlpha = gp;
-                (0, theme_1.setFont)(ctx, 26, 700);
+                (0, theme_1.setFont)(ctx, 34, 700);
                 const lbl = 'live re-measure';
                 const lw = ctx.measureText(lbl).width;
                 const gx0 = W * 0.545 - lw / 2 - 30;
@@ -3414,7 +3526,8 @@ function recessionGaugeScene(g) {
         // card retires: the DIAL is the readout (the same rule U4 applies to
         // the chip class everywhere — no mini card ever floats over its own
         // hero object).
-        (0, stickman_v2_1.drawStickmanV2)(ctx, 1600, H * 0.70, 1.45, t, {
+        // U4: operator joins the 1.7 law tier (palm target still in reach)
+        (0, stickman_v2_1.drawStickmanV2)(ctx, 1600, H * 0.70, 1.7, t, {
             pose,
             // PHASE 3: participant grammar — the beat's hero is the dial system
             // (registered below); the host presents it.
@@ -4142,7 +4255,7 @@ function aiDatacenterScene(g) {
         // inside the room-tone band and the body across the hero rack's face
         // — guard-verified — so the scene takes the largest collision-clear
         // step), nudged right of the rack face.
-        const rackRig = Math.min(1.6, Math.max(1.36, (0, composition_1.scaleForFigureArea)(180, scale_law_1.STICK_BASE_HEIGHT, 10, W, H)));
+        const rackRig = 1.7; // U4: side-host law tier (was occupancy clamp 1.36-1.6)
         // U-09 (visual review round 3 — THE RACK WALK): mid-hold the host walks
         // the corridor once (8-11.5s), then parks at the hero rack with his
         // palm ON its top face — the set piece gets a body, not a statue.
@@ -4150,7 +4263,7 @@ function aiDatacenterScene(g) {
         let poseRack = pose;
         let phaseRack;
         if (g.sceneT >= 8000 && g.sceneT < 11500) {
-            const wr = (0, stickman_1.walkIn)(g.sceneT - 8000, 1380, 1560, 3500, pose, rackRig, 21);
+            const wr = (0, stickman_1.walkIn)(g.sceneT - 8000, 1524, 1560, 3500, pose, rackRig, 21); // REPORT-P2: the lane starts clear of dc-heroRack's registered right edge (1375) + feet half-width 136 (1524-136=1388 > 1375)
             hxRack = wr.x;
             poseRack = wr.walking ? wr.pose : pose;
             phaseRack = wr.walking ? wr.phase : undefined;
@@ -4172,12 +4285,15 @@ function aiDatacenterScene(g) {
             // perspective, not on a decal. PANEL-12 / P2-1: foreground parallax.
             shadowSkew: (W / 2 - 1480) * 0.06,
             parallax: true,
-            // CONTACT VERB: palm ON the hero rack's TOP face (x 1375, y 408).
-            // The right face is 0.94-ink — an ink hand on it merges (ink-on-ink);
-            // the top face is the lit 0.16-white plane, so the palm and its
-            // contact shadow read against it, and the gesture is the classic
-            // rack-touch.
-            contact: { x: 1375, y: 408, hand: 'palm' },
+            // CONTACT VERB: palm ON the hero rack (x 1375). U-fix (audit flaw
+            // 14 — THE ARM-ACROSS-THE-FACE): the top-face target (y 408) sat at
+            // chin height — the solved arm crossed the host's own face zone to
+            // reach it. The palm now lands at chest height (y 490): the arm
+            // angles DOWN toward the machine, the face stays clear, and the
+            // ivory hand glyph (the ivory fill + ink contour language) reads
+            // against the rack's dark face — the ink-on-ink worry retired with
+            // the ivory hand language.
+            contact: { x: 1375, y: 490, hand: 'palm' },
         }, 27);
         // PHASE 1 SCALE LAW: the field host registers as a subject — palm ON
         // the hero rack's top face is the declared contact verb. PHASE 3: the
@@ -4445,7 +4561,8 @@ function statCardsScene(g) {
     // 'all-time high' chip zone). At 1.6 the palm solves true (177px ≤ 179
     // reach), the body core clears the card's registered edge, and the hero
     // card's own $18.8T numeral is the readout.
-    hostSmall(g, 1490, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 1.6), 0, 'aha', 1.4, 1, true, 0.4, undefined, undefined, { x: 1338, y: 470, hand: 'palm' }, 'left', true, undefined, undefined);
+    // U4: the settled rig joins the 1.7 law tier (was 1.6).
+    hostSmall(g, 1490, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 1.7), 0, 'aha', 1.4, 1, true, 0.4, undefined, undefined, { x: 1338, y: 470, hand: 'palm' }, 'left', true, undefined, undefined);
 }
 // ── ownerWorker scene ────────────────────────────────────────────────────────
 function ownerWorkerScene(g) {
@@ -4736,7 +4853,7 @@ function ownerWorkerScene(g) {
                 (0, theme_1.roundRect)(ctx, 0, 0, sw, 36, 10);
                 ctx.fill();
                 ctx.fillRect(0, 18, sw, 18);
-                (0, theme_1.setFont)(ctx, 26, 700);
+                (0, theme_1.setFont)(ctx, 34, 700);
                 ctx.fillStyle = theme_1.PALETTE.card;
                 ctx.textAlign = 'center';
                 ctx.fillText('PAYCHECK', sw / 2, 27);
@@ -4750,10 +4867,13 @@ function ownerWorkerScene(g) {
                 ctx.stroke();
                 ctx.setLineDash([]);
                 // the WAGES line — the running-out dashes + the down-tick
-                (0, theme_1.setFont)(ctx, 24, 600);
-                ctx.fillStyle = theme_1.PALETTE.inkFaint;
+                // REPORT-S18 (THE MARGINAL TAGS): the tag commits one size and one
+                // value step (34 floor -> 40, inkFaint -> ink at 0.85) so the slope
+                // context survives the 320px feed twin.
+                (0, theme_1.setFont)(ctx, 40, 600);
+                ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.85);
                 ctx.textAlign = 'left';
-                ctx.fillText('wages', 38, 62);
+                ctx.fillText('wages', 34, 66);
                 ctx.strokeStyle = theme_1.PALETTE.downVivid;
                 ctx.lineWidth = 6;
                 ctx.lineCap = 'round';
@@ -4971,9 +5091,22 @@ function fundSplitScene(g) {
         // washed at the gate; the wall needs to read as MASS.
         for (let i = 0; i < 7; i++) {
             const p2 = (0, easing_1.clamp01)((t - 1400 - i * 110) / 460);
+            // REPORT-S7 (THE PROP ARRIVAL): at mid-hold the first slab LIFTS out
+            // of the line toward the presenter (700ms easeOutBack + a 4 degree
+            // tilt) — the beat's one prop arrival, so the hold carries a visible
+            // event and the brace-on-the-wall contact verb gains an object.
+            const pullP = i === 0 ? (0, easing_1.easeOutBack)((0, easing_1.clamp01)((t - 7000) / 700)) : 0;
+            ctx.save();
+            if (pullP > 0) {
+                ctx.translate(gx, gy + 300);
+                ctx.rotate(0.10 * pullP);
+                ctx.translate(-gx, -(gy + 300));
+                ctx.translate(34 * pullP, -26 * pullP);
+            }
             ctx.fillStyle = theme_1.PALETTE.goldDisplay;
             (0, theme_1.roundRect)(ctx, gx + i * 78, gy, 56, 300 * (0, easing_1.easeOutCubic)(p2) + 8, 10);
             ctx.fill();
+            ctx.restore();
         }
         // Fix 5.9: the group caption starts as "7 stocks" and yields at the
         // 55% seam to "the Magnificent Seven" (the seam block below owns the
@@ -5020,18 +5153,30 @@ function fundSplitScene(g) {
             (0, theme_1.roundRect)(ctx, grayX + col * 27, gy + 132 + row * 46, 20, h + 4, 3);
             ctx.fill();
         }
-        // C2 FIX (100-JUDGE PANEL REPORT §2.2/§2.3 — WHISPER LABELS): '493
-        // others' rode inkSoft and its sub-line inkFaint — both under contrast
-        // after the transcode. Ink at 0.9 / 0.85, per the report's label law.
-        (0, theme_1.setFont)(ctx, 40, 700);
+        // U6 (audit flaw 15 — THE WALL'S OWN LANE): '493 others' rode at
+        // gy+356 and 'sorted by return' at gy+404 — both INSIDE the wall's
+        // pillar rows (gy+132 .. gy+408), so the caption printed straight
+        // through the block stack it names. The count now rides an ivory chip
+        // anchored at the wall's top-right corner (above the first pillar
+        // row, right-aligned to the wall's edge, clear of the presenter's
+        // envelope at 1420±117); 'sorted by return' retires to the VO — the
+        // descending profile and the re-sort scan carry the encoding.
+        (0, theme_1.setFont)(ctx, 34, 700);
+        const wl = '493 others';
+        const wlW = ctx.measureText(wl).width + 36;
+        const wlX = grayX + 513 - wlW;
+        const wlY = gy + 132 - 50;
+        (0, collision_1.registerText)('fundSplit:wallLabel', wlX, wlY, wlW, 44);
+        ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.white, 0.94);
+        (0, theme_1.roundRect)(ctx, wlX, wlY, wlW, 44, 10);
+        ctx.fill();
+        ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.grid, 0.5);
+        ctx.lineWidth = 2;
+        (0, theme_1.roundRect)(ctx, wlX, wlY, wlW, 44, 10);
+        ctx.stroke();
         ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.9);
-        ctx.fillText('493 others', grayX, gy + 356);
-        (0, theme_1.setFont)(ctx, 40, 600);
-        ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.85);
-        const sw2 = ctx.globalAlpha;
-        ctx.globalAlpha = sw2 * (0, easing_1.clamp01)((t - 2400) / 600);
-        ctx.fillText('sorted by return', grayX, gy + 404);
-        ctx.globalAlpha = sw2;
+        ctx.textAlign = 'left';
+        ctx.fillText(wl, wlX + 18, wlY + 31);
         // P0 defect sweep (THE FUND SLAB — "label the bar, give it an axis
         // baseline and a border — it is the film's biggest number"): the
         // seven-vs-493 block was a floating crop. It now stands on an AXIS:
@@ -5182,7 +5327,7 @@ function fundSplitScene(g) {
         // assert convicted it at 12-14px under camera). The cascade raises 16px.
         // M-camera arbitration: another 8px up — the raised M2 drift consumed
         // the old 12px margin (0-1px grazes at the worst sampled camera).
-        const y = H * 0.5 - 24 + i * 120;
+        const y = H * 0.5 - 42 + i * 120; // U6: chip 1 clears the instrument's floor line (614) by 16px
         const c = (0, theme_1.TONE)(st.tone || 'default');
         (0, collision_1.registerRect)(`fundSplit:stat${i}`, W * 0.09, y, 420, 104);
         (0, theme_1.card)(ctx, W * 0.09, y, 420, 104, { r: 24, settle: { t, landT: (i + 1) * 950 } }); // D2 settle
@@ -5238,18 +5383,37 @@ function fundSplitScene(g) {
             // horizontally clear of the stat column (the centered plate starts
             // x≈735, the stat chips end x≈592) and clear of the 7-vs-493
             // graphic's band — one clean rectangle, every camera state.
-            const chy = theme_1.CAPTION_ZONE_TOP - 70;
-            (0, collision_1.registerRect)('fundSplit:callbackChip', W / 2 - tw / 2 - 28, chy, tw + 56, 54);
+            // U6 (audit flaw 15): the chip anchored at CAPTION_ZONE_TOP-70 = 730
+            // — the 7-vs-493 slab's own bottom border sits at gy+430 (gy =
+            // 0.28H), so the gold plate shipped ON the border line. The chip now
+            // centers in the free band between the slab bottom and the caption
+            // pill: top 738, bottom 792 — 6px clear of both.
+            // U6 (audit flaw 15): the chip anchored at CAPTION_ZONE_TOP-70 = 730
+            // — the slab's bottom border sits at gy+430 (732), so the gold plate
+            // shipped ON the border line, and every caption-lawful slot below it
+            // collides with the stat column or the callback's own length. The
+            // chip re-anchors as an ON-INSTRUMENT callout at the wall's lower
+            // left (y 610-664): the premium infographic grammar — the callout
+            // rides the data it annotates, one pillar column behind its plate,
+            // clear of the stat chips (end x 593), the caption pill and the
+            // presenter.
+            const chy = 610;
+            // U6 round 2 (sweep + reviewer): the host's satchel/hip register
+            // reaches x~1300 at 1420 — the 1040 center grazed it. The shortened
+            // callback text centers at 930: clear of chip2 (ends 593), the
+            // satchel (1300) and the caption pill.
+            const chxC = 930;
+            (0, collision_1.registerRect)('fundSplit:callbackChip', chxC - tw / 2 - 28, chy, tw + 56, 54);
             ctx.fillStyle = theme_1.PALETTE.goldWash;
-            (0, theme_1.roundRect)(ctx, W / 2 - tw / 2 - 28, chy, tw + 56, 54, 27);
+            (0, theme_1.roundRect)(ctx, chxC - tw / 2 - 28, chy, tw + 56, 54, 27);
             ctx.fill();
             ctx.lineWidth = 2.5;
             ctx.strokeStyle = theme_1.PALETTE.gold;
-            (0, theme_1.roundRect)(ctx, W / 2 - tw / 2 - 28, chy, tw + 56, 54, 27);
+            (0, theme_1.roundRect)(ctx, chxC - tw / 2 - 28, chy, tw + 56, 54, 27);
             ctx.stroke();
             ctx.fillStyle = theme_1.PALETTE.goldDeep;
             ctx.textAlign = 'left';
-            ctx.fillText(cb, W / 2 - tw / 2, chy + 36);
+            ctx.fillText(cb, chxC - tw / 2, chy + 36);
             ctx.restore();
         }
     }
@@ -5291,7 +5455,8 @@ function fundSplitScene(g) {
     // clears the stat chips (x ≤ 593) and the callback chip (y 996); the
     // wall is background-grade (unregistered); the reaction pivot follows
     // him (REACTIONS['c8-fund'] px 1700 → 1420, scene-context.ts).
-    hostSmall(g, 1420, 'pointL', 24, 585, 1.75, (0, scene_context_1.reactionAt)(g.s.sceneKey, g.t, g.d), 'shock', 1.8, 2, false, undefined, undefined, undefined, { x: 1350, y: 438, hand: 'palm', bend: 1 }, 'left', 
+    hostSmall(g, 1450, 'pointL', 24, 558, 1.75, (0, scene_context_1.reactionAt)(g.s.sceneKey, g.t, g.d), 'shock', 1.8, 2, false, // REPORT-P2: ground 558 + x 1450 clear the fundSplit:callbackChip band (feet bottom 602 vs chip top 610)
+    undefined, undefined, undefined, { x: 1350, y: 438, hand: 'palm', bend: 1 }, 'left', 
     // S1 (upgrade pack): the host braces the 493-wall WITH the beat's own
     // number in his other hand — "42% of the 2025 return" rides the figure.
     undefined, 'holdCard', { value: '42%', label: 'of the 2025 return' }); // P2-4: parallax=false — he stands INSIDE the data (the wall's plane)
@@ -5661,7 +5826,7 @@ function oddsSpreadScene(g) {
         // frame edge — his raised-arm envelope grazed the crop. He stands at
         // 1568: the body core clears the edge by ~130px at the max push and
         // the pointing solve to the range line still lands inside reach.
-        (0, stickman_v2_1.drawStickmanV2)(ctx, 1496, g.H * 0.63, 1.25, t, {
+        (0, stickman_v2_1.drawStickmanV2)(ctx, 1496, g.H * 0.63, 1.7, t, {
             pose: arriveO2,
             alpha: 0.85 + 0.15 * (0, easing_1.clamp01)(g.sceneT / 180),
             look: -0.5, scarf: true, hostBody: true,

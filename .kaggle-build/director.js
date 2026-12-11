@@ -20,6 +20,8 @@ const script_data_1 = require("./script-data");
 const scene_context_1 = require("./scene-context");
 const collision_1 = require("./collision");
 const perception_1 = require("./perception");
+const stickman_1 = require("./stickman");
+const beat_tone_1 = require("./beat-tone");
 const stage_1 = require("./stage");
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
 // scale law + the prop ledger (the harness asserts them per evidence frame).
@@ -717,6 +719,26 @@ isFinalGroup = false) {
     // exit lifts/trucks still yield via their own small recede terms above.
     // (D3's original edge-violation concern is owned by the tightened exit
     // recedes + the guard, not by popping the whole frame.)
+    // U8 (audit flaw 22 — THE GUARANTEED INTERRUPT CADENCE): the film's
+    // visible-change budget fired only at three reaction windows; between
+    // them, quiet stretches ran 8+s with no designed event (the parked-page
+    // class). The director now schedules a deterministic micro-reframe every
+    // 6s of group time: a 30px truck, 650ms ease in/out, direction seeded by
+    // (event index, group, chapter). It yields to the cut punch (first
+    // 900ms), the reaction windows and the exit window — the interrupt fills
+    // exactly the gaps those systems leave. The offset rides camX BEFORE the
+    // camState/guardCamState writes, so the collision guard asserts the
+    // shifted envelope exactly like every other camera operator.
+    if (!isFinalGroup && gt > 900 && gt < groupDur - 500 && rP <= 0.04) {
+        const GAP = 6000;
+        const idx = Math.floor((gt - 900) / GAP);
+        const local = gt - (900 + idx * GAP);
+        const DUR_I = 650;
+        if (local >= 0 && local <= DUR_I) {
+            const dir = (0, easing_1.hash01)(idx * 13.71 + groupIdx * 7.13 + chapterIdx * 3.37) > 0.5 ? 1 : -1;
+            camX += dir * 30 * Math.sin(Math.PI * (local / DUR_I));
+        }
+    }
     effects_1.camState.dx = camX * camScale;
     effects_1.camState.dy = camY * camScale;
     effects_1.camState.scale = camScale;
@@ -907,8 +929,17 @@ function drawFrame(ctx, tl, tMs, opts) {
         : beat.beat.scene;
     const g = {
         ctx,
-        W,
-        H,
+        // U1 FIX (audit Part 2, flaw 20 — THE DESIGN-GRID CONTRACT, CRITICAL):
+        // scenes received ctx.canvas W/H while their internals mix fixed design
+        // pixels (330/340 gutters, CAPTION_ZONE_TOP 800, 168px chip rows), so
+        // every canvas below 1920x1080 collapsed the layout — the 720p fast
+        // path shipped stub charts (chartW = W-670), overprinted stat rows and
+        // head-cropped walkers (2,904 guard violations / 1,158 critical in a
+        // 30s test render). Scenes now ALWAYS draw on the 1920x1080 design
+        // grid; the contain-fit scale below maps it to any output size, so
+        // 720p/540p compose identically to the native 1080p cut.
+        W: 1920,
+        H: 1080,
         beatT: bt,
         // B18 (Visual Quality Audit — ENTRANCES STILL ON-SCREEN AT MID-SCENE):
         // the scene clock IS the beat clock now. The old g.t (= sceneT) reset
@@ -1028,6 +1059,10 @@ function drawFrame(ctx, tl, tMs, opts) {
     // call — scenes-data's bg() flips it to the DATA LAB for data beats; host
     // and statement scenes keep the ivory studio.
     (0, theme_1.setRoomLook)('studio');
+    // U3 (audit flaw 13): the beat's emotional tone — one keyword scan of
+    // the VO, consumed by Stickman.poseAt film-wide (smile damping on
+    // bad-news / tense beats, warm register kept on good news).
+    (0, stickman_1.setBeatTone)((0, beat_tone_1.toneOf)(String(beat.beat.vo ?? '')));
     try {
         if (!preEntry) {
             g.chapterTone = chapterTone;
@@ -1136,8 +1171,25 @@ function drawFrame(ctx, tl, tMs, opts) {
             // band (kicker chips, statement typography, the comment prompt) stand
             // the room rail down — fixed layers stop stacking on one frame. The
             // rail returns on every other beat.
-            if (!railLabelLive && !RAIL_YIELD_TYPES.has(String(beat.beat.scene.type)))
-                (0, theme_1.drawRoomRail)(ctx, 1920, 1080, rf, opts.channelName);
+            if (!railLabelLive && !RAIL_YIELD_TYPES.has(String(beat.beat.scene.type))) {
+                // U11 (audit flaw 2 — THE RAIL DIET): the ticker chips rode every
+                // frame of the film — a permanent HUD the host's raised arm
+                // crossed in the opening close-up, and a chapter-specific stat set
+                // pinned on screen for 20 minutes. The rail's rule + live dot stay
+                // (architecture); the four stat tags ride the chapter-entry
+                // window only (first 5s, same window the chapter label uses), so
+                // the top band carries ONE brand voice at a time.
+                const chStart = tl.chapters[beat.chapter]?.startMs ?? 0;
+                // U1 companion: the rail is designed on the 1920 grid — draw it
+                // through the design transform so 720p output scales it in place
+                // instead of drawing it off the frame's right edge.
+                ctx.save();
+                if (letterboxed)
+                    ctx.translate(lbOx, lbOy);
+                ctx.scale(sx, sy);
+                (0, theme_1.drawRoomRail)(ctx, 1920, 1080, rf, opts.channelName, { chipsLive: t - chStart >= 5000 && t - chStart < 10000 }); // REPORT-T1: rail chips start only after the chapter label retires — the entry frame carries at most two brand voices
+                ctx.restore();
+            }
             // P2 U12 (ONE DESIGNED ROOM PER CHAPTER FAMILY): the wall object, the
             // horizon prop and the desk surface — the fundSplit grade — land right
             // after the rail, same screen-space call site, same fixed relationship
@@ -1190,7 +1242,10 @@ function drawFrame(ctx, tl, tMs, opts) {
         // exit K-wipe YIELDS while a reaction is live (one transition at a time).
         const rP = (0, scene_context_1.reactionAt)(beat.beat.scene.sceneKey, gt, groupDur);
         if (rP > 0.04) {
-            const spec = scene_context_1.REACTIONS[beat.beat.scene.sceneKey];
+            // REPORT-U7: the pivot follows the ACTIVE window (multi-window stat
+            // rooms push to the window's own subject, not the base spec's).
+            const spec = (0, scene_context_1.activeReaction)(beat.beat.scene.sceneKey, gt, groupDur)
+                ?? scene_context_1.REACTIONS[beat.beat.scene.sceneKey];
             const sc = effects_1.camState.scale;
             const camXs = effects_1.camState.dx / sc;
             const camYs = effects_1.camState.dy / sc;
@@ -1359,46 +1414,43 @@ function drawFrame(ctx, tl, tMs, opts) {
     // captions for the film's first ~0.9s while the cold-open VO already
     // spoke — the exact dead-air window every retention study flags. The
     // plate now renders BEFORE the caption pass: the hook reads AND reads.
-    const fadeIn = 1 - (0, easing_1.clamp01)((t - 600) / 300);
-    if (fadeIn > 0.02) {
+    // REPORT-U3 (THE BRAND PLATE RETIRES TO A CORNER BADGE): the full-frame
+    // plate (a bgTop field + a centred K + the pill pair) painted OVER the
+    // scene for the first ~900 ms — it erased the shock close-up that frame
+    // zero now opens on (the audit's R2 finding: "a beige field, a small gold
+    // K and two stat pills"). The brand mark survives 600 ms as a corner
+    // glyph under the watermark rail; the hook face is never covered again.
+    // (REPORT-T3 companion applied at the caption call below: the one-row
+    // window widens 6 -> 7 words — the audit's churn fix.)
+    const badgeA = 1 - (0, easing_1.clamp01)((t - 300) / 300);
+    if (badgeA > 0.02) {
         ctx.save();
-        ctx.globalAlpha = fadeIn;
-        ctx.fillStyle = theme_1.PALETTE.bgTop;
-        ctx.fillRect(0, 0, W, H);
-        (0, effects_1.drawK3D)(ctx, W / 2, H / 2 - 130, 190, 1, 0, false);
-        const pillY = H / 2 + 160, pillW = 300, pillH = 112, gap = 64;
-        const pills = [
-            { dx: -pillW - gap / 2, tone: theme_1.PALETTE.up, big: '+18%', sub: 'THE MARKET' },
-            { dx: gap / 2, tone: theme_1.PALETTE.down, big: '16%', sub: 'THE MOOD' },
-        ];
-        for (const pl of pills) {
-            const px0 = W / 2 + pl.dx;
-            ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.white, 0.97);
-            (0, theme_1.roundRect)(ctx, px0, pillY, pillW, pillH, 22);
-            ctx.fill();
-            ctx.strokeStyle = (0, theme_1.rgba)(pl.tone, 0.75);
-            ctx.lineWidth = 4;
-            (0, theme_1.roundRect)(ctx, px0, pillY, pillW, pillH, 22);
-            ctx.stroke();
-            ctx.fillStyle = pl.tone;
-            ctx.textAlign = 'left';
-            ctx.font = `700 58px ${theme_1.FONT_DISPLAY}`;
-            ctx.fillText(pl.big, px0 + 34, pillY + 62);
-            ctx.font = `600 27px ${theme_1.FONT_UI}`;
-            ctx.fillStyle = theme_1.PALETTE.inkSoft;
-            ctx.fillText(pl.sub, px0 + 34, pillY + 94);
-        }
+        ctx.globalAlpha = 0.75 * badgeA;
+        (0, effects_1.drawK3D)(ctx, W - 170, 170, 56, 1, 0, false);
         ctx.restore();
     }
-    (0, textfx_1.drawCaptions)(ctx, W, H, t, tl.captionLines, {
-        mode: opts.captions,
-        maxRows: isOneRowScene ? 1 : 2,
-        maxWords: isOneRowScene ? 6 : 8,
-        // PHASE-0 (§7-D2): the 16:9 path opts into the caption-vs-headline
-        // dedup — while a scene's serif headline is on screen, the karaoke
-        // pill stands down for windows that repeat its words.
-        dedup: true,
-    });
+    // U1 companion (audit flaws 1/19): captions draw in DESIGN space so
+    // their clearance contracts (CAPTION_ZONE_TOP, the chip lanes above the
+    // pill) hold at every output size — at a 720p canvas the screen-space
+    // pill top rose ~110px into the scene's chip band and plated the cold
+    // open's twist chip. Same relative frame area at 1080p; scaled cleanly
+    // below it.
+    {
+        ctx.save();
+        if (letterboxed)
+            ctx.translate(lbOx, lbOy);
+        ctx.scale(sx, sy);
+        (0, textfx_1.drawCaptions)(ctx, 1920, 1080, t, tl.captionLines, {
+            mode: opts.captions,
+            maxRows: isOneRowScene ? 1 : 2,
+            maxWords: isOneRowScene ? 7 : 8, // REPORT-T3: 7-word one-row windows cut the pill churn ~14%
+            // PHASE-0 (§7-D2): the 16:9 path opts into the caption-vs-headline
+            // dedup — while a scene's serif headline is on screen, the karaoke
+            // pill stands down for windows that repeat its words.
+            dedup: true,
+        });
+        ctx.restore();
+    }
     // watermark — PANEL-10 (guard v2): drawn BEFORE collectViolations so its
     // registerFixed() band is part of this frame's obstacle set (the old
     // order collected first, so the watermark could never be checked). The
@@ -1406,15 +1458,20 @@ function drawFrame(ctx, tl, tMs, opts) {
     // has no visual effect.
     // C3 FIX: the watermark and progress bar ride the same sparse-frame fade
     // (half alpha below the 18% content floor).
+    const wmTextYield = opts.watermark
+        && beat.beat.scene.type === 'divergeK' && beat.beat.scene.opening === true; // U-fix (audit flaw 2): see below
     if (opts.watermark) {
         if (chromeA < 1) {
             ctx.save();
             ctx.globalAlpha = chromeA;
-            (0, textfx_1.drawWatermark)(ctx, W, opts.channelName);
+            // U-fix (audit flaw 2): on the cold-open shock close-up the host's
+            // head rises into the lockup's text band — the text yields to the
+            // figure (the K mark stays; the rail chips carry the entry window).
+            (0, textfx_1.drawWatermark)(ctx, W, opts.channelName, 0.85, wmTextYield);
             ctx.restore();
         }
         else {
-            (0, textfx_1.drawWatermark)(ctx, W, opts.channelName);
+            (0, textfx_1.drawWatermark)(ctx, W, opts.channelName, 0.85, wmTextYield);
         }
     }
     // progress bar + chapter ticks
@@ -1471,11 +1528,14 @@ function drawFrame(ctx, tl, tMs, opts) {
         // the grain overlay was the stack's fourth whisper layer over the floor
         // band — one register down across every scene class (the texture stays;
         // the sum stops reading as a dirty lower third).
-        const grainAlpha = ['host', 'divergeK', 'channelIntro', 'recapSplit', 'paradoxResolve',
-            'ownerWorker', 'endScreen', 'commentPrompt', 'takeaways'].includes(sceneType) ? 0.12
-            : sceneType === 'bigText' || sceneType === 'stampCard' ? 0.08
-                : 0.11; // A9: the data-room register lightens — beige-fatigue dies
-        (0, effects_1.drawGrain)(ctx, W, H, grainAlpha, t);
+        // RETIRED (audit flaw 24 — THE NOISE-FLOOR TEXTURE STACK): three fix
+        // rounds left grain at 0.08-0.12 alpha — invisible after the platform
+        // transcode, pure per-pixel render cost over every reading surface,
+        // and the "dirty lower third" register it was tuned against is long
+        // gone. The film's depth language is the stage world + the vignette
+        // (both structural); the noise layer goes. Nothing else in the stack
+        // changes.
+        void sceneType;
     }
     // B15 (MINT MONOTONY): the mint rooms carry the mud complaint — the
     // vignette's edge ring over the sage wash grey-greened the lower third.

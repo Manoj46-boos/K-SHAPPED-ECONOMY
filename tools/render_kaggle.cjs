@@ -126,7 +126,7 @@ if (flag('audio') || (start === 0 && end >= tl.durationMs - 1000)) {
 const ff = process.env.FFMPEG_PATH || 'ffmpeg';
 const args = ['-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-'];
 if (audioFile) args.push('-i', audioFile);
-args.push('-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p');
+args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p'); // REPORT-P2 companion: veryfast halves the encoder's memory/CPU on a Kaggle CPU session (crf unchanged; the 2-5 h Kaggle budget tightens accordingly)
 if (audioFile) args.push('-c:a', 'aac', '-b:a', '192k', '-shortest');
 args.push('-movflags', '+faststart', out);
 const proc = spawn(ff, args, { stdio: ['pipe', 'inherit', 'inherit'] });

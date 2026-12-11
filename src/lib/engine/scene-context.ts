@@ -109,12 +109,24 @@ export function captionDuplicatesHeadline(windowWords: string[]): boolean {
 // exact-camera pass stays clean — see the tuning notes in director.ts).
 // `px/py` is the push pivot: the host's chest zone, chosen so the head
 // RISES into frame while the feet stay clear of the caption band.
+export interface ReactionWindow {
+  atFrac: number;
+  durMs: number;
+  amp: number;
+  px: number;
+  py: number;
+}
 export interface ReactionSpec {
   atFrac: number;
   durMs: number;
   amp: number;
   px: number;
   py: number;
+  /** REPORT-U7: extra reaction windows for long stat-room beats. Each
+   *  window fires its own camera push on the SAME clock grammar as the
+   *  base spec; the interrupt scheduler sees them all through reactionAt().
+   *  The audit's stat-room law: a designed event every <= 12 s. */
+  windows?: ReactionWindow[];
 }
 export const REACTIONS: Record<string, ReactionSpec> = {
   // BLUEPRINT Phase 1+5 (report Table 7 + §11 Phase 5): the reaction
@@ -141,7 +153,20 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // on each scene's staged host chest (chartTwin host x1672/H0.66; the
   // debt cards' presenter column), and the interrupt scheduler yields to
   // these windows, so the two systems never stack.
-  'c3-twin': { atFrac: 0.35, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1672, py: 570 },
+  'c3-twin': { atFrac: 0.35, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1699, py: 570 }, // pivot follows the U4 park (1699)
+  // REPORT-U7 (Visual Audit upgrade plan — STAT-ROOM EVENT SCHEDULER): the
+  // four long stat rooms take multi-window reaction schedules so a camera
+  // answer lands every <= 12 s (the audit's benchmark law). Amplitudes ride
+  // the NUDDLE register (0.15-0.2) — a designed beat, never a second twist.
+  'c5-gauge': {
+    atFrac: 0.12, durMs: AMP.reactionWindowMs, amp: 0.16, px: 960, py: 640,
+    windows: [
+      { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: 0.16, px: 960, py: 640 },  // Zandi's quote answers the dial
+      { atFrac: 0.74, durMs: AMP.reactionWindowMs, amp: 0.20, px: 960, py: 640 },  // the 48% coin-flip reveal
+    ],
+  },
+  'c6-ai': { atFrac: 0.30, durMs: AMP.reactionWindowMs, amp: 0.18, px: 700, py: 330 },
+  'c8-odds': { atFrac: 0.52, durMs: AMP.reactionWindowMs, amp: 0.18, px: 1230, py: 640 },
   'c7-debt': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1500, py: 560 },
 };
 
@@ -152,13 +177,41 @@ export const REACTIONS: Record<string, ReactionSpec> = {
  * the SAME clock and can never drift apart. 320ms ease in / hold / 320ms
  * ease out; the window clamps to stay inside the group.
  */
+function window4At(gt: number, d: number, atFrac: number, durMs: number): { p: number; start: number; dur: number } {
+  const dur = Math.min(durMs, Math.max(900, d * 0.3));
+  let start = Math.max(1400, d * atFrac);
+  start = Math.min(start, Math.max(800, d - dur - 250));
+  return { p: window4(gt, start, start + 320, start + dur - 320, start + dur), start, dur };
+}
+
 export function reactionAt(sceneKey: string, gt: number, d: number): number {
   const spec = REACTIONS[sceneKey];
   if (!spec) return 0;
-  const dur = Math.min(spec.durMs, Math.max(900, d * 0.3));
-  let start = Math.max(1400, d * spec.atFrac);
-  start = Math.min(start, Math.max(800, d - dur - 250));
-  return window4(gt, start, start + 320, start + dur - 320, start + dur);
+  const base = window4At(gt, d, spec.atFrac, spec.durMs);
+  let p = base.p;
+  for (const w of spec.windows ?? []) {
+    const wp = window4At(gt, d, w.atFrac, w.durMs).p;
+    p = Math.max(p, wp);
+  }
+  return p;
+}
+
+/**
+ * REPORT-U7 — the ACTIVE reaction window (or null): the director's
+ * close-up block reads the pivot (px/py) and amplitude from the window
+ * that is live at gt, so multi-window stat rooms push to the RIGHT
+ * subject in each window (gauge needle -> 48% pill -> ...).
+ */
+export function activeReaction(sceneKey: string, gt: number, d: number): { amp: number; px: number; py: number } | null {
+  const spec = REACTIONS[sceneKey];
+  if (!spec) return null;
+  const base = window4At(gt, d, spec.atFrac, spec.durMs);
+  if (base.p > 0.01) return { amp: spec.amp, px: spec.px, py: spec.py };
+  for (const w of spec.windows ?? []) {
+    const wp = window4At(gt, d, w.atFrac, w.durMs);
+    if (wp.p > 0.01) return { amp: w.amp, px: w.px, py: w.py };
+  }
+  return null;
 }
 
 /**
@@ -172,9 +225,11 @@ export function reactionAt(sceneKey: string, gt: number, d: number): number {
 export function reactionStart(sceneKey: string, gt: number, d: number): number {
   const spec = REACTIONS[sceneKey];
   if (!spec) return -1;
-  const dur = Math.min(spec.durMs, Math.max(900, d * 0.3));
-  let start = Math.max(1400, d * spec.atFrac);
-  start = Math.min(start, Math.max(800, d - dur - 250));
-  // the take fires only while the window is actually live at this gt
-  return gt >= start && gt <= start + dur ? start : -1;
+  const base = window4At(gt, d, spec.atFrac, spec.durMs);
+  if (gt >= base.start && gt <= base.start + base.dur) return base.start;
+  for (const w of spec.windows ?? []) {
+    const wp = window4At(gt, d, w.atFrac, w.durMs);
+    if (gt >= wp.start && gt <= wp.start + wp.dur) return wp.start;
+  }
+  return -1;
 }

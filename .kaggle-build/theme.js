@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LINE_WEIGHTS = exports.LAB_PLATE_STRENGTH = exports.LAB_PLATE = exports.CAPTION_ZONE_TOP = exports.M = exports.TONE = exports.FONT_UI_SEMI = exports.FONT_UI = exports.FONT_DISPLAY = exports.LABEL_FLOOR = exports.TYPE_FLOOR = exports.K_RAMP = exports.PALETTE = void 0;
+exports.LINE_WEIGHTS = exports.LAB_PLATE_STRENGTH = exports.LAB_PLATE = exports.SUBFLOOR_HITS = exports.CAPTION_ZONE_TOP = exports.M = exports.TONE = exports.FONT_UI_SEMI = exports.FONT_UI = exports.FONT_DISPLAY = exports.LABEL_FLOOR = exports.TYPE_FLOOR = exports.K_RAMP = exports.PALETTE = void 0;
 exports.typeFloorWarn = typeFloorWarn;
 exports.rgba = rgba;
 exports.hexLerp = hexLerp;
@@ -354,6 +354,10 @@ function card(ctx, x, y, w, h, opts = {}) {
     }
     ctx.restore();
 }
+/** REPORT-P3: sub-floor type requests seen this frame/render — the guard
+ *  harness reads this and fails the gate when non-empty (the audit's
+ *  "fail on sub-floor requests instead of warning"). */
+exports.SUBFLOOR_HITS = [];
 function setFont(ctx, size, weight = 400, family = exports.FONT_UI) {
     // U13 (market review §3.3 — TEXT FLOOR ENFORCEMENT): "anything below
     // 22px at 1080p (7px at 320) must either grow or stop pretending to be
@@ -370,8 +374,13 @@ function setFont(ctx, size, weight = 400, family = exports.FONT_UI) {
     // clipped. (theme.card / theme.chip / fitText size their geometry from
     // the effective size, so they follow the floor automatically.)
     const s = Math.max(size, exports.LABEL_FLOOR);
-    if (s !== size)
+    // REPORT-P3 (THE SUB-FLOOR LINT): every sub-floor request is recorded so
+    // the render harness can fail the gate on them instead of warning — a
+    // plate hand-sized to a smaller string now carries larger type inside it.
+    if (s !== size) {
         typeFloorWarn('setFont', size);
+        exports.SUBFLOOR_HITS.push({ site: 'setFont', size });
+    }
     ctx.font = `${weight} ${s}px ${family}`;
 }
 /** Text that auto-shrinks to fit maxW. Returns the final size used.
@@ -969,7 +978,16 @@ opts = {}) {
  *  relationship to every fixed element permanent, and the band registers
  *  with the guard as fixed furniture.
  *  Called by the director AFTER the scene, BEFORE the captions/watermark. */
-function drawRoomRail(ctx, W, H, family, channelName) {
+function drawRoomRail(ctx, W, H, family, channelName, 
+// U11 (audit flaw 2 — THE RAIL DIET): the ticker tags rode every frame
+// of the film — a permanent HUD whose chips the host's raised arm
+// crossed in the opening close-up, and a chapter-specific stat set
+// pinned on screen for 20 minutes. The rule + live dot stay as
+// architecture; the stat tags draw only inside the chapter-entry window
+// (the caller passes chipsLive=false after the chapter's first 5s), so
+// the top band carries one brand voice at a time.
+opts) {
+    const chipsLive = opts?.chipsLive ?? true;
     ctx.save();
     ctx.lineCap = 'round';
     // B9 RE-SPEC (the measured fix): the rail's left anchors were designed at
@@ -1011,6 +1029,8 @@ function drawRoomRail(ctx, W, H, family, channelName) {
             [0.56, '-7%', exports.PALETTE.down], [0.76, '+11%', exports.PALETTE.up],
         ];
         tags.forEach(([fx, label, col]) => {
+            if (!chipsLive)
+                return; // U11: tags ride the chapter-entry window only
             const tx = W * fx;
             // V5 FIX (market review §2.2 — FURNITURE ON FURNITURE): the tags'
             // 0.42-alpha backing let the room wash's moving edge print THROUGH
@@ -1040,7 +1060,7 @@ function drawRoomRail(ctx, W, H, family, channelName) {
             ctx.fillStyle = rgba(exports.PALETTE.white, 1);
             // U13: the rail tags ride the enforced floor (raw 20px bypassed it).
             // R3 (F58): 26px wanted -> renders at the 34px label floor.
-            setFont(ctx, 26, 700, exports.FONT_UI);
+            setFont(ctx, 34, 700, exports.FONT_UI); // REPORT-P3: request the floor it renders at
             ctx.textAlign = 'center';
             ctx.fillText(label, tx + 55, fy + 19);
         });

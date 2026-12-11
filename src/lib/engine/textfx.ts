@@ -515,7 +515,7 @@ export function drawChapterCard(
   ctx.stroke();
   // chapter number — goldInk (v4, audit P0-4): 30px small text needs the
   // AA-safe gold, not the display gold
-  setFont(ctx, 30, 600);
+  setFont(ctx, 34, 600); // REPORT-P3: request the floor it renders at
   ctx.fillStyle = PALETTE.goldInk;
   ctx.textAlign = 'center';
   const kicker = `CHAPTER ${String(index).padStart(2, '0')}`;
@@ -669,7 +669,7 @@ export function drawChapterCard(
     ctx.save();
     ctx.translate(px, sy - 148);
     ctx.rotate(-0.05);
-    setFont(ctx, 26, 700);
+    setFont(ctx, 34, 700); // REPORT-P3: request the floor it renders at
     const label = `CH. ${String(index).padStart(2, '0')}`;
     const bw = ctx.measureText(label).width + 92;
     ctx.fillStyle = PALETTE.goldWash;

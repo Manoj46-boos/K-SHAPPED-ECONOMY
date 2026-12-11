@@ -442,6 +442,11 @@ export function card(
   ctx.restore();
 }
 
+/** REPORT-P3: sub-floor type requests seen this frame/render — the guard
+ *  harness reads this and fails the gate when non-empty (the audit's
+ *  "fail on sub-floor requests instead of warning"). */
+export const SUBFLOOR_HITS: Array<{ site: string; size: number }> = [];
+
 export function setFont(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -463,7 +468,10 @@ export function setFont(
   // clipped. (theme.card / theme.chip / fitText size their geometry from
   // the effective size, so they follow the floor automatically.)
   const s = Math.max(size, LABEL_FLOOR);
-  if (s !== size) typeFloorWarn('setFont', size);
+  // REPORT-P3 (THE SUB-FLOOR LINT): every sub-floor request is recorded so
+  // the render harness can fail the gate on them instead of warning — a
+  // plate hand-sized to a smaller string now carries larger type inside it.
+  if (s !== size) { typeFloorWarn('setFont', size); SUBFLOOR_HITS.push({ site: 'setFont', size }); }
   ctx.font = `${weight} ${s}px ${family}`;
 }
 
@@ -1269,7 +1277,7 @@ export function drawRoomRail(
         ctx.fillStyle = rgba(PALETTE.white, 1);
         // U13: the rail tags ride the enforced floor (raw 20px bypassed it).
         // R3 (F58): 26px wanted -> renders at the 34px label floor.
-        setFont(ctx, 26, 700, FONT_UI);
+        setFont(ctx, 34, 700, FONT_UI); // REPORT-P3: request the floor it renders at
         ctx.textAlign = 'center';
         ctx.fillText(label, tx + 55, fy + 19);
       });
