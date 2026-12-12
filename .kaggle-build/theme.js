@@ -1183,38 +1183,26 @@ opts) {
         });
     }
     else if (family === 'odds') {
-        // THE ODDS BOARD RAIL — the odds room: percent chips with direction
-        // arrows, the bookmaker's board as architecture.
-        // U13 (F11 — CHROME THAT MEANS SOMETHING): the rail's chips were
-        // cryptic furniture ('1 IN 4', '72 ODDS', 'x1.8', '-3x' — numbers the
-        // film never explains). They now speak the film's own measured
-        // ladder, traceable to stats.ts (the WSJ forecast spread, the survey
-        // average, Zandi's model, the model cluster) — the same numbers the
-        // oddsSpread scene presents below. Plates measure their labels
-        // (shrink toward the 26px floor) so nothing overprints its slot.
-        const chips = [
-            [0.17, '1\u201380% span', exports.PALETTE.down], [0.34, '25% survey avg', exports.PALETTE.ink],
-            [0.52, '48% Zandi peak', exports.PALETTE.up], [0.68, '12\u201315% models', exports.PALETTE.down],
-        ];
-        chips.forEach(([fx, label, col]) => {
+        // THE ODDS BOARD RAIL — the odds room.
+        // U-06/FL-10 (visual review — CHROME THAT REPEATS THE SCENE): the
+        // rail's four pills restated the exact numbers the oddsSpread ladder
+        // presents in the SAME frame (the F-11 doctrine violated one room
+        // over), and their fit-shrink loop landed them at 26px — five steps
+        // under the film's own 34px label floor, on a permanent HUD. The rail
+        // de-chips to its architecture register: the board rule + four live
+        // tick dots (the ladder's positions, readable as marks not labels).
+        // All numbers live in the scene where they are explained.
+        [0.17, 0.34, 0.52, 0.68].forEach((fx, i) => {
             const tx = W * fx;
-            setFont(ctx, 34, 700, exports.FONT_UI);
-            let fsR = 34;
-            while (fsR > 26 && ctx.measureText(label).width > 206) {
-                fsR -= 2;
-                setFont(ctx, fsR, 700, exports.FONT_UI);
-            }
-            const pw = Math.max(150, ctx.measureText(label).width + 36);
-            ctx.fillStyle = rgba(col, 0.40);
-            roundRect(ctx, tx, fy - 14, pw, 42, 10);
+            ctx.fillStyle = rgba(i === 2 ? exports.PALETTE.up : i === 0 || i === 3 ? exports.PALETTE.down : exports.PALETTE.ink, 0.55);
+            ctx.beginPath();
+            ctx.arc(tx, fy + 6, 7, 0, Math.PI * 2);
             ctx.fill();
             ctx.strokeStyle = rgba(exports.PALETTE.ink, 0.58);
-            ctx.lineWidth = 2.5;
-            roundRect(ctx, tx, fy - 14, pw, 42, 10);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(tx, fy + 6, 11, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.fillStyle = rgba(exports.PALETTE.ink, 0.62);
-            ctx.textAlign = 'center';
-            ctx.fillText(label, tx + pw / 2, fy + 19);
         });
     }
     // P0 defect sweep: the rail's guard envelope ran y 10..80 — 26px of air

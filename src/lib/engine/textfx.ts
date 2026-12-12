@@ -10,7 +10,7 @@ import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR } 
 import { Stickman, walkIn } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
 import { registerPill, registerFixed, registerText } from './collision';
-import { captionDuplicatesHeadline } from './scene-context';
+import { captionDuplicatesHeadline, declaredHeadlineWords } from './scene-context';
 // PHASE 4 (FEED THUMB-STOP): the chapter divider joins the stage system.
 import { drawStageWorld } from './stage';
 
@@ -226,7 +226,13 @@ export function drawCaptions(
   if (style.dedup) {
     const winWords = rows.flat().map((wd) => wd.w);
     const covered = winWords.filter((wd) => captionDuplicatesHeadline([wd])).length;
-    if (winWords.length > 0 && covered / winWords.length >= 0.9) return;
+    // U-06/FL-11: a short declared MOTTO (<=6 words) stands the caption down
+    // at a 0.45 word-overlap floor — the trio motto shares 3 of its 6 words
+    // with the spoken window and still printed the same words twice. Long
+    // declared headlines keep the strict 0.9 floor (F60 unchanged).
+    const declaredN = declaredHeadlineWords();
+    const dedupFloor = declaredN > 0 && declaredN <= 6 ? 0.45 : 0.9;
+    if (winWords.length > 0 && covered / winWords.length >= dedupFloor) return;
   }
 
   const rowH = fontSize + 22;

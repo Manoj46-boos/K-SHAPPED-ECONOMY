@@ -487,13 +487,44 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     ctx.fillStyle = g;
     ctx.fill();
     ctx.restore();
+  } else if (series.length === 2) {
+    // U-07/FL-34 (visual review): two-series journeys filled each curve to
+    // the plot floor — the upper fill covered the lower series' entire
+    // field (the debt beat's teal vanished under coral mud). The premium
+    // read: fill the BAND BETWEEN the two curves — the gap IS the story
+    // (the film's own K divergence), each side keeps its own stroke, and
+    // the overlap mud is gone by construction.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w * reveal, h);
+    ctx.clip();
+    const ptsA = toPx(series[1], x, y, w, h, yMin, yMax);
+    const ptsB = toPx(series[0], x, y, w, h, yMin, yMax);
+    ctx.beginPath();
+    ctx.moveTo(ptsA[0].x, ptsA[0].y);
+    for (const pt of ptsA) ctx.lineTo(pt.x, pt.y);
+    for (let k = ptsB.length - 1; k >= 0; k--) ctx.lineTo(ptsB[k].x, ptsB[k].y);
+    ctx.closePath();
+    const spreadOf = (sr: { points: Array<[number, number]>; tone?: string }) =>
+      Math.max(...sr.points.map((p) => p[1])) - Math.min(...sr.points.map((p) => p[1]));
+    const hiTone = spreadOf(series[1]) >= spreadOf(series[0])
+      ? (TONE(series[1].tone).vivid ?? TONE(series[1].tone).main)
+      : (TONE(series[0].tone).vivid ?? TONE(series[0].tone).main);
+    const gB = ctx.createLinearGradient(0, y, 0, y + h);
+    gB.addColorStop(0, rgba(hiTone, 0.20));
+    gB.addColorStop(0.18, rgba(hiTone, 0.38));
+    gB.addColorStop(1, rgba(hiTone, 0.12));
+    ctx.fillStyle = gB;
+    ctx.fill();
+    ctx.restore();
   } else {
     // U-08 (VISUAL MARKET REVIEW — CHART INTERIORS): multi-series journeys
     // drew NO area fill at all — the employment/debt frames shipped as a
     // white void with two thin lines (the B-11 evidence class). Every
     // series now carries its own soft tone field under the stroke: the
     // card's interior reads as two data masses diverging — the film's own
-    // K metaphor — instead of a blank slab.
+    // K metaphor — instead of a blank slab. (3+ series keep per-series
+    // fields at the reduced register so crossings stay layered, not mud.)
     for (let siF = series.length - 1; siF >= 0; siF--) {
       const srF = series[siF];
       const toneF = TONE(srF.tone).vivid ?? TONE(srF.tone).main;
@@ -1491,8 +1522,11 @@ export function barRow(
   setFont(ctx, 34, 600);
   ctx.fillStyle = roomInk().ink;
   ctx.textAlign = 'left';
-  registerRect(`barRow:${label.slice(0, 14)}`, x, y + rowH * 0.5 - 44, Math.min(ctx.measureText(label).width, w), 40);
-  ctx.fillText(label, x, y + rowH * 0.5 - 14);
+  // U-07/FL-16 (visual review): the label's baseline sat 12px above the
+  // track — at the 320 twin the short ink bar read as printing THROUGH its
+  // own label. The gap widens to 26px (the register rect moves with it).
+  registerRect(`barRow:${label.slice(0, 14)}`, x, y + rowH * 0.5 - 58, Math.min(ctx.measureText(label).width, w), 40);
+  ctx.fillText(label, x, y + rowH * 0.5 - 28);
   // bar track — v8: cool track at 0.3 (was warm greige 0.25)
   const by = y + rowH * 0.5 - 2;
   ctx.fillStyle = rgba(PALETTE.track, 0.30);

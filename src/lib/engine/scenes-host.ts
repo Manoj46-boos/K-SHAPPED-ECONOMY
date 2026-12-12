@@ -3,7 +3,7 @@
  * the signature "diverging K" formation, split-number reveals, channel intro.
  */
 
-import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, hashStr, lerp, seamArrival, landPulse } from './easing';
+import { clamp01, easeInOutSine, easeOutCubic, easeOutBack, easeOutQuad, hashStr, lerp, seamArrival, landPulse } from './easing';
 import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, CAPTION_ZONE_TOP, TYPE_FLOOR } from './theme';
 import { bokehField, drawK3D, drawK, softBloom, kMotifs, lightRays, slideUp, subjectHalo, microShake, impactRing, depthShift, scalePunch } from './effects';
 import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, launchPulse, walkSmear, take, heroTake } from './stickman';
@@ -104,6 +104,14 @@ export function walkPush(phase: number): number {
 // phase rode high (the head tops out at ~42 design px at the 2.65 rig);
 // the ground drops 13px and the stage furniture follows the constant.
 const HOST_GROUND = (H: number): number => H * 0.652;
+// U-06/FL-31 (visual review): the climb/descend stages raise an arm (climb)
+// or brace under a falling line — at the 2.65 rig the raised fist grazed
+// the top frame edge (the 614s sample). Those stages drop the ground line
+// 0.652 → 0.70: the raised hand keeps ~50px of crown air at the worst
+// camera, and the ramp plateau follows the SAME line (one helper, both
+// scopes — hostStage and drawHost must agree on the footing).
+const stageGround = (H: number, stage?: string): number =>
+  stage === 'kclimb' || stage === 'kdescend' ? H * 0.68 : HOST_GROUND(H);
 // PREMIUM UPGRADE FIX 1 (100-judge critique §5.1): host scale 2.05 → 2.6.
 // At 2.05 the figure occupied 1.58% of frame area; at 2.6 it occupies ~2.8%,
 // and every downstream amplitude (head, eyes, scarf, gesture travel, smear,
@@ -186,7 +194,7 @@ function hostStage(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
 
   const stage = g.s.stage as string;
   const hx = HOST_X(W, side);
-  const hy = HOST_GROUND(H);
+  const hy = stageGround(H, stage);
 
   // 100-JUDGE PANEL / Phase 3 item 4 — LIGHT SHAFTS THAT SUBJECTS CROSS
   // (report §6 Phase 3): the shaft anchors to the ROOM at W*0.38 — chosen
@@ -277,12 +285,20 @@ function hostStage(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
       ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(W * 0.16, hy + 60);      // the rise (steeper — the climb reads)
-      ctx.lineTo(hxHost - 24, hy);        // arrives at his ground line
-      ctx.lineTo(hxHost + 66, hy);        // the summit plateau under his feet
+      // U-06/FL-14 twin: the rise lands BESIDE the footing — same
+      // never-through-the-legs law as the descend ramp.
+      ctx.lineTo(hxHost - 118, hy);       // arrives beside his ground line
+      ctx.lineTo(hxHost - 44, hy);        // the summit plateau beside his feet
       ctx.stroke();
     } else if (stage === 'kdescend') {
       // AUDIT-3 / §1.5 round 2: the mirrored story — the fall arrives at
       // the plateau he stands on. The decline terminates at his footing.
+      // U-06/FL-14 (visual review — THE RED POLE): the 12px coral ramp ran
+      // THROUGH the host's leg band to a plateau under his feet — the
+      // 726s sample read it as the host holding a red pole. The ramp now
+      // lands BESIDE his footing: the fall terminates at a plateau ending
+      // 30px left of his leading foot — the diagonal never crosses the
+      // body, and the host narrates the fall he stands next to.
       const hxHost = hx; // the stage's own host anchor
       ctx.strokeStyle = rgba(PALETTE.down, 0.75);
       ctx.lineWidth = 12;
@@ -290,8 +306,8 @@ function hostStage(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
       ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(W * 0.16, hy - 120);     // the fall
-      ctx.lineTo(hxHost - 24, hy);        // arrives at his ground line
-      ctx.lineTo(hxHost + 66, hy);        // the landing plateau under his feet
+      ctx.lineTo(hxHost - 118, hy);       // arrives beside his ground line
+      ctx.lineTo(hxHost - 44, hy);        // the landing plateau beside his feet
       ctx.stroke();
     }
   }
@@ -306,7 +322,7 @@ function hostStage(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
 function drawHost(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
   const { ctx, W, H, t } = g;
   const hx = HOST_X(W, side);
-  const hy = HOST_GROUND(H); // v9 (D-02): H*0.78 → above the caption zone
+  const hy = stageGround(H, g.s.stage as string); // v9 (D-02): above the caption zone; U-06/FL-31: climb/descend stages drop for raised-arm crown air
   // P1-1 (report): 1.18 → 1.53 (+30%) — the panel's "host reads small on a
   // phone" verdict. Host scenes draw a 1-row pill (top ≈ 864): the feet+shadow
   // envelope bottoms at 756+36·1.53 = 811 — 33px clear of the worst-case pill
@@ -860,7 +876,13 @@ export function hostSceneV2(g: SceneCtx): void {
   // drew for the legacy layout, anchored at hx/H*0.62 and drawn UNDER the
   // figure so the plateau reads as ground he occupies).
   if (stage === 'kclimb' || stage === 'kdescend') {
-    const hyR = H * 0.585; // fix 6.1: the stage line follows the host ground down (pill-band clearance at the bigger envelope)
+    // U-06/FL-31 twin: the climb/descend stages drop the ground line
+    // 0.585 → 0.645 — the raised climb arm keeps crown air at the 2.65 rig
+    // (the 614s graze), and the ramp plateau follows.
+    // U-06/FL-14: the ramp lands BESIDE the footing (plateau ends 44px left
+    // of the leading foot) — the 12px diagonal never crosses the leg band
+    // (the 726s "red pole" read).
+    const hyR = H * 0.68;
     ctx.save();
     ctx.strokeStyle = stage === 'kclimb' ? rgba(PALETTE.up, 0.8) : rgba(PALETTE.down, 0.75);
     ctx.lineWidth = 12;
@@ -868,8 +890,8 @@ export function hostSceneV2(g: SceneCtx): void {
     ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(W * 0.10, stage === 'kclimb' ? hyR + 60 : hyR - 120);
-    ctx.lineTo(hx - 24, hyR);
-    ctx.lineTo(hx + 66, hyR);
+    ctx.lineTo(hx - 118, hyR);
+    ctx.lineTo(hx - 44, hyR);
     ctx.stroke();
     ctx.restore();
   }
@@ -877,7 +899,9 @@ export function hostSceneV2(g: SceneCtx): void {
     // PANEL ACCEPTANCE (audit FIX 1): ground H*0.585 → HOST_GROUND (0.62) —
     // at the 0.585 ground the 2.4× host's head topped out at 56px headroom
     // (5%); the shared 0.62 ground restores the ~9% the probe gate wants.
-    ctx, hx, HOST_GROUND(H), HOST_SCALE, t,
+    // U-06/FL-31: climb/descend stages draw the figure on the dropped
+    // stage ground (same line the ramp plateau terminates on).
+    ctx, hx, stageGround(H, stage), HOST_SCALE, t,
     { pose, alpha: 0.85 + 0.15 * clamp01(g.sceneT / 180), look: 0.8, scarf: true, nod: nodP, talk, smear: smr, walkPhase,
       squash: walkPhase !== undefined ? walkStrike(walkPhase) : (g.speaking ? accentPulse(g.beatT, g.wordTimes, g.wordTexts) * 0.14 : 0), // C3: accent-strike squash on standing hosts
       parallax: true, parallaxAmt: 0.55, // P2-4: hero moment — clear space, deep differential
@@ -889,7 +913,7 @@ export function hostSceneV2(g: SceneCtx): void {
       contact: (() => {
         const r0s = reactionStart(g.s.sceneKey, t, g.d);
         return r0s >= 0 && t - r0s < 600
-          ? { x: hx - 26, y: HOST_GROUND(H) - 190, hand: 'palm' as const }
+          ? { x: hx - 26, y: stageGround(H, stage) - 190, hand: 'palm' as const }
           : undefined;
       })(),
       // PANEL ACCEPTANCE (audit FIX 2): full-body envelope — see drawHost.
@@ -942,9 +966,24 @@ export function hostSceneV2(g: SceneCtx): void {
   const pull = voSentences[0] ? mkPull(voSentences[0]) : { head: 'Two numbers\nthat don’t add up.', rest: '' };
   const head = (g.s.headline as string) ?? pull.head;
   const lines = head.split('\n');
+  // U-06/FL-12 (visual review — THE MID-WORD CLIP): both derived sub-copies
+  // truncated at a hard CHAR count (`slice(0, 109)+'…'` / `slice(0, 110)`) —
+  // the twist beat shipped "you probably al…" cut mid-word. Truncation is
+  // now WORD-BOUNDARY ONLY (trimWords): the tail never splits a word, and
+  // the ellipsis marks a real trim.
+  const trimWords = (txt: string, max: number): string => {
+    if (txt.length <= max) return txt;
+    const wds = txt.split(' ');
+    let out = '';
+    for (const w of wds) {
+      if ((out ? out + ' ' + w : w).length > max - 1) break;
+      out = out ? out + ' ' + w : w;
+    }
+    return out + '…';
+  };
   const sub = (g.s.sub as string) ??
-    (pull.rest ? (pull.rest.length > 110 ? pull.rest.slice(0, 109) + '…' : pull.rest)
-    : (voSentences[1] ? voSentences[1].slice(0, 110) :
+    (pull.rest ? trimWords(pull.rest, 110)
+    : (voSentences[1] ? trimWords(voSentences[1], 110) :
     'Markets near record highs — and a country that feels like it’s\nfalling behind. Both are true.'));
 
   // kicker chip
@@ -1334,8 +1373,14 @@ export function splitNumbersScene(g: SceneCtx): void {
     // body envelope at 0.862W clear of both the edge and the rows. The
     // contact verbs this scene needs live on the other beats (the beat's
     // own hero is the two-panel system he stands beside).
+    // U-06/FL-15 (visual review — HANDS OFF THE CARDS): the vs staging's
+    // 'present' gesture spreads the arms wide — at 0.862W both hands
+    // printed over the two panels' inner edges (the 30-52s samples). The
+    // beat's pose narrows to the talk register (hands in front of the
+    // torso, gesturing AT the panels, never across them); the panel-edge
+    // contact verbs live on the single-panel modes as certified.
     drawStickmanV2(ctx, W * 0.862, H * 0.645, 1.7, t, { // REPORT-U4: 1.7 law tier (was 1.5)
-      pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
+      pose: Stickman.poseAt(t, { gesture: 'talkB', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
       alpha: clamp01((t - 500) / 500),
       look: -0.8,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
@@ -1792,7 +1837,7 @@ export function divergeKScene(g: SceneCtx): void {
   //                 below) while the host slides to the presenting spot
   // The narration's clock is untouched (no audio re-edit); the visuals now
   // promise the conflict in the first three seconds.
-  if (opening && t < 4800) {
+  if (opening && t < 5040) {
     // judge-panel calibration round: the close-up arrives DECISIVELY (260ms
     // ramp — a 420ms fade read as a "translucent ghost overlapping the
     // stats"), and once he owns the left half the numbers all but vanish
@@ -1828,8 +1873,27 @@ export function divergeKScene(g: SceneCtx): void {
     const bP = clamp01((t - 480) / 300);           // right number slams
     const sh = microShake(t, 1700);                // the collision hit
     const recoil = 44 * Math.sin(clamp01((t - 1700) / 380) * Math.PI);
+    // U-03/FL-05+06 (visual review — THE FIRST SECOND MOVES / NO HARD POP):
+    // with shockAtZero the film's frame 0 landed at scene 3700 — the plates
+    // sat PRE-COMPOSED and motionless for the first second (the burst strip
+    // measured near-zero diff 0-1.0s), then the whole branch ended at 4800
+    // in ONE FRAME — the plates vanished in a hard pop (the 1000→1100ms
+    // jump). The hook now moves on frame zero: the plates PUNCH IN
+    // staggered (easeOutBack 0.90→1.0, 300ms apart) with their labels, the
+    // word block rises in, the figure carries a settle recoil (blend aha→
+    // shock over 420ms), and the whole overlay EXITS with a 240ms
+    // dissolve+rise completing exactly at the tear's onset (4800) — an
+    // animated handoff, never a pop. Benchmarks: artiphik hook playbook
+    // (visual lock 2-4s, motion at frame zero); the film's own B7 law
+    // (a visible event every few seconds) applied to the first second.
+    const rA = clamp01((t - 3700) / 300);          // left plate punch-in (film 0-0.30s)
+    const rB = clamp01((t - 3860) / 300);          // right plate punch-in (film 0.16-0.46s)
+    const wR = clamp01((t - 4000) / 280);          // word block rise-in (film 0.30-0.58s)
+    const exitP = clamp01((t - 4560) / 240);       // animated overlay exit (film 0.86-1.10s)
+    const exitA = 1 - easeInOutSine(exitP);
+    const exitY = -16 * easeInOutSine(exitP);
     ctx.save();
-    ctx.translate(sh.dx, sh.dy);
+    ctx.translate(sh.dx, sh.dy + exitY);
     ctx.globalAlpha = dim;
     const slam = (p: number, from: number, to: number): number =>
       lerp(from, to, 1 - Math.pow(1 - p, 3));
@@ -1845,10 +1909,10 @@ export function divergeKScene(g: SceneCtx): void {
       ctx.textAlign = 'center';
       setFont(ctx, 200, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.upVivid;
-      ctx.globalAlpha = dim;
+      ctx.globalAlpha = dim * rA * exitA; // U-03: staggered arrival + animated exit
       ctx.save();
       ctx.translate(xL, H * 0.26);
-      ctx.scale(1 + Math.max(0, tailPunch), 1 + Math.max(0, tailPunch));
+      ctx.scale((1 + Math.max(0, tailPunch)) * (0.90 + 0.10 * easeOutBack(rA)), (1 + Math.max(0, tailPunch)) * (0.90 + 0.10 * easeOutBack(rA)));
       ctx.translate(-xL, -(H * 0.26));
       // V3b PATCH (verified stack): the +18% band lifts to 0.26H so its label
       // (baseline 0.26H+50) clears the serif conflict block's cap band — the
@@ -1857,7 +1921,7 @@ export function divergeKScene(g: SceneCtx): void {
       ctx.restore();
       setFont(ctx, 34, 700);
       ctx.fillStyle = PALETTE.up;
-      ctx.globalAlpha = 0.95;
+      ctx.globalAlpha = 0.95 * rA * exitA;
       ctx.fillText('THE MARKET · PAST YEAR', xL, H * 0.26 + 50);
     }
     if (bP > 0) {
@@ -1865,21 +1929,21 @@ export function divergeKScene(g: SceneCtx): void {
       ctx.textAlign = 'center';
       setFont(ctx, 200, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.downVivid;
-      ctx.globalAlpha = dim;
+      ctx.globalAlpha = dim * rB * exitA; // U-03: staggered arrival + animated exit
       // V3b: the 16% band drops to 0.70H — the serif block owns 0.40–0.545,
       // the gold rule sweeps at 0.545, and the numeral's cap top (0.70H−146)
       // stays clear of all three.
       ctx.save();
       ctx.translate(xR, H * 0.70);
-      ctx.scale(1 + Math.max(0, tailPunch), 1 + Math.max(0, tailPunch));
+      ctx.scale((1 + Math.max(0, tailPunch)) * (0.90 + 0.10 * easeOutBack(rB)), (1 + Math.max(0, tailPunch)) * (0.90 + 0.10 * easeOutBack(rB)));
       ctx.translate(-xR, -(H * 0.70));
       ctx.fillText('16%', xR, H * 0.70);
       ctx.restore();
       setFont(ctx, 34, 700);
       ctx.fillStyle = PALETTE.down;
-      ctx.globalAlpha = 0.95;
+      ctx.globalAlpha = 0.95 * rB * exitA;
       ctx.fillText('AMERICANS CALL THE ECONOMY GOOD', xR, H * 0.70 + 54);
-      ctx.globalAlpha = dim;
+      ctx.globalAlpha = dim * exitA;
     }
     ctx.restore();
     if (t >= 1700 && t < 2300) {
@@ -1892,22 +1956,25 @@ export function divergeKScene(g: SceneCtx): void {
       // face fills the left half, the words carry the right)
       // B1 FIX: the word slam rides the close-up's earlier clock (was
       // 2650 — 250ms after the old 2400 arrival; now 1150).
+      // U-03: the word block RISES IN (wR, film 0.30-0.58s) and rides the
+      // overlay's animated exit — no hard pop anywhere in the hook.
       const wP = clamp01((t - 1150) / 240);
       if (wP > 0) {
         ctx.save();
-        ctx.globalAlpha = wP;
+        ctx.globalAlpha = wP * wR * exitA;
         const wob = (1 - wP) * 26;
+        const wrise = (1 - wR) * 18;
         ctx.textAlign = 'left';
         setFont(ctx, 84, 700, FONT_DISPLAY);
         ctx.fillStyle = PALETTE.ink;
         // V3b PATCH (verified stack): the serif conflict block owns the
         // 0.40–0.545 band — clear of the +18% label above (baseline 0.26H+50)
         // and of the 16% numeral below (cap top 0.70H−146).
-        ctx.fillText('SAME COUNTRY.', 1150 - wob, H * 0.40);
-        ctx.fillText('SAME YEAR.', 1150 - wob * 0.6, H * 0.515);
+        ctx.fillText('SAME COUNTRY.', 1150 - wob, H * 0.40 + wrise);
+        ctx.fillText('SAME YEAR.', 1150 - wob * 0.6, H * 0.515 + wrise);
         // the gold rule sweeps under the words
         ctx.fillStyle = PALETTE.gold;
-        roundRect(ctx, 1150, H * 0.545, 620 * easeOutCubic(wP), 7, 3.5);
+        roundRect(ctx, 1150, H * 0.545 + wrise, 620 * easeOutCubic(wP) * wR, 7, 3.5);
         ctx.fill();
         ctx.restore();
       }
@@ -1919,14 +1986,21 @@ export function divergeKScene(g: SceneCtx): void {
         POSES.shock,
         Math.min(1, shIn * 1.25)
       );
+      // U-03/FL-05 (visual review — THE FRAME-ZERO RECOIL): the shock pose
+      // was fully composed at film frame 0 (the burst measured a still
+      // figure for the first second). The body now SETTLES INTO the shock —
+      // a 420ms blend from a lighter aha lean to the full gasp — so the
+      // hook's first second carries body motion, not just type.
+      const settle = 1 - clamp01((t - 3700) / 420);
+      const shk2 = settle > 0.01 ? blendPose(shk, POSES.aha, settle * 0.35) : shk;
       // U5 (F4 — THE HELD BREATH): the shock hold sampled as a still frame
       // from 2.4s to 4.8s (identical pose two seconds apart). The hold now
       // carries a slow chest-bounce (lean ±2.4°, pelvis ±2px on a ~1.4s
       // cycle) keyed INSIDE the hold window — the classical "breathing
       // statue" antidote; the reaction windows stay untouched.
       if (t > 2300 && t < 4800) {
-        shk.lean += Math.sin(((t - 2300) / 900) * Math.PI) * 2.4;
-        shk.rootY += Math.sin(((t - 2300) / 700) * Math.PI) * 2.0;
+        shk2.lean += Math.sin(((t - 2300) / 900) * Math.PI) * 2.4;
+        shk2.rootY += Math.sin(((t - 2300) / 700) * Math.PI) * 2.0;
       }
       // P2 U8 (BODY-ACTION HERO EVENTS): the cold-open carries BOTH its
       // hero beats in the body — the shock's arrival (t=2400, the strike
@@ -1944,7 +2018,7 @@ export function divergeKScene(g: SceneCtx): void {
       // holds ~27px of top air at the worst camera while the certified
       // 2.65 rig (and its 10% occupancy floor) stays intact.
       drawStickmanV2(ctx, W * 0.30, H * 0.67, HOST_SCALE, t, {
-        pose: heroTake(shk, t, heroT0), alpha: shIn, look: 0.72,
+        pose: heroTake(shk2, t, heroT0), alpha: shIn, look: 0.72,
         // P2 U9 (THE K LANDS WITH A BODY BRACE): at the tear's impact the
         // body braces — the ground-anchored squash compresses the figure
         // ~10px at the 2.65 rig for the 2-frame settle, then releases.
@@ -2575,6 +2649,33 @@ export function recapSplitScene(g: SceneCtx): void {
   const pw = W * 0.26;
   const ph = H * 0.34;
   const py = H * 0.24;
+  // UPGRADE-PACK F2 (THE K OCCLUSION): the morph K used to draw AFTER the
+  // two mini panels at full alpha — its lower arm printed straight across
+  // the SENTIMENT card's title ("S…IMENT 104 → 92"). The letter now draws
+  // BEFORE the panels (the boards sit ON the brand letter — the K owns the
+  // gap, the cards own their text) and at 210/0.44W so its arm tips stop
+  // inside the gap between the boards.
+  {
+    const kp2 = clamp01((t - 900) / 900);
+    if (kp2 > 0) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutSine(kp2) * (1 - clamp01((t - 1500) / 450));
+      ctx.textAlign = 'center';
+      setFont(ctx, 160, 400);
+      ctx.fillStyle = rgba(PALETTE.goldDeep, 0.9);
+      ctx.fillText('=', W * 0.44, py + ph * 0.66);
+      ctx.restore();
+    }
+    const morph = clamp01((t - 1600) / 800);
+    if (morph > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.pow(morph, 4);
+      ctx.translate(W * 0.44, py + ph * 0.6);
+      ctx.rotate(-Math.PI / 2 * (1 - morph));
+      drawK3D(ctx, 0, 0, 210, 1, t, false);
+      ctx.restore();
+    }
+  }
   // PHASE-5 RE-STAGE (feed board: "two unlabeled squiggle lines pretending
   // to be charts — re-stage with real thumbnails of the film's own charts"):
   // the panels now plot the film's OWN series data — the Nasdaq's 12-month
@@ -2605,43 +2706,9 @@ export function recapSplitScene(g: SceneCtx): void {
     src: 'The Conference Board',
   });
   // big = sign between them becoming K
-  const kp = clamp01((t - 900) / 900);
-  if (kp > 0) {
-    ctx.save();
-    // G11 (report): the = sign hands off to the K — it used to persist at
-    // 0.9 alpha UNDER the landing letter (a doubled glyph read).
-    // G11v3 (review round 3): the = hands off FASTER — at 50% morph it still
-    // read as two opaque gold bars beside the K (the panel's "stray ticks").
-    ctx.globalAlpha = easeInOutSine(kp) * (1 - clamp01((t - 1500) / 450));
-    ctx.textAlign = 'center';
-    setFont(ctx, 160, 400);
-    ctx.fillStyle = rgba(PALETTE.goldDeep, 0.9);
-    ctx.fillText('=', W / 2, py + ph * 0.66);
-    ctx.restore();
-  }
-  const morph = clamp01((t - 1600) / 800);
-  if (morph > 0) {
-    ctx.save();
-    // G11 (report): the mid-rotation K stays faint — the full-alpha letter
-    // sweeping -90° across the panels printed as stray gold strokes for
-    // ~0.8s. The alpha now ramps with the rotation (faint while turning,
-    // full at the landing), so the transition reads as a morph, not noise.
-    // G11v2 (review round 2): the ramp is steeper — at 60% rotation the
-    // letter's joint ticks still ghosted at ~50% alpha; pow 4 keeps the
-    // morph near-invisible until the letter resolves.
-    ctx.globalAlpha = Math.pow(morph, 4);
-    ctx.translate(W / 2, py + ph * 0.6);
-    ctx.rotate(-Math.PI / 2 * (1 - morph));
-    // V7 FIX (market review §2.2 — TWO K ALPHABETS): the recap's thin
-    // ink line-drawn K (drawK, 14px strokes) was a SECOND K language
-    // beside the film's fat gold 3D brand letter. The morph now lands on
-    // the BRAND K itself (drawK3D, one-mascot-safe face=false) — one K
-    // alphabet in one film.
-    // U11: the morph lands at DISPLAY SCALE (240 — the cold open's
-    // register), not the token 118 the gap used to force.
-    drawK3D(ctx, 0, 0, 240, 1, t, false);
-    ctx.restore();
-  }
+  // (the '=' hand-off and the morph K moved ABOVE the mini panels —
+  // UPGRADE-PACK F2: the letter layers BEHIND the boards so its arms can
+  // never plate the SENTIMENT title; see the block at the top of the scene)
   const motto = g.s.motto as string | undefined;
   if (motto) {
     const mp2 = clamp01((t - 2400) / 700);
@@ -2720,7 +2787,11 @@ export function recapSplitScene(g: SceneCtx): void {
       // host shipped half-cropped). At 1680 the palm target (1740,560)
       // stays inside reach and the envelope clears the edge at every
       // camera.
-  drawStickmanV2(ctx, W * 0.88, H * 0.70, 1.55, t, { pose, alpha: clamp01((t - 140) / 420), look: -0.55, talk, parallax: true, contact: { x: 1552, y: 560, hand: 'palm' } }, 17);
+  // U-10 follow-up (pre-existing guard seal): the recap host's band ran 36px past
+  // the right frame edge under the exit camera (the head-to-head 'stickman@1690'
+  // edge criticals at 421-433s). The host steps to 0.852W — band right ~1894 at
+  // the worst camera, inside the bound; the panel-edge palm keeps its solve.
+  drawStickmanV2(ctx, W * 0.852, H * 0.70, 1.55, t, { pose, alpha: clamp01((t - 140) / 420), look: -0.55, talk, parallax: true, contact: { x: 1552, y: 560, hand: 'palm' } }, 17);
 }
 
 function miniPanel(

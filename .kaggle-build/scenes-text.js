@@ -105,9 +105,9 @@ function bigTextScene(g) {
         const cols = 50;
         const rows = Math.ceil(totalDots / cols);
         const fx = W * 0.115;
-        const fy = H * 0.60;
+        const fy = H * 0.615;
         const fw = W * 0.77;
-        const fh = H * 0.21;
+        const fh = H * 0.20;
         const pitchX = fw / cols;
         const pitchY = fh / rows;
         ctx.save();
@@ -128,9 +128,14 @@ function bigTextScene(g) {
             // highlights carried 2.04x the field dot's area - under the review's
             // own 2.5x+ band. The gold radius rises 10 -> 11.5 (2.7x area): the
             // seven own the field at a glance, at the feed too.
-            ctx.fillStyle = isGold ? theme_1.PALETTE.gold : (0, theme_1.rgba)(theme_1.PALETTE.inkSoft, 0.95);
+            // U-06/FL-29 (visual review — THE DOT SLAB): the field's inkSoft 0.95
+            // dots at r7 read as a solid gray SLAB behind the serif statement at
+            // feed scale — texture competing with the type it exists to support.
+            // The non-gold dots drop to 0.72 alpha at r6: the field keeps its
+            // counted-mass read (500 dots) but recedes behind the statement.
+            ctx.fillStyle = isGold ? theme_1.PALETTE.gold : (0, theme_1.rgba)(theme_1.PALETTE.inkSoft, 0.72);
             ctx.beginPath();
-            ctx.arc(cx, cy, isGold ? 11.5 : 7, 0, Math.PI * 2);
+            ctx.arc(cx, cy, isGold ? 11.5 : 6, 0, Math.PI * 2);
             ctx.fill();
         }
         // the bracket cradles the gold members
@@ -545,7 +550,12 @@ function stampCardScene(g) {
         // grazed the frame-edge bound by 22px at the guard camera on this
         // staging; the figure steps right, the statement column is untouched.
         // REPORT-U4: 1.7 law tier (was 1.3)
-        (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.21, H * 0.597, 1.7, t, { pose, alpha: hp, look: 0.6, parallax: true }, 32); // PLAYBOOK D3: ground 0.667 -> 0.597 (full-figure rect clears the 2-row pill at max camera)
+        // U-06/FL-28 (visual review — THE HIDDEN BODY): the stamp's frame span
+        // reached the host column, and the camera push put his torso BEHIND the
+        // plate — head and hands only (the "holding a license plate" read). The
+        // host moves to the left margin (0.15W): the full body reads beside the
+        // stamp at every camera state, and the stamp stays the frame's hero.
+        (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.15, H * 0.597, 1.7, t, { pose, alpha: hp, look: 0.6, parallax: true }, 32); // PLAYBOOK D3: ground 0.667 -> 0.597 (full-figure rect clears the 2-row pill at max camera)
     }
 }
 // ── quoteCard: caveats, quotes, disclaimer ───────────────────────────────────
@@ -824,7 +834,11 @@ function quoteCardScene(g) {
 // ── takeaways: numbered cards 1-2-3 ──────────────────────────────────────────
 function takeawaysScene(g) {
     const { ctx, W, H, t, s } = g;
-    bg(g, 241, 0.5);
+    // U-06/FL-22 (visual review — THE GHOST WINDOW): the pale window furniture
+    // printed behind the accent card as a ghost slab (the 1105s sample) — the
+    // exact defect the statement beats retired. The takeaways room is a
+    // reading layout; furniture OFF, the accent cards own the wall.
+    bg(g, 241, 0.5, 0.72, 0.85, false);
     // REPORT-U9/R6 (THE TONE ROOM): each takeaway travels its own room wash —
     // gold / coral / teal — so the chapter's three beats read as three places.
     {
@@ -1147,7 +1161,17 @@ function takeawaysScene(g) {
         {
             const accentP = s.accent;
             if (accentP && focus > 0) {
-                const ax = W * 0.805, ay = H * 0.36, aw = 264, ah = 150; // REPORT-U9: rail shifted right of the card column's right edge
+                // UPGRADE-PACK F3 (THE OFF-FRAME ACCENT LABEL): the card anchored at
+                // W*0.805 while 'three models, one economy' measures ~390px at 34px —
+                // the label (and the card under the exit push) printed past the right
+                // frame edge and clipped mid-word. The anchor now clamps to the
+                // camera-safe bound (right edge ≤ W-72) and the odds label wraps to
+                // two lines inside the card's own width.
+                // U-10 follow-up (pre-existing guard seal): the exit camera pushed even the
+                // clamped card 41px past the right edge (the 'takeaway-accent' criticals at
+                // 1075s). The camera-safe bound tightens to a 1735 design right edge.
+                const aw = 264, ah = 150;
+                const ax = Math.min(W * 0.805, 1735 - (aw + 32 + 16)), ay = H * 0.36; // REPORT-U9: rail shifted right of the card column's right edge
                 const popA = (0, easing_1.easeOutBack)((0, easing_1.clamp01)((t - 900) / 700));
                 (0, theme_1.card)(ctx, ax - 16, ay - 44, aw + 32, ah + 62, { r: 20 });
                 ctx.save();
@@ -1186,25 +1210,28 @@ function takeawaysScene(g) {
                     ctx.textAlign = 'left';
                 }
                 else {
-                    ctx.fillText('three models, one economy', ax, ay + 6);
+                    // UPGRADE-PACK F3: the odds label wraps to two 34px lines inside the
+                    // card width instead of one 390px line that ran off the frame.
+                    ctx.fillText('three models,', ax, ay + 2);
+                    ctx.fillText('one economy', ax, ay + 38);
                     ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.7);
                     ctx.lineWidth = 3;
                     ctx.beginPath();
-                    ctx.moveTo(ax, ay + 44);
-                    ctx.lineTo(ax + aw, ay + 44);
+                    ctx.moveTo(ax, ay + 58);
+                    ctx.lineTo(ax + aw, ay + 58);
                     ctx.stroke();
                     for (const [fx, lab, col] of [[0.12, '12%', theme_1.PALETTE.up], [0.25, '25%', theme_1.PALETTE.inkSoft], [0.48, '48%', theme_1.PALETTE.down]]) {
                         const tx = ax + aw * fx;
                         ctx.strokeStyle = col;
                         ctx.lineWidth = 5;
                         ctx.beginPath();
-                        ctx.moveTo(tx, ay + 32);
-                        ctx.lineTo(tx, ay + 56);
+                        ctx.moveTo(tx, ay + 46);
+                        ctx.lineTo(tx, ay + 70);
                         ctx.stroke();
                         (0, theme_1.setFont)(ctx, 34, 700); // F-20: the accent label rides the floor
                         ctx.fillStyle = col;
                         ctx.textAlign = 'center';
-                        ctx.fillText(lab, tx, ay + 92);
+                        ctx.fillText(lab, tx, ay + 104);
                     }
                     ctx.textAlign = 'left';
                 }

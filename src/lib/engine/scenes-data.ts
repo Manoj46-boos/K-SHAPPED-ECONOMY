@@ -11,7 +11,7 @@ import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg
 import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
 import { SceneCtx } from './scene-context';
 import { SCRIPT } from './script-data'; // U4: the gauge rung ladder reads the script's own beat list
-import { REACTIONS, reactionAt, reactionStart } from './scene-context';
+import { REACTIONS, reactionAt, reactionStart, declareOnScreenHeadline } from './scene-context';
 import { pivotTakeStart } from './pivots';
 import { lineChart, lineChartYBounds, pieChart, barRow, dotGrid, gauge, statCard, sourceTag, sceneTitle, wrapText, chartDebug, journeyChipFmt } from './charts';
 import { Stickman, POSES, blendPose, accentPulse, take, walkIn, ticFor } from './stickman';
@@ -195,7 +195,14 @@ function hostSmall(
   prop?: 'holdCard' | 'coinStack',
   // A3 (market review, defect A3): real content for the held card —
   // forwarded to the rig's holdCardData (value + label render IN the card).
-  propData?: { value: string; label: string }
+  propData?: { value: string; label: string },
+  // U-08 (visual review upgrade — THE TWO-HAND VERB): a SECOND scene-space
+  // target for the FAR arm (same grammar as `contact`, own IK solve and
+  // guard-visible contact rect). The host can HOLD a card edge with both
+  // hands, BRACKET a bar, BALANCE a stack — the premium
+  // figure-works-the-data tier. LAST position — existing call sites are
+  // untouched.
+  contactFar?: { x: number; y: number; hand?: 'mitten' | 'palm' | 'point'; bend?: 1 | -1; easeAt?: number }
 ): void {
   // v10 (panel CHAR-1/CHAR-3): the side host CYCLES through a gesture set
   // instead of holding one pose for the whole scene — "two poses: shrug,
@@ -329,7 +336,14 @@ function hostSmall(
   // third sentence (deterministic from the sentence id) at the sentence's
   // 1.1-1.3s mark, the near hand solves to the bridge — one fingertip,
   // 200ms, always the same tic. Personality is repetition.
-  const glassesPush = Math.floor(hashStr(String(g.sentenceId ?? 'x')) * 3) === 0
+  // U-09/FL-27 (visual review): the tic also fires on EVERY CHAPTER OPENER
+  // (the chapter's first beat, matched by identity against the script) —
+  // the signature repeats at the moment the viewer re-orients, and it
+  // yields to a scene's own contact verb (the `!contact` guard) so a
+  // certified touch never fights the tic.
+  const chapterOpener = SCRIPT[g.chapterIdx]?.beats[0] === g.beat;
+  const glassesPush = !contact
+    && (chapterOpener || Math.floor(hashStr(String(g.sentenceId ?? 'x')) * 3) === 0)
     && (g.sentenceT ?? 9e9) >= 1100 && (g.sentenceT ?? 9e9) <= 1300
     && reaction <= 0.02 && !sitAt;
   const r4Contact = r4Tic === 'glasses'
@@ -458,6 +472,8 @@ function hostSmall(
       // CONTACT VERBS: the solved hand — the scene declared the touch
       // (or the glasses-push signature gesture owns the hand).
       contact: contact2,
+      // U-08: the FAR hand's own solved target (both-hands hold/bracket).
+      contact2: contactFar,
       // C3: the keyed stride while walking in (undefined once planted).
       walkPhase,
       // P2 (Verdict report — CARRIED-PROP VERBS): the scene's hand prop,
@@ -481,6 +497,11 @@ function hostSmall(
       ? g.t - (g.sentenceT ?? 0) + 1100
       : g.t - g.beatT + 620;
     impactRing(g.ctx, contact2.x, contact2.y, g.t, ringT, 46, 1, PALETTE.gold);
+  }
+  // U-08: the far hand's landing ring — the second touch reads at feed too.
+  if (contactFar) {
+    const ringT2 = g.t - g.beatT + 620;
+    impactRing(g.ctx, contactFar.x, contactFar.y, g.t, ringT2, 46, 1, PALETTE.gold);
   }
   // PHASE 1 SCALE LAW: every side host registers its staging so the harness
   // gate can assert the tier floors (§5.1: subject ≥ 8% with a contact
@@ -682,7 +703,15 @@ export function chartTwinScene(g: SceneCtx): void {
   // 1.45 side-host staging moves to the 1.7 law tier; the park shifts to
   // 0.885W so the wider hip band (±119 at 1.7) still clears the card's
   // right edge by ~11px (S1: the body must never plate the card lane).
-  hostSmall(g, 1699, 'present', 3, H * 0.66, 1.7, 0, 'aha', 1.4, 1,
+  // U-02/FL-04 (visual review): the exit camera's 1.12 push ran the 1.7
+  // hip band (x=1699 → hip right 1818) past the frame edge — the guard's
+  // exact-camera pass measured 32px of presenter clipped at 84.9s and the
+  // production render sealed itself. The park steps to 1672 at rig 1.6:
+  // hip left 1570 still clears the card's 1568.6 lane, hip right 1772
+  // transforms to ~1890 under the worst exit camera (30px margin), and
+  // the reach to the Nasdaq endpoint dot stays inside the arm (the palm
+  // verb keeps landing). The guard sweep arbitrates.
+  hostSmall(g, 1672, 'present', 3, H * 0.66, 1.6, 0, 'aha', 1.4, 1,
     false, 0.4, undefined, undefined,
     { x: dotX, y: dotY, hand: 'palm', bend: 1, easeAt: 2900 },
     'left');
@@ -762,7 +791,14 @@ export function chartJourneyScene(g: SceneCtx): void {
   // registered band. The plot grows to 0.32H — the walker's crown clears
   // the title by ~49px, the chart's base drops to ~584 (still ~210px
   // above the caption zone), and the plot itself reads taller.
-  const chartH = H * (extraStats.length >= 1 ? 0.32 : 0.42) - H * 0.04; // U2: floorY holds (see chartY note)
+  const chartH = H * (extraStats.length >= 1 ? 0.32 : 0.42) - H * 0.04
+    // U-06/FL-20 (visual review): chip-carrying beats drew their bottom chip
+    // stack over the tall (0.42H) plot's lower band — the "bullet note on the
+    // data" read. The plot yields a 96px allowance so the certified chip
+    // band (camera-exact bottom 715) sits clear of the plate; the chart
+    // stays hero-sized (~0.33H) and every derived band (walker crown,
+    // pills, camera floors) moves with it.
+    - (((s.chips as string[]) || []).length ? 96 : 0); // U2: floorY holds (see chartY note)
   // PHASE 2 item 4 (report §6 Phase 2 — TERRAIN STAGING): the plot floor is
   // the host's walkway — feet ON the axis while the pen draws. The
   // annotation pills yield ABOVE his crown (crownTopY below).
@@ -1093,9 +1129,11 @@ export function chartJourneyScene(g: SceneCtx): void {
         const exitC = laterC ? clamp01((t - (laterC.when + 800)) / 700) : 0;
         // REPORT-S2 (THE STICKER COLLAGE): while two annotation pills are live on
         // the card (the engine's own two-pill rule at capacity), the peak/low/now
-        // column yields one register — the card's upper band never carries the
-        // full-value stack the audit photographed on the Nasdaq beat.
-        const vis = cp * (1 - exitC) * (annosJ.length >= 2 ? 0.55 : 1);
+        // column YIELDS ENTIRELY — U-06/FL-09: 0.55-alpha plates over a chart
+        // are still a third text layer the feed cannot read; the column now
+        // retires (alpha 0) and the card keeps headline + annotation pills +
+        // caption — the market-standard three-system maximum.
+        const vis = cp * (1 - exitC) * (annosJ.length >= 2 ? 0 : 1);
         if (vis <= 0.01) return;
         // U18 (VISUAL MARKET REVIEW - THE 30PX FLOOR): the journey chips
         // ran 26px - under the floor for a feed-critical scene. They grow
@@ -1406,6 +1444,21 @@ export function chartJourneyScene(g: SceneCtx): void {
       hxJ = r.x; poseJ = r.walking ? r.pose : arriveJ; phaseJ = r.walking ? r.phase : undefined;
     } else {
       hxJ = annoStep.x; poseJ = arriveJ;
+      // U-04b/FL-25 (visual review): the parked hold ACTS — a deterministic
+      // 6.8s re-gesture cycle (700ms ease into a talk pose, hold, ease back).
+      // Pure function of t (scrub-safe); the walk burst measured 2s+ of a
+      // single frozen pose after parking — the market bar is a visible pose
+      // change every 2-4s in a hold.
+      const cyc = (t - 1150) % 6800;
+      const inAlt = easeInOutSine(clamp01((cyc - 1500) / 700)) * (1 - easeInOutSine(clamp01((cyc - 3300) / 700)));
+      if (inAlt > 0.01) {
+        const altJ = Stickman.poseAt(t, {
+          gesture: 'talkB', speaking: g.speaking,
+          sentenceId: g.sentenceId, prevSentenceId: g.prevSentenceId, sentenceT: g.sentenceT,
+          wordTimes: g.gWordTimes, pointBias: 'right',
+        });
+        poseJ = blendPose(arriveJ, altJ, inAlt);
+      }
     }
     const talkJ = g.speaking ? talkAt(g.beatT, g.wordTimes) : 0;
     // B7 RE-SPEC (Visual Quality Audit §3.2 — THE WALKER IS AN ACTOR):
@@ -1786,7 +1839,12 @@ export function dotGridScene(g: SceneCtx): void {
     const rowsD = Math.ceil(totalD / colsD);
     const cwD = (W - 800) / colsD;
     const chhD = gridH / rowsD;
-    const dotRD = Math.min(cwD, chhD) * 0.36;
+    // U-07/FL-24 (visual review): dotRD = min(cw,ch)*0.36 ≈ 4.7px at 1080 —
+    // 0.8px at the 320 twin, where the field read as gray noise. The radius
+    // rises ×1.5 (0.54 of the pitch) — still inside the cell, the field
+    // reads as counted mass at feed scale, and the 10 gold highlights keep
+    // their 2.2x size step.
+    const dotRD = Math.min(cwD, chhD) * 0.54;
     const pD = clamp01(t / 1600); // B18
     for (let i = 0; i < totalD; i++) {
       const col = i % colsD;
@@ -2122,7 +2180,11 @@ export function barsCompareScene(g: SceneCtx): void {
       // B11 FIX follow-up: the card moves right with the restaged column —
       // the 1.9 host's hip band (110-270) grazed the card's left edge at
       // 269 (the guard convicted the walk-in transient 13-70px deep).
-      const fx = W * 0.20;
+      // U-06/FL-30 (visual review — quadrant balance): the card sat at
+      // W*0.20 while the frame's bottom-RIGHT third was empty (the host +
+      // tag chips own the left). The card slides to W*0.44 — the counter
+      // reads in the open quadrant and the bottom-left declutters.
+      const fx = W * 0.44;
       // PANEL-9 R7k (flip counter plated by the caption pill): was H*0.7
       // (756..886) — its label/tag baselines (814/848) sat behind the
       // two-row pill (top ≈796). H*0.60 keeps the whole card (648..778)
@@ -2362,6 +2424,10 @@ export function trioConvergeScene(g: SceneCtx): void {
   const motto = s.motto as string;
   const mp = mottoIn;
   if (mp > 0 && motto) {
+    // U-06/FL-11 (visual review): the motto is DECLARED so the caption dedup
+    // sees it — the caption window that repeats "one scary number" stands
+    // down while the motto owns the slot (no same-words-twice frames).
+    declareOnScreenHeadline(motto);
     ctx.save();
     ctx.globalAlpha = mp;
     ctx.textAlign = 'center';
@@ -2414,7 +2480,10 @@ export function kDefScene(g: SceneCtx): void {
   bg(g, 131, 0.5);
   const kx = W * 0.7;
   const ky = H * 0.48;
-  const S = 190;
+  // U-06/FL-21 (visual review — THE HERO MASS): the naming beat's letter
+  // competed with the quote card and the host as a third equal mass; S
+  // steps 190 → 205 so the K owns the right column as the frame's hero.
+  const S = 205;
   // two population dots travel apart from one point
   const travel = clamp01((t - 600) / 1200); // B18: the draw-on lands at 1.8s
   const dotGap = lerp(0, 1, easeInOutCubic(travel));
@@ -2536,9 +2605,13 @@ export function kDefScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.up;
     ctx.fillText('top: better', labelSafe('top: better', kx + S * 1.3, ky - S * 1.0), ky - S * 1.0);
     ctx.fillStyle = PALETTE.down;
-    ctx.fillText('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3, ky + S * 1.15), ky + S * 1.15);
+    // U-06/FL-21 (visual review): the 'bottom: worse' label anchored ON the
+    // lower arm's line — the gold arm crossed the text. The label now sits
+    // BELOW the arm's tip (baseline ky + S·1.15 + 64), clear of the stroke
+    // by ~60px, still reading as the lower arm's tag.
+    ctx.fillText('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3 - 40, ky + S * 1.15 + 64), ky + S * 1.15 + 64);
     registerRect('kDef:armLabelTop', Math.min(kx + S * 1.3, SAFE_R - 190), ky - S * 1.0 - 34, 190, 44);
-    registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3, SAFE_R - 230), ky + S * 1.15 - 34, 230, 44);
+    registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 30, 230, 44);
     ctx.restore();
   }
   // v10.1 (panel 11 re-review, host-vs-content): the host used to stand at
@@ -2582,10 +2655,13 @@ export function credibilityChipsScene(g: SceneCtx): void {
   chipsList.forEach((c, i) => {
     const ap = clamp01((t - 400 - i * 340) / 650);
     if (ap <= 0) return;
-    // PLAYBOOK D3 follow-up: pitch 106 → 96, start 0.24H → 0.225H — the
-    // fifth chip's bottom sat inside the 2-row pill band under the exit
-    // camera (card@640,683 vs pill, 19px). The stack now ends at 740.
-    const y = H * 0.225 + i * 96;
+    // PLAYBOOK D3 follow-up: pitch 106 → 96 → 88 — the fifth chip's bottom
+    // sat inside the 2-row pill band under the exit camera (card@640,683 vs
+    // pill, 19px), and U-06/FL-37 (visual review) measured the gold year
+    // line's cap band STARTING 11px ABOVE the last chip's bottom edge (the
+    // graze). Pitch 88 ends the stack at 679 and the year line's clearance
+    // law below keeps a real 18px gap.
+    const y = H * 0.225 + i * 88;
     ctx.save();
     ctx.globalAlpha = ap;
     ctx.translate((1 - easeOutCubic(ap)) * -50, 0);
@@ -2621,7 +2697,14 @@ export function credibilityChipsScene(g: SceneCtx): void {
     // left the registered band 18px above the pill — the sweep's
     // captionClearance class convicted it (19 hits @476-478s). The band
     // bottom now clears the pill zone by the full 40px law.
-    const yearY = Math.min(H * 0.225 + chipsList.length * 96 + 48, CAPTION_ZONE_TOP - 56);
+    // U-06/FL-37: the year line also clears the STACK — the baseline floor
+    // is the last chip's bottom + 62 (the cap band never starts inside the
+    // chip card), inside the caption ceiling.
+    const chipBottomC = H * 0.225 + (chipsList.length - 1) * 88 + 84;
+    const yearY = Math.max(
+      Math.min(H * 0.225 + chipsList.length * 88 + 48, CAPTION_ZONE_TOP - 56),
+      chipBottomC + 62,
+    );
     registerRect('credibilityChips:year', W / 2 - 320, yearY - 44, 640, 56);
     ctx.fillText(s.year as string, W / 2, yearY);
     ctx.restore();
@@ -2776,10 +2859,16 @@ export function gasPumpScene(g: SceneCtx): void {
   ctx.fillStyle = PALETTE.goldWash;
   roundRect(ctx, px - 64, py + 142, 128, 42, 10);
   ctx.fill();
-  const roll = (t / 300) % 10;
+  // UPGRADE-PACK F1 (gas-price readout): the old `3.2 + |sin((t/300)%10)|*0.9`
+  // made the display oscillate $3.20↔$4.10 forever — a flickering odometer on
+  // the one instrument the narration asks to "spike". The price now CLIMBS
+  // once (the Iran-spike path the sparkline already draws: flat → spike →
+  // easing to a higher plateau) and settles: easeOutCubic over 2.6s from
+  // $3.20 to $4.10, holding after — a number the eye can trust.
+  const price = 3.2 + 0.9 * easeOutCubic(clamp01((t - 600) / 2600));
   setFont(ctx, 44, 700);
   ctx.fillStyle = PALETTE.goldDeep;
-  ctx.fillText(`$${(3.2 + Math.abs(Math.sin(roll)) * 0.9).toFixed(2)}`, px, py + 174);
+  ctx.fillText(`$${price.toFixed(2)}`, px, py + 174);
   // FIX 3 (density payload — the frame measured 3.0% info): the screen
   // carries the SCENE'S OWN DATA — the Iran-spike price path the VO names,
   // drawn as a tiny sparkline on the pump's display (flat → spike → easing),
@@ -3088,7 +3177,11 @@ export function gasPumpScene(g: SceneCtx): void {
     // sweep pulls in (ends px+140 ≈ 1100) and the card moves to W×0.585
     // (left edge 1123, 23px clear of the hose; right edge 1583 holds the
     // D2 certified worst-camera bound with margin).
-    const x = i === 0 ? W * 0.07 : W * 0.585;
+    // U-10 follow-up (pre-existing guard seal): the left household card's
+    // design x (0.07W) mapped 27px past the LEFT frame edge under the ch4
+    // truck (the 'card@134' edge critical at 514.9s). The card steps to 0.10W —
+    // worst-camera left edge ~41, still clear of the pump column and the host.
+    const x = i === 0 ? W * 0.10 : W * 0.585;
     const y = H * 0.26;
     ctx.save();
     ctx.globalAlpha = cap;
@@ -3247,43 +3340,65 @@ export function recessionGaugeScene(g: SceneCtx): void {
   // scene owns, re-toned to each house's side of the argument). The
   // debate's TEXT lives in the voice track; the frame keeps only its CAST.
   const debates = (s.debates as any[]) || [];
+  // U-04/FL-07 (visual review — THE 65-SECOND STAGE): the five-beat gauge
+  // run kept one attribution pair for ~65s — the only changes were the
+  // needle and the 9s re-split nudges (the repo's own "five near-identical
+  // framings"). At the STAGE's 55% seam the attribution pair now SWAPS to
+  // the run's other voices (the WSJ survey average and the prediction-
+  // market band — the same ladder oddsSpread presents), old plates exiting
+  // with a rise, new plates arriving with a slide-up. Same slots, same
+  // plate grammar; the second half of the hold carries a real content
+  // event (the fundSplit/datacenter seam doctrine, generalized).
+  const ALT_DEBATES = ['WSJ survey \u00b7 the average', 'Prediction markets \u00b7 12\u201315%'];
+  const seamMs = seamArrival('recessionGauge', g.d ?? 40000, 40000);
+  const swapOutP = clamp01((g.sceneT - seamMs) / 400);
+  const swapInP = clamp01((g.sceneT - seamMs - 340) / 500);
   debates.forEach((d, i) => {
     const ap = clamp01((t - 300 - i * 350) / 600); // B18
     if (ap <= 0) return;
-    ctx.save();
-    ctx.globalAlpha = ap;
-    const y = H * 0.26 + i * 128;
-    const toneC = i === 0 ? PALETTE.up : PALETTE.down;
-    setFont(ctx, 34, 700);
-    const who = String(d.who ?? '');
-    // the plate grows from the MEASURED name — a 560px plate holding a
-    // 12-char name read as dead paper (the same defect class the audit's
-    // D4 called "the overflowing chip", from the other side)
-    const whoW = ctx.measureText(who).width;
-    const plateW = whoW + 36 + 26 + 46;
-    card(ctx, W * 0.07, y, plateW, 88, { r: 26 });
-    // R3 (U3): the plate of the sentence's quoted voice lights up — a gold
-    // edge keyed to the same sentence hash the needle uses, so the quote
-    // the VO is speaking is the plate the eye lands on. One event per
-    // sentence, settled by design (the edge stays on the focused voice).
-    const u3fi = debates.length
-      ? Math.floor(hashStr(g.sentenceId ?? '') * debates.length) % debates.length
-      : -1;
-    if (g.speaking && i === u3fi) {
-      ctx.strokeStyle = PALETTE.gold;
-      ctx.lineWidth = 3;
-      roundRect(ctx, W * 0.07, y, plateW, 88, 26);
-      ctx.stroke();
+    const drawPlate = (who: string, alphaMod: number, dy: number): void => {
+      if (alphaMod <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = ap * alphaMod;
+      const y = H * 0.26 + i * 128 + dy;
+      const toneC = i === 0 ? PALETTE.up : PALETTE.down;
+      setFont(ctx, 34, 700);
+      // the plate grows from the MEASURED name — a 560px plate holding a
+      // 12-char name read as dead paper (the same defect class the audit's
+      // D4 called "the overflowing chip", from the other side)
+      const whoW = ctx.measureText(who).width;
+      const plateW = whoW + 36 + 26 + 46;
+      card(ctx, W * 0.07, y, plateW, 88, { r: 26 });
+      // R3 (U3): the plate of the sentence's quoted voice lights up — a gold
+      // edge keyed to the same sentence hash the needle uses, so the quote
+      // the VO is speaking is the plate the eye lands on. One event per
+      // sentence, settled by design (the edge stays on the focused voice).
+      const u3fi = debates.length
+        ? Math.floor(hashStr(g.sentenceId ?? '') * debates.length) % debates.length
+        : -1;
+      if (g.speaking && i === u3fi) {
+        ctx.strokeStyle = PALETTE.gold;
+        ctx.lineWidth = 3;
+        roundRect(ctx, W * 0.07, y, plateW, 88, 26);
+        ctx.stroke();
+      }
+      // the quote bar — "a voice lives here" (the quoteCard glyph), toned to
+      // the house's side: teal for the dissent, coral for the alarm
+      ctx.fillStyle = toneC;
+      roundRect(ctx, W * 0.07 + 26, y + 22, 6, 44, 3);
+      ctx.fill();
+      ctx.fillStyle = toneC;
+      ctx.textAlign = 'left';
+      ctx.fillText(who, W * 0.07 + 26 + 36, y + 55);
+      ctx.restore();
+    };
+    if (swapInP > 0) {
+      // the second pair owns the slot (slide-up arrival)
+      drawPlate(ALT_DEBATES[i] ?? '', easeOutCubic(swapInP), (1 - swapInP) * 18);
+    } else {
+      // the original pair, exiting with a rise once the seam fires
+      drawPlate(String(d.who ?? ''), 1 - swapOutP, -14 * easeInOutSine(swapOutP));
     }
-    // the quote bar — "a voice lives here" (the quoteCard glyph), toned to
-    // the house's side: teal for the dissent, coral for the alarm
-    ctx.fillStyle = toneC;
-    roundRect(ctx, W * 0.07 + 26, y + 22, 6, 44, 3);
-    ctx.fill();
-    ctx.fillStyle = toneC;
-    ctx.textAlign = 'left';
-    ctx.fillText(who, W * 0.07 + 26 + 36, y + 55);
-    ctx.restore();
   });
   // gauge on right
   // gauge on right
@@ -3526,7 +3641,11 @@ export function recessionGaugeScene(g: SceneCtx): void {
     // the chip class everywhere — no mini card ever floats over its own
     // hero object).
     // U4: operator joins the 1.7 law tier (palm target still in reach)
-    drawStickmanV2(ctx, 1600, H * 0.70, 1.7, t,
+    // U-05 (visual review — THE PREMIUM BAND): the gauge operator steps one
+    // more tier, 1.7 → 1.85 — a 65s stage gives the figure the premium
+    // presence band; the palm solve re-arbitrates (the rim target is 150px
+    // from the shoulder at 1.7 — ~140 at 1.85, inside the 162 reach).
+    drawStickmanV2(ctx, 1600, H * 0.70, 1.85, t,
       {
         pose,
         // PHASE 3: participant grammar — the beat's hero is the dial system
@@ -4116,6 +4235,12 @@ export function aiDatacenterScene(g: SceneCtx): void {
   // cream card for the chapter cards' own full-bleed tone slab, same
   // footprint, gold rule accent, numeral stepped to the text-safe tone.
   const valuePlane = valuePlaneFor(g.chapterIdx);
+  // U-04/FL-08 (visual review): the focused card's acknowledgment was a
+  // 120ms re-press shake — sampled frames showed the same three plates for
+  // ~50s. The spoken card now keeps a PERSISTENT gold edge that ROTATES
+  // across the row at sentence boundaries: the chip set visibly changes
+  // mid-scene and the eye tracks the voice (the gauge plate-edge grammar).
+  const focusIdx = u3K > 0 && u3At >= 0 ? (u3K - 1) % Math.max(1, stats.length) : -1;
   stats.forEach((st, i) => {
     // R3 (U3): the sentence-focused card RE-PRESSES — the same land
     // grammar at half strength (3px micro-shake in the 120ms after the
@@ -4148,6 +4273,14 @@ export function aiDatacenterScene(g: SceneCtx): void {
       p: clamp01((t - 300 - i * 280) / 500), t, // B18: the card cascade lands <= 1.4s
       landT: 800 + i * 280, // P2 U9: the 2-frame land settle fires at the card's own impact
     });
+    // U-04/FL-08: the persistent spoken-card edge (rotates at sentence
+    // boundaries — see the focusIdx note above).
+    if (g.speaking && i === focusIdx) {
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 3;
+      roundRect(ctx, 180 + i * 540, i === 0 ? 186 : 104, 480, 176, 20);
+      ctx.stroke();
+    }
     ctx.restore();
   });
   // ── 100-JUDGE PANEL / Phase 4 item 4.1 — THE SECOND CONTENT ARRIVAL AT
@@ -4559,10 +4692,17 @@ export function statCardsScene(g: SceneCtx): void {
   // reach), the body core clears the card's registered edge, and the hero
   // card's own $18.8T numeral is the readout.
   // U4: the settled rig joins the 1.7 law tier (was 1.6).
+  // U-08 (visual review upgrade — THE TWO-HAND HOLD): the flagship hero
+  // card is now HELD, not touched — the near hand grips the card's right
+  // edge (fist, the press-squash instant at 2.6s) and the FAR hand solves
+  // onto the edge 95px lower (open mitten, flat against the plate): the
+  // presenter physically holds the film's biggest number with both hands.
+  // The press squash keyed to the same instant answers the grip.
   hostSmall(g, 1490, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 1.7), 0, 'aha', 1.4, 1, true, 0.4,
-    undefined, undefined, { x: 1338, y: 470, hand: 'palm' }, 'left', true,
+    undefined, undefined, { x: 1338, y: 430, hand: 'fist' }, 'left', true,
     undefined,
-    undefined);
+    undefined,
+    { x: 1334, y: 525, hand: 'mitten', easeAt: 2600 });
 }
 
 // ── ownerWorker scene ────────────────────────────────────────────────────────
@@ -4833,8 +4973,12 @@ export function ownerWorkerScene(g: SceneCtx): void {
       const tp = clamp01((g.sceneT - 2400) / 600);
       if (tp > 0) {
         const e = easeOutCubic(tp);
-        const sw = 168, sh = 96;
-        const sx = 1598, sy = branchBFlat + 6;
+        // U-06/FL-33 (visual review): the stub's left edge opened 18px from
+        // the worker's held lunchbox — at feed the two objects fused into
+        // one blob. The stub shifts right (+44) and narrows (168→150): a
+        // clean 60px gap to the box, still inside the camera-safe bound.
+        const sw = 150, sh = 96;
+        const sx = 1642, sy = branchBFlat + 6;
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
         ctx.globalAlpha = tp;
@@ -5050,7 +5194,12 @@ export function fundSplitScene(g: SceneCtx): void {
   // function of (t, i) — scrub-safe. The card's own registration covers
   // the rows (they never leave the plate).
   const bh = 352;
-  const ap = clamp01(t / 700);
+  // U-06/FL-18 (visual review): the card faded in over 700ms — the cut's
+  // first 2-3 frames sampled a near-empty stage (the burst measured the
+  // 914.6-914.7s frames as bg + a ghost). The card now lands in 240ms with
+  // an easeOutCubic commit — content on screen by the second frame after
+  // the cut (the hook-cut standard: no empty stage on a hard cut).
+  const ap = easeOutCubic(clamp01(t / 240));
   ctx.save();
   ctx.globalAlpha = ap;
   card(ctx, bx, by, bw, bh, { r: 26 });
@@ -5281,22 +5430,36 @@ export function fundSplitScene(g: SceneCtx): void {
     // its WHO in the graphic at the exact seam the VO names them. Pure
     // function of (beatP, t) — scrub-safe.
     const SEVEN = ['Nvidia', 'Microsoft', 'Apple', 'Alphabet', 'Amazon', 'Meta', 'Tesla'];
-    SEVEN.forEach((nm, i) => {
-      // the name only prints over a GROWN bar (the re-split seam replays
-      // the bars' growth on the group clock — the name waits for it)
-      const a = clamp01((t - 1400 - i * 110 - 460) / 400);
-      if (a <= 0.01) return;
-      ctx.save();
-      ctx.globalAlpha = a * 0.94;
-      ctx.translate(gx + i * 78 + 28, gy + 154);
-      ctx.rotate(-Math.PI / 2);
-      setFont(ctx, LABEL_FLOOR, 700);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(nm.toUpperCase(), 0, 0);
-      ctx.restore();
-    });
+    // U-07/FL-17 (visual review): the names rode INSIDE the 56px bars
+    // rotated −90° — at the 320 twin they were vertical mush on gold. The
+    // names now render as a HORIZONTAL 28px callout row above the bars,
+    // staggered two rows (even bars / odd bars at 156px effective pitch so
+    // nothing overlaps), each name tick-aligned to its own bar with a thin
+    // gold hairline. Same left-to-right mapping, readable at feed scale.
+    {
+      const aN = clamp01((t - 1400 - 6 * 110 - 460) / 500);
+      if (aN > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = aN * 0.95;
+        setFont(ctx, 28, 700);
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        registerRect('fundSplit:barNames', gx - 24, gy - 92, 6 * 78 + 104, 100);
+        SEVEN.forEach((nm, i) => {
+          const bx7 = gx + i * 78 + 28;
+          const rowY = i % 2 === 0 ? gy - 28 : gy - 66;
+          ctx.strokeStyle = rgba(PALETTE.gold, 0.8);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bx7, rowY + 10);
+          ctx.lineTo(bx7, gy + 2);
+          ctx.stroke();
+          ctx.fillText(nm.toUpperCase(), bx7, rowY);
+        });
+        ctx.restore();
+      }
+    }
     // the seam bracket + the group-caption rename — the second content
     // arrival (Phase 4.1), re-armed for the named slabs
     const seamA = seamP
@@ -5805,7 +5968,10 @@ export function oddsSpreadScene(g: SceneCtx): void {
     // frame edge — his raised-arm envelope grazed the crop. He stands at
     // 1568: the body core clears the edge by ~130px at the max push and
     // the pointing solve to the range line still lands inside reach.
-    drawStickmanV2(ctx, 1496, g.H * 0.63, 1.7, t, { // U4: 1.7 law tier (was 1.25)
+    // U-05 (visual review — THE PREMIUM BAND): the odds host steps one more
+    // tier, 1.7 → 1.85; the body core at 1496 keeps ~120px of edge air at
+    // the max push and the range-line point stays inside reach.
+    drawStickmanV2(ctx, 1496, g.H * 0.63, 1.85, t, { // U4: 1.7 law tier (was 1.25); U-05: 1.85
       pose: arriveO2,
       alpha: 0.85 + 0.15 * clamp01(g.sceneT / 180),
       look: -0.5, scarf: true, hostBody: true,

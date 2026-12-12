@@ -205,7 +205,13 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
     if (style.dedup) {
         const winWords = rows.flat().map((wd) => wd.w);
         const covered = winWords.filter((wd) => (0, scene_context_1.captionDuplicatesHeadline)([wd])).length;
-        if (winWords.length > 0 && covered / winWords.length >= 0.9)
+        // U-06/FL-11: a short declared MOTTO (<=6 words) stands the caption down
+        // at a 0.45 word-overlap floor — the trio motto shares 3 of its 6 words
+        // with the spoken window and still printed the same words twice. Long
+        // declared headlines keep the strict 0.9 floor (F60 unchanged).
+        const declaredN = (0, scene_context_1.declaredHeadlineWords)();
+        const dedupFloor = declaredN > 0 && declaredN <= 6 ? 0.45 : 0.9;
+        if (winWords.length > 0 && covered / winWords.length >= dedupFloor)
             return;
     }
     const rowH = fontSize + 22;

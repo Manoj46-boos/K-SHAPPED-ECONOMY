@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.REACTIONS = void 0;
 exports.resetHeadlineDedup = resetHeadlineDedup;
 exports.declareOnScreenHeadline = declareOnScreenHeadline;
+exports.declaredHeadlineWords = declaredHeadlineWords;
 exports.captionDuplicatesHeadline = captionDuplicatesHeadline;
 exports.reactionAt = reactionAt;
 exports.activeReaction = activeReaction;
@@ -25,6 +26,13 @@ function declareOnScreenHeadline(text) {
     const words = text.split(/\s+/).map(normWord).filter(Boolean);
     if (words.length)
         headlineWords = words;
+}
+/** U-06/FL-11 (visual review): the declared headline's word count — the
+ *  caption dedup gate lowers its floor for SHORT declared mottos (the
+ *  scene's own slogan line), which share too few words with the caption
+ *  window for the strict 0.9 long-headline rule to ever fire. */
+function declaredHeadlineWords() {
+    return headlineWords.length;
 }
 function captionDuplicatesHeadline(windowWords) {
     if (!headlineWords.length || !windowWords.length)

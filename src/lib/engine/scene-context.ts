@@ -87,6 +87,14 @@ export function declareOnScreenHeadline(text: string): void {
   if (words.length) headlineWords = words;
 }
 
+/** U-06/FL-11 (visual review): the declared headline's word count — the
+ *  caption dedup gate lowers its floor for SHORT declared mottos (the
+ *  scene's own slogan line), which share too few words with the caption
+ *  window for the strict 0.9 long-headline rule to ever fire. */
+export function declaredHeadlineWords(): number {
+  return headlineWords.length;
+}
+
 export function captionDuplicatesHeadline(windowWords: string[]): boolean {
   if (!headlineWords.length || !windowWords.length) return false;
   const ws = windowWords.map(normWord).filter(Boolean);

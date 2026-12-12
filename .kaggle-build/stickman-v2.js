@@ -803,6 +803,10 @@ function handGlyph(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = undefin
 }
 function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = undefined, grip = 1) {
     const a = forearmAngle * D2R;
+    // U-09/FL-32: the ORIGINAL verb — 'palm' remaps to the point glyph below,
+    // but a contact touch must never grow the presenter's pennant (only the
+    // pose-level point, a presentation gesture, does).
+    const rawMode = mode;
     // R3 (visual audit report — FEED-PROOF HANDS): below rig 1.5 the ivory
     // fill + 2.4px contour dissolved into the head/room tones at the 320px
     // gate — the contact verbs lost their actor's hands. The feed register
@@ -1025,6 +1029,33 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         // U7 (F7): the point palm's mid-rig notches (ink on ivory).
         if (rigScale >= 1.25 && rigScale < 2.0) {
             fingerNotches(ctx, x + Math.sin(a) * s * 0.36, y + Math.cos(a) * s * 0.36, a, s, col, [-0.33, -0.15, 0.03], 0.02, 0.46);
+        }
+        // U-09/FL-32 (visual review — THE WAND READ): at presentation rigs the
+        // extended index read as a bare diagonal stick (the 150s/838s samples).
+        // A pose-level point at rigScale >= 1.6 carries a small gold pennant at
+        // the fingertip — the classic lecturer's pointer flag — so the verb
+        // reads as pointing AT the data. Contact-verb touches ('palm') never
+        // draw it; the flag is sized in screen space and rides the finger axis.
+        if (rigScale >= 1.6 && rawMode !== 'palm') {
+            const px0 = tiX, py0 = tiY;
+            const fw = Math.max(26, s * 0.62), fh = Math.max(18, s * 0.42);
+            ctx.save();
+            ctx.translate(px0, py0);
+            // +x maps onto the finger's own direction (sin a, cos a)
+            ctx.rotate(Math.atan2(Math.cos(a), Math.sin(a)));
+            ctx.globalAlpha *= 0.96;
+            ctx.beginPath();
+            ctx.moveTo(2, -2);
+            ctx.lineTo(fw, -fh * 0.5);
+            ctx.lineTo(fw * 0.72, fh * 0.42);
+            ctx.lineTo(2, 3);
+            ctx.closePath();
+            ctx.fillStyle = theme_1.PALETTE.gold;
+            ctx.fill();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+            ctx.restore();
         }
         return;
     }
@@ -1339,10 +1370,17 @@ t = 0, seed = 0, walkMul = 1, talkMul = 1) {
     const ex = tp.x, ey = tp.y; // the tip — chain node 2
     // ONE continuous tapered ribbon — root segment then fold segment,
     // round caps at the fold so the crease reads as cloth bending.
-    taper(ctx, x0, y0, fxp, fyp, 8.5, 6, colUnder);
-    taper(ctx, fxp, fyp, ex, ey, 6, 3.8, colUnder);
-    taper(ctx, x0, y0, fxp, fyp, 7.2, 5, colTop);
-    taper(ctx, fxp, fyp, ex, ey, 5, 3.2, colTop);
+    // U-09/FL-27 (visual review — THE INVISIBLE BRAND): the tail's 8.5→3.2
+    // units read as ~3px at the 320 twin — the signature cloth vanished. The
+    // ribbon widens a step (under 10.6→7.4, top 8.2→5.4) and gains a goldDeep
+    // RIM between under and top passes: a ~1-unit dark-gold contour around
+    // the cloth so the flick reads as a drawn object, not a gold smear.
+    taper(ctx, x0, y0, fxp, fyp, 10.6, 7.4, colUnder);
+    taper(ctx, fxp, fyp, ex, ey, 7.4, 4.6, colUnder);
+    taper(ctx, x0, y0, fxp, fyp, 9.4, 6.4, (0, theme_1.rgba)(theme_1.PALETTE.goldDeep, 0.9));
+    taper(ctx, fxp, fyp, ex, ey, 6.4, 4.0, (0, theme_1.rgba)(theme_1.PALETTE.goldDeep, 0.9));
+    taper(ctx, x0, y0, fxp, fyp, 8.2, 5.4, colTop);
+    taper(ctx, fxp, fyp, ex, ey, 5.4, 3.4, colTop);
     // the fold crease — the one seam a real scarf HAS (the two-tone hint
     // at the bend, in the under colour)
     ctx.strokeStyle = (0, theme_1.rgba)(colUnder, 0.85);
@@ -1690,7 +1728,14 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     else
         idleK = (0, easing_1.easeInOutSine)((idlePhase - 0.95) / 0.05);
     const holdK = idleIdx % 3 === 2 ? 0.8 : 1; // every 3rd cycle runs quieter
-    const weight = stanceDir * perception_1.AMP.weightShift * idleK * holdK;
+    // U-05/FL-26 (visual review — HOLD LIFE AT SIDE RIGS): the 20px weight
+    // shift is in LOCAL units — at the side-host rigs (1.5-1.7) it sampled
+    // ~8px screen, under the film's own 320px static-perception floor, so
+    // holds read as parked. The shift is scale-conditioned (mirrors
+    // walkAmp): full register at rig ≥ 1.9, +45% at 1.5 — the hold breathes
+    // at the feed on every staging.
+    const holdAmp = Math.min(1.5, Math.max(1, 1 + Math.max(0, 1.9 - scale) * 0.45));
+    const weight = stanceDir * perception_1.AMP.weightShift * idleK * holdK * holdAmp;
     const counter = stanceDir * idleK * holdK;
     ctx.translate(weight, 0);
     ctx.rotate(Math.sin(t / 6200 + seed * 0.9) * 0.003);
@@ -1891,9 +1936,59 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // Premium character animation never freezes the off-arm; it answers
         // the gesture. The counter is 40% of the near arm's accent, opposing
         // direction — body balance reads as "a real gesture", not "a pose".
-        const counterSmear = (r.smear ?? 0) * 0.40;
-        const farAU = pose.lAU + counterSmear * 8; // small upward counter
-        const farAL = pose.lAL - counterSmear * 12; // small outward counter
+        // U-08 (visual review upgrade — THE TWO-HAND VERB): the film's contact
+        // grammar was one-handed. `contact2` gives the FAR arm its own IK-solved
+        // target (same shoulder anchor limb2 draws from, same clamp/pullback
+        // law, same guard-visible contact rect): the host can HOLD a card edge
+        // with both hands, BRACKET a bar, BALANCE a stack — the premium
+        // figure-works-the-data tier. A planted far hand suspends the
+        // counter-sway (the hand is pinned; the body answers it instead).
+        let farAU2 = pose.lAU;
+        let farAL2 = pose.lAL;
+        let farHandMode = pose.lHand;
+        if (r.contact2 && r.walkPhase === undefined) {
+            const shXf = neckX - 4 + Math.sin(shT) * -4;
+            const shYf = neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6;
+            const flipS2 = r.flip ? -1 : 1;
+            let tx2 = ((r.contact2.x - cx) / scale) * flipS2;
+            let ty2 = (r.contact2.y - groundY) / scale;
+            const NATURAL2 = (U_ARM + L_ARM) * 0.94;
+            const d2 = Math.hypot(tx2 - shXf, ty2 - shYf) || 1;
+            if (d2 > NATURAL2) {
+                tx2 = shXf + ((tx2 - shXf) / d2) * NATURAL2;
+                ty2 = shYf + ((ty2 - shYf) / d2) * NATURAL2;
+            }
+            const handRaw2 = r.contact2.hand ?? 'mitten';
+            const handMode2 = handRaw2 === 'palm' ? 'point' : handRaw2;
+            if (handMode2 === 'point') {
+                const sG2 = Math.max(19, 20 / Math.max(0.5, scale));
+                const pull2 = Math.min(sG2 * 1.48 - 6 / scale, Math.max(0, d2 - 14));
+                const dxA2 = tx2 - shXf, dyA2 = ty2 - shYf;
+                const dA2 = Math.hypot(dxA2, dyA2) || 1;
+                const pulled2 = Math.max(12, dA2 - pull2);
+                tx2 = shXf + (dxA2 / dA2) * pulled2;
+                ty2 = shYf + (dyA2 / dA2) * pulled2;
+            }
+            const ik2 = armIk(shXf, shYf, tx2, ty2, U_ARM, L_ARM, r.contact2.bend ?? null);
+            if (r.contact2.easeAt !== undefined) {
+                const eb2 = (0, easing_1.easeOutCubic)((0, easing_1.clamp01)((t - r.contact2.easeAt) / 480));
+                farAU2 = lerp2(pose.lAU, ik2.aU, eb2);
+                farAL2 = lerp2(pose.lAL, ik2.aL, eb2);
+            }
+            else {
+                farAU2 = ik2.aU;
+                farAL2 = ik2.aL;
+            }
+            farHandMode = handRaw2;
+            const hLx2 = shXf + Math.sin(farAU2 * D2R) * U_ARM + Math.sin(farAL2 * D2R) * L_ARM;
+            const hLy2 = shYf + Math.cos(farAU2 * D2R) * U_ARM + Math.cos(farAL2 * D2R) * L_ARM;
+            const hsx2 = cx + flipS2 * hLx2 * scale;
+            const hsy2 = groundY + hLy2 * scale;
+            (0, collision_1.registerRect)(`contact2@${Math.round(hsx2)},${Math.round(hsy2)}`, hsx2 - 30 * scale, hsy2 - 30 * scale, 60 * scale, 60 * scale, 'contact');
+        }
+        const counterSmear = r.contact2 ? 0 : (r.smear ?? 0) * 0.40;
+        const farAU = farAU2 + counterSmear * 8; // small upward counter
+        const farAL = farAL2 - counterSmear * 12; // small outward counter
         const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], farInk, 0, 0.92); // iter-3: elbow mass
         farHandRef = farHand;
         bbTouch(farHand.ex, farHand.ey, 18); // PHASE 3 bbox: far hand glyph
@@ -1914,9 +2009,9 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // near-hand priority already prevent the "doubled ghost" read; two
         // solved hands are normal anatomy in presenting poses. The far hand
         // glyph is now ALWAYS drawn.
-        handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand, grip, pose.__lHandPrev !== undefined && pose.__lHandMix !== undefined
+        handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, r.contact2 ? farHandMode : pose.lHand, grip, !r.contact2 && pose.__lHandPrev !== undefined && pose.__lHandMix !== undefined
             ? { prev: pose.__lHandPrev, mix: pose.__lHandMix }
-            : undefined); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale
+            : undefined); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale (U-08: a contact2 verb owns the glyph)
         // AUDIT-2 / 0.1: the far shoe steps with its limb (farInk) — depth,
         // not a second colour system.
         shoeWedge(farFoot, farInk, pose.lToe ?? 0);
@@ -2558,7 +2653,11 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // chest (the "white purse" read on every side staging), and the strap
     // vanished under the near arm. At hero rigs it moves to the FAR hip so
     // it never plates the near-hand contact verb.
-    if (r.satchel && scale >= 1.75) {
+    // U-09/FL-27 (visual review — THE RIDDEN PROP): the chart-satchel was
+    // gated at rig 1.75 — the 1.5-1.7 side hosts (the majority of data-room
+    // stagings) walked in empty-handed. The gate drops to 1.45 (the bag
+    // scales with the rig; below 1.45 it stays retired — noise floor).
+    if (r.satchel && scale >= 1.45) {
         (0, scene_props_1.notePropDraw)('satchel');
         // A3 (market review, defect A3 — A WORN BAG, NEVER A STICKER): the old
         // satchel read as a floating card — a 4.5-root strap lost under the near

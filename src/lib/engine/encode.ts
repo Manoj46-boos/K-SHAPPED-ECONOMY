@@ -8,6 +8,12 @@
 import { Muxer, FileSystemWritableFileStreamTarget, ArrayBufferTarget } from 'mp4-muxer';
 import { Timeline } from './timeline';
 import { drawFrame, RenderOptions } from './director';
+// U-10 (visual review — ONE RENDER STANDARD): the collision guard ran ONLY
+// in the headless harness — the studio browser path could render and upload
+// a cut the harness would seal (the 84.9s chartTwin crop shipped that way).
+// The studio render now enables the SAME guard, counts the same criticals,
+// and surfaces RENDER-GATE-FAILED in the log + the returned stats.
+import { collisionGuard, collectViolations } from './collision';
 
 // ── v2 (PATCH 10): yield via MessageChannel macrotask — unthrottled in
 // background tabs, unlike setTimeout (same pattern as audio.ts) ────────────
@@ -198,7 +204,7 @@ async function encodeAudio(
  * Full render: draws every frame, encodes, muxes, saves.
  * Resolves when the file is complete and closed.
  */
-export async function renderVideo(job: RenderJob): Promise<{ bytes: number }> {
+export async function renderVideo(job: RenderJob): Promise<{ bytes: number; gateCriticals: number }> {
   const { timeline: tl, mixBuffer, canvas, options, onProgress, onLog } = job;
   const W = canvas.width;
   const H = canvas.height;
@@ -207,6 +213,13 @@ export async function renderVideo(job: RenderJob): Promise<{ bytes: number }> {
   // Chromium supports it (no-op elsewhere) — a few extra fps for free.
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true })!;
   ctx.imageSmoothingQuality = 'high';
+  // U-10: the studio render runs the SAME collision guard + severity map the
+  // headless harness runs (pill/fixed/text/host/cardPad/hand critical; edge
+  // critical past 12px depth), and surfaces the gate verdict.
+  collisionGuard.enabled = true;
+  const GUARD_CRITICAL = new Set(['pill', 'fixed', 'text', 'host', 'cardPad', 'hand']);
+  const EDGE_CRITICAL_DEPTH = 12;
+  let gateCriticals = 0;
 
   // D-9 (100-judge dossier): 12 Mbps for 1080p — the film's vivid data inks
   // (upVivid/downVivid fills, thin chart strokes) were being washed by the
@@ -291,6 +304,10 @@ export async function renderVideo(job: RenderJob): Promise<{ bytes: number }> {
       job.drawOverride(ctx, tMs);
     } else {
       drawFrame(ctx, tl, tMs, options);
+    }
+    // U-10: per-frame guard sweep (same classification as the harness).
+    for (const v of collectViolations()) {
+      if (GUARD_CRITICAL.has(v.kind) || (v.kind === 'edge' && v.depth > EDGE_CRITICAL_DEPTH)) gateCriticals++;
     }
     const frame = new (globalThis as any).VideoFrame(canvas, {
       timestamp: Math.round(f * frameDur),
@@ -389,7 +406,14 @@ export async function renderVideo(job: RenderJob): Promise<{ bytes: number }> {
     }
   }
   onLog?.(`done — ${(bytesWritten / 1e6).toFixed(1)} MB`);
-  return { bytes: bytesWritten };
+  // U-10: the gate verdict — the studio surfaces the same seal the harness
+  // writes (RENDER-GATE-FAILED) so both render paths share one standard.
+  if (gateCriticals > 0) {
+    onLog?.(`RENDER-GATE-FAILED — ${gateCriticals} critical collision violations in this render (upload sealed until the layout passes)`);
+  } else {
+    onLog?.('render gate: clean (0 criticals)');
+  }
+  return { bytes: bytesWritten, gateCriticals };
 }
 
 /** Ask the user where to save; returns the writable stream + its handle
