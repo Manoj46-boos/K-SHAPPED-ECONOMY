@@ -1032,12 +1032,17 @@ export function scenePlate(
       // logic." The window rises to functional alpha with real mass:
       // warm pane fill, a 3.5px frame, a sill — architecture, not hairlines.
       const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
-      wg.addColorStop(0, rgba(PALETTE.gold, 0.34));
-      wg.addColorStop(1, rgba(PALETTE.gold, 0.16));
+      wg.addColorStop(0, rgba(PALETTE.gold, 0.5));
+      wg.addColorStop(1, rgba(PALETTE.gold, 0.24)); // R8: committed pane
       ctx.fillStyle = wg;
       roundRect(ctx, wx, wy, ww, wh, 10);
       ctx.fill();
-      ctx.strokeStyle = rgba(PALETTE.ink, 0.34);
+      // R8 (visual audit report): the window COMMITS on host stages —
+      // frame to 0.55 ink and the pane wash to 0.5 gold (was 0.34/0.34
+      // whisper: "present enough to read as an artifact, absent enough to
+      // read as noise"). The stages that keep furniture carry architecture,
+      // not decals.
+      ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
       ctx.lineWidth = 3.5;
       roundRect(ctx, wx, wy, ww, wh, 10);
       ctx.stroke();
@@ -1242,45 +1247,16 @@ export function drawRoomRail(
       ctx.stroke();
       // the rail starts past the channel lockup (x >= 0.17W — the
       // lockup owns 0.02-0.14W; the rail never plates it)
-      const tags: [number, string, string][] = [
-        [0.17, '+18%', PALETTE.up], [0.36, '+20%', PALETTE.up],
-        [0.56, '-7%', PALETTE.down], [0.76, '+11%', PALETTE.up],
-      ];
-      tags.forEach(([fx, label, col]) => {
-        if (!chipsLive) return; // U11: tags ride the chapter-entry window only
-        const tx = W * fx;
-        // V5 FIX (market review §2.2 — FURNITURE ON FURNITURE): the tags'
-        // 0.42-alpha backing let the room wash's moving edge print THROUGH
-        // them — the tag text read as overlapping a "green plate edge" on
-        // entry frames (t01m10s/t01m20s). The backing commits to near-opaque
-        // tone (0.42 → 0.82): the tag is a clean readable plate over ANY
-        // wash state, and the text inside rises to match.
-        // C2 FIX (100-JUDGE PANEL REPORT §2.3 — RAIL TAGS AT THE GATE): the
-        // 0.82 plate still let mid-tone wash states print through after the
-        // platform transcode, and 22px sat at the enforcement floor — legal,
-        // not legible. The plate commits to 0.92, the text to full white,
-        // the ink border to 0.5, and the type rises to 26px: contrast-first
-        // per the report ("contrast, not size, is the binding constraint"
-        // — with the size floor margin restored).
-        ctx.fillStyle = rgba(col, 0.92);
-        // R3 (F58): the tag slot grows for the 34px label floor (was
-        // 86x34 around 26px type) — widened, not clipped: '+18%' at
-        // 34px/700 measures ~90px, so the pill widens 86 -> 110 and grows
-        // 34 -> 42; the baseline re-centres with it.
-        roundRect(ctx, tx, fy - 14, 110, 42, 10);
-        ctx.fill();
-        ctx.strokeStyle = rgba(PALETTE.ink, 0.5);
-        ctx.lineWidth = 2.5;
-        roundRect(ctx, tx, fy - 14, 110, 42, 10);
-        ctx.stroke();
-        // R3 (F59): off-token white routed through the palette.
-        ctx.fillStyle = rgba(PALETTE.white, 1);
-        // U13: the rail tags ride the enforced floor (raw 20px bypassed it).
-        // R3 (F58): 26px wanted -> renders at the 34px label floor.
-        setFont(ctx, 34, 700, FONT_UI); // REPORT-P3: request the floor it renders at
-        ctx.textAlign = 'center';
-        ctx.fillText(label, tx + 55, fy + 19);
-      });
+      // F-10 (visual audit report — THE TICKER TAGS RETIRE): the four
+      // semi-transparent price pills (+18% / +20% / -7% / +11%) were
+      // cryptic furniture — numbers the narration never references in
+      // that form, over EVERY market frame. The odds room already proved
+      // the rail can speak the film's own measured numbers; until the
+      // market room earns the same payload, the tape carries architecture
+      // only — the rule and the live dot (the audit's "chrome that means
+      // something" law).
+      void chipsLive; // F-10: the window rides the chapter label now; the tape carries architecture only
+
       // the LIVE dot — the tape is alive
       ctx.fillStyle = rgba(PALETTE.down, 0.55);
       ctx.beginPath();

@@ -766,14 +766,20 @@ export function collectViolations(): CollisionViolation[] {
         const ox = Math.min(ra.x + ra.w, rb.x + rb.w) - Math.max(ra.x, rb.x);
         const oy = Math.min(ra.y + ra.h, rb.y + rb.h) - Math.max(ra.y, rb.y);
         if (ox >= MIN_DEPTH && oy >= MIN_DEPTH && ox * oy >= MIN_AREA) {
-          softViolation({
+          const v: CollisionViolation = {
             frame: g.frame,
             id: `${a.id}⇄${b.id}`,
             rect: { x: ra.x, y: ra.y, w: ra.w, h: ra.h },
             pill: { x: rb.x, y: rb.y, w: rb.w, h: rb.h },
             depth: Math.round(Math.min(ox, oy)),
             kind: 'cardCard',
-          });
+          };
+          // F-18 (visual audit report): a card-over-card overlap past 100px
+          // is a SHIPPED stacked-plate defect (the takeaways pair measured
+          // 149-200px), not a calibration question — it promotes to a hard
+          // violation; shallower grazes stay soft until a sweep certifies.
+          if (v.depth > 100) out.push(v);
+          else softViolation(v);
         }
       }
     }

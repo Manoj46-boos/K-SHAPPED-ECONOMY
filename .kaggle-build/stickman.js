@@ -22,6 +22,7 @@ exports.launchPulse = launchPulse;
 exports.take = take;
 exports.heroTake = heroTake;
 exports.walkSmear = walkSmear;
+exports.ticFor = ticFor;
 const easing_1 = require("./easing");
 const theme_1 = require("./theme");
 const perception_1 = require("./perception");
@@ -1487,3 +1488,7 @@ function walkSmear(walkPhase) {
 }
 exports.easeVal = easing_1.easeOutCubic;
 exports.softMix = easing_1.mix;
+function ticFor(sentenceId, idx) {
+    const h = (0, easing_1.hashStr)((sentenceId ?? 'x') + ':' + idx);
+    return h < 0.34 ? 'glasses' : h < 0.67 ? 'scarf' : 'step';
+}

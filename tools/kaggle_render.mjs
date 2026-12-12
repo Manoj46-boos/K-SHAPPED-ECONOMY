@@ -187,13 +187,15 @@ const t0 = Date.now();
 // R3 (F30): severity map for the guard's kinds — the content-plating classes
 // (opaque pill/watermark over content, reading-text collisions, a body plating
 // a card, a hand covering text, text clipping its card's pad) are CRITICAL;
-// the framing-lapse classes (frame-edge crops, the 40px caption-clearance
-// band) are WARN. criticalCount alone drives the exit code; total is in the
-// summary JSON for the operator.
+// the caption-clearance band is WARN. Edge crops PROMOTE to CRITICAL past a
+// 12px depth (R1/F-05, visual audit report): a sliced glyph is the
+// sliced-text trust kill, not a framing lapse. criticalCount alone drives
+// the exit code; total is in the summary JSON for the operator.
 const GUARD_SEVERITY = {
   pill: 'critical', fixed: 'critical', text: 'critical', host: 'critical',
   cardPad: 'critical', hand: 'critical', edge: 'warn', captionClearance: 'warn',
 };
+const EDGE_CRITICAL_DEPTH = 12;
 const guardEntries = [];
 let criticalCount = 0;
 let lastLoggedCritical = 0;
@@ -206,9 +208,10 @@ for (let t = start; t < end; t += 1000 / FPS) {
   // R3 (F30): collect AFTER drawFrame returns — every registry (pill, fixed
   // furniture, texts) for this frame is filled by then.
   for (const v of collision.collectViolations()) {
-    const severity = GUARD_SEVERITY[v.kind] || 'warn';
+    let severity = GUARD_SEVERITY[v.kind] || 'warn';
+    if (v.kind === 'edge' && v.depth > EDGE_CRITICAL_DEPTH) severity = 'critical';
     if (severity === 'critical') criticalCount++;
-    guardEntries.push({ t: Math.round(t), scene: sceneAt(t), kind: v.kind, severity, rects: [v.rect, v.pill] });
+    guardEntries.push({ t: Math.round(t), scene: sceneAt(t), kind: v.kind, severity, depth: v.depth, rects: [v.rect, v.pill] });
   }
   const buf = canvas.toBuffer('image/png');
   if (!proc.stdin.write(buf)) { // backpressure: wait for ffmpeg to drain

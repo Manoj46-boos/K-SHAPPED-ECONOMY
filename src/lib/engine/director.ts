@@ -118,9 +118,12 @@ interface Group {
 
 // U13 (F13): scene types whose own chrome owns the top band — the room
 // rail stands down on their frames (chrome stops stacking on chrome).
+// R2 (visual audit report): fundSplit joins — the twist frame carries ONE
+// story (the 7-bars vs the 493 wall); the odds rail's four pills stacked a
+// fifth text system on top of it (FC-06).
 const RAIL_YIELD_TYPES = new Set([
   'magChips', 'takeaways', 'commentPrompt',
-  'credibilityChips', 'bigText', 'stampCard', 'quoteCard',
+  'credibilityChips', 'bigText', 'stampCard', 'quoteCard', 'fundSplit',
 ]);
 
 function computeGroups(tl: Timeline): Group[] {  const groups: Group[] = [];
@@ -370,6 +373,99 @@ const HERO_MOVES: Record<number, { scene: string; move: 'pullback' | 'push' | 't
   7: { scene: 'takeaways', move: 'push', amt: 0.09 },         // ch8 — lean into the lesson (2x)
   8: { scene: 'endScreen', move: 'pullback', amt: 0.18 },     // ch9 — the wide farewell (1.8x)
 };
+
+/**
+ * R1 (visual audit report Part 3) — CONTENT-AWARE CAMERA CLAMP.
+ *
+ * The audit's defining defect: the composed camera stack (truck + drift +
+ * whip + reframe + push + reaction) drove reading content past the frame
+ * edge and sliced text mid-glyph — 200 guard violations on the 40s twist
+ * span, the takeaways accent card clipped 132-174px, the datacenter stat
+ * slab riding 14-23px out. Root cause: layout and camera were certified
+ * separately; nothing re-arbitrated the COMPOSED envelope against the
+ * frame.
+ *
+ * The fix keeps the operator feel (every camera term still runs) and
+ * clamps the SUM: after all terms, the camera may never place the scene's
+ * known content envelope outside a screen margin. The envelope is a
+ * STATIC table — a pure function of (sceneKey, sceneType) — so
+ * scrub-determinism is preserved exactly (no per-frame registries, no
+ * sequential dependency). Values are the design-space extents of each
+ * staging's reading content (cards, walls, walkers, hosts), taken from
+ * the layout constants and the guard's own violation map; the guard
+ * re-render is the referee.
+ */
+const CLAMP_MARGIN = 56;
+
+/** Per-sceneType content envelopes (design px). Conservative defaults. */
+const ENVELOPE_BY_TYPE: Record<string, { minX: number; maxX: number }> = {
+  host: { minX: 90, maxX: 1700 },
+  channelIntro: { minX: 120, maxX: 1800 },
+  splitNumbers: { minX: 140, maxX: 1950 }, // R1 sweep: the side-host's rect reaches ~1947 design
+  divergeK: { minX: 90, maxX: 1860 },
+  chartTwin: { minX: 126, maxX: 1950 }, // R1 sweep: the side-host's registered rect reaches ~1932 design
+  chartJourney: { minX: 150, maxX: 1810 }, // keeps the certified journey geometry (scale uncapped <=1.055)
+  pieChart: { minX: 130, maxX: 1740 },
+  dotGrid: { minX: 140, maxX: 1740 },
+  magChips: { minX: 130, maxX: 1700 },
+  barsCompare: { minX: 110, maxX: 1810 },
+  trioConverge: { minX: 110, maxX: 1790 },
+  kDef: { minX: 140, maxX: 1600 },
+  credibilityChips: { minX: 130, maxX: 1650 },
+  gasPump: { minX: 230, maxX: 1690 },
+  recessionGauge: { minX: 110, maxX: 1770 },
+  aiDatacenter: { minX: 100, maxX: 1850 },
+  statCards: { minX: 110, maxX: 1800 },
+  ownerWorker: { minX: 110, maxX: 1830 },
+  fundSplit: { minX: 140, maxX: 1815 },
+  oddsSpread: { minX: 110, maxX: 1810 },
+  bigText: { minX: 120, maxX: 1790 },
+  stampCard: { minX: 120, maxX: 1790 },
+  quoteCard: { minX: 130, maxX: 1800 },
+  takeaways: { minX: 170, maxX: 1860 },
+  commentPrompt: { minX: 130, maxX: 1740 },
+  endScreen: { minX: 120, maxX: 1800 },
+  recapSplit: { minX: 110, maxX: 1810 },
+  paradoxResolve: { minX: 110, maxX: 1810 },
+};
+
+/** Per-sceneKey overrides where a staging differs from its type's default. */
+const ENVELOPE_BY_KEY: Record<string, { minX: number; maxX: number }> = {
+  // R2: the twist's left column is the fund card (bx 150) and the right
+  // wall's label edge ~1815 — the audit's FC-01 corridor.
+  'c8-fund': { minX: 150, maxX: 1815 },
+  // the takeaways accent rail (trimmed to 1860 in scenes-text under R1/R9)
+  'c9-one': { minX: 170, maxX: 1860 },
+  'c9-two': { minX: 170, maxX: 1860 },
+  'c9-three': { minX: 170, maxX: 1860 },
+  'c9-intro': { minX: 170, maxX: 1860 },
+};
+
+/** Clamp the composed camera so the content envelope stays inside MARGIN. */
+function clampCameraToContent(
+  sceneType: string,
+  sceneKey: string,
+  camX: number,
+  camY: number,
+  camScale: number
+): { camX: number; camY: number; camScale: number } {
+  const env = ENVELOPE_BY_KEY[sceneKey] ?? ENVELOPE_BY_TYPE[sceneType];
+  if (!env) return { camX, camY, camScale };
+  const W = 1920;
+  const width = Math.max(1, env.maxX - env.minX);
+  // the scale ceiling implied by the envelope: at this scale the content
+  // exactly fills [MARGIN, W-MARGIN]
+  const maxScale = (W - 2 * CLAMP_MARGIN) / width;
+  let s = Math.min(camScale, maxScale);
+  // then the translation clamp (left content wins ties — the title column
+  // lives left, and a left crop slices reading text first)
+  const sx1 = 960 + camX + s * (env.maxX - 960);
+  let x = camX;
+  if (sx1 > W - CLAMP_MARGIN) x -= sx1 - (W - CLAMP_MARGIN);
+  const sx0 = 960 + x + s * (env.minX - 960);
+  if (sx0 < CLAMP_MARGIN) x += CLAMP_MARGIN - sx0;
+  return { camX: x, camY, camScale: s };
+}
 
 /**
  * Camera v3 (v8 panel). v2 fixed the wobble and added parallax, but the
@@ -770,6 +866,16 @@ function cameraV2(
       const dir = hash01(idx * 13.71 + groupIdx * 7.13 + chapterIdx * 3.37) > 0.5 ? 1 : -1;
       camX += dir * 30 * Math.sin(Math.PI * (local / DUR_I));
     }
+  }
+  // R1 (visual audit report Part 3): the composed-camera clamp — the LAST
+  // operator before publish. Every term above still runs; the sum may
+  // never place the scene's content envelope outside the screen margin.
+  // Pure function of (sceneType, sceneKey, camX, camScale) — scrub-safe.
+  {
+    const clamped = clampCameraToContent(sceneType, sceneKey, camX, camY, camScale);
+    camX = clamped.camX;
+    camY = clamped.camY;
+    camScale = clamped.camScale;
   }
   camState.dx = camX * camScale;
   camState.dy = camY * camScale;
@@ -1397,7 +1503,7 @@ export function drawFrame(
       // every chapter card: an owned piece of motion grammar that no
       // template video has. Cheap (one clipped drawK), deterministic.
       kWipe(ctx, W, H, cct);
-      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
+      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)], tl.chapters[cc.chapter]?.promise ?? '');
     }
   }
 

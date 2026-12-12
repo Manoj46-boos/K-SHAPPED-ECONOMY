@@ -733,6 +733,11 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     //      to clear their own point (§7-D5) and the presenter lane
     //      (crownTopY); the stroke itself is now the third protected ink.
     let prevLy = -Infinity;
+    // R6 (visual audit report): the RESERVE ROW — after a pill ships, its
+    // row stays reserved for 800ms (the next pill keeps 56px off it even
+    // through the pop animation's rise window), so consecutive annotations
+    // never fight for the same band while one is still landing.
+    let prevLyHoldUntil = -1;
     // B1 (market review — THE ANNOTATION PILE-UP): the 56px row rule only
     // guards the SEARCH candidates — the crown clamp and the least-harm
     // fallback can still ship a pill onto an occupied row, which is how the
@@ -970,6 +975,8 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
           const cr = clampRow(cand);
           if (coversPoint(cr)) continue;
           if (prevLy !== -Infinity && Math.abs(cr - prevLy) < 56) continue;
+          // R6: a row inside the 800ms reservation is skipped entirely
+          if (t < prevLyHoldUntil && Math.abs(cr - prevLy) < pillH + 16) continue;
           if (strokeOverlap(cr, lxS) > 0) continue;
           if (walkerHit(cr, lxS)) continue;
           if (bandHit(cr, lxS)) continue;
@@ -1122,9 +1129,14 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
           // U2 round 3 (final sweep, this audit): the 10% yield bar let
           // 20-30px hip-band grazes ship as least-harm placements (the
           // walker's hip register is a hard obstacle, not a preference).
-          // The bar drops to 2% — any real contact with the presenter's
-          // envelope yields to the anchor dot and the VO.
-          if (best.area > pillW * pillH * 0.02) {
+          // The bar dropped to 2%.
+          // R6 (visual audit report — PILLS YIELD, NEVER OVERLAP): the bar
+          // drops to ZERO — the least-harm path can no longer ship ANY
+          // plate-vs-plate contact. The anchor dot persists (series ink);
+          // the VO carries the label. A chart that plates its own labels —
+          // or its own pills — is worse than a chart that trusts its
+          // narration.
+          if (best.area > 0) {
             const pyYield = y + h - ((av - yMin) / (yMax - yMin)) * h;
             const pxYield = x + xf * w;
             ctx.save();
@@ -1217,6 +1229,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       registerRect(`annotation:${a.label.slice(0, 14)}`, lx2 - tw / 2 - 16, lyCrown - pillTop, tw + 32, pillH);
       registerText(`annotationTxt:${a.label.slice(0, 14)}`, lx2 - tw / 2 - 16, lyCrown - pillTop, tw + 32, pillH);
       prevLy = lyCrown; // the next pill keeps 56px off this row
+      prevLyHoldUntil = t + 800; // R6: the row stays reserved through the pop
       // the verification hook — the DRAWN rect and its residual stroke
       // overlap (the search tested lyT; the crown clamp may have moved the
       // row, so the probe measures the shipped position)

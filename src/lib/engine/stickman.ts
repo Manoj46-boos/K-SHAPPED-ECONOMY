@@ -1649,3 +1649,19 @@ export function walkSmear(walkPhase: number | undefined): number {
 }
 export const easeVal = easeOutCubic;
 export const softMix = mix;
+
+/**
+ * R4 (visual audit report Part 3 — HOLD-LIFE BODY EVENTS): the hold tic
+ * vocabulary. The audit's parked-hold finding: holds carry amplitude
+ * (boil, drift) but no NEW information — a body event every ~6s of hold
+ * is what the novelty doctrine actually wants. ticFor picks ONE of three
+ * deterministic tics per (sentence, index) — glasses-push, scarf-grab,
+ * step-point emphasis — so a hold never repeats the same tic twice in a
+ * row and the scheduler stays scrub-safe (pure function of ids).
+ */
+export type HoldTic = 'glasses' | 'scarf' | 'step';
+
+export function ticFor(sentenceId: string | undefined, idx: number): HoldTic {
+  const h = hashStr((sentenceId ?? 'x') + ':' + idx);
+  return h < 0.34 ? 'glasses' : h < 0.67 ? 'scarf' : 'step';
+}

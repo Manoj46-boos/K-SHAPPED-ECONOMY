@@ -145,9 +145,13 @@ function bigTextScene(g) {
             // rode a 30px whisper. Ink at 0.9 on the 34px floor per the report.
             (0, theme_1.setFont)(ctx, 34, 700);
             ctx.textAlign = 'left';
-            ctx.fillStyle = theme_1.PALETTE.goldDeep;
+            // F-17 (visual audit report): the payoff is the statement's single
+            // data anchor — the count renders in inkDeep and the label in ink
+            // (was goldDeep + inkSoft on the mint field: the frame's own anchor
+            // was its lowest-contrast text).
+            ctx.fillStyle = theme_1.PALETTE.inkDeep;
             ctx.fillText(String(goldN), fx - 14, fy + fh + 46);
-            ctx.fillStyle = theme_1.PALETTE.inkSoft;
+            ctx.fillStyle = theme_1.PALETTE.ink;
             ctx.fillText(payoff.label, fx + 6, fy + fh + 46);
         }
         ctx.restore();
@@ -892,12 +896,13 @@ function takeawaysScene(g) {
                 // card. The old code bottomed at 22px and then sliced to two
                 // lines, silently dropping a wrapped third line (the house
                 // "never truncate" law violation).
-                let ts = 28;
+                // F-20 (visual audit report): the intro title's shrink loop
+                // requested 24-28px — every iteration fired the sub-floor lint and
+                // MEASURED at the 34px clamp anyway (rendered pixels were always
+                // 34). The loop is retired: the title requests the floor it always
+                // rendered at.
+                let ts = 34;
                 let lines = (0, charts_1.wrapText)(ctx, tl0, W * 0.18 - 44, ts, 600);
-                while (lines.length > 3 && ts > 24) {
-                    ts -= 1;
-                    lines = (0, charts_1.wrapText)(ctx, tl0, W * 0.18 - 44, ts, 600);
-                }
                 (0, theme_1.setFont)(ctx, ts, 600);
                 ctx.fillStyle = theme_1.PALETTE.inkSoft;
                 const pitch = lines.length > 2 ? 30 : 34;
@@ -985,7 +990,13 @@ function takeawaysScene(g) {
         // (camX ±78) mapped the old right edge 11px past the frame bound at
         // the guard camera; the card narrows instead of the camera reining in.
         const ap = (0, easing_1.clamp01)(t / 700);
-        const cw = W * 0.6;
+        // F-18 (visual audit report): the focused card narrows 0.60W -> 0.50W —
+        // its right edge (x+960 = 1498) now clears the accent rail's plate
+        // (left edge 1530) by 32px, so the two reading plates can never stack
+        // (the soft cardCard convictions at 149-200px came from exactly this
+        // overlap). The card's measured stack re-heights itself; the accent
+        // rail owns the right column alone.
+        const cw = W * 0.5;
         const x = W * 0.28;
         // FIX 3 (density payload): the "n of 3" kicker chip above the card —
         // the takeaway series' own navigation, content-true furniture at
@@ -1190,7 +1201,7 @@ function takeawaysScene(g) {
                         ctx.moveTo(tx, ay + 32);
                         ctx.lineTo(tx, ay + 56);
                         ctx.stroke();
-                        (0, theme_1.setFont)(ctx, 30, 700);
+                        (0, theme_1.setFont)(ctx, 34, 700); // F-20: the accent label rides the floor
                         ctx.fillStyle = col;
                         ctx.textAlign = 'center';
                         ctx.fillText(lab, tx, ay + 92);
@@ -1718,7 +1729,7 @@ function endScreenScene(g) {
             // 137-225 — the box at x 730 clears it horizontally) and above the
             // teaser card (y 270). The standard channel-page pattern — subscribe
             // element beside the channel identity — and structurally unplatable.
-            const bx = 748, by = 100, bw = 392, bh = 96; // U9: 74 → 96 — the box carries its own sourcing row
+            const bx = 748, by = 100, bw = 392, bh = 140; // R9: 96 → 140 — the sourcing promise lives INSIDE the box as its second row (the audit's one-band fix)
             (0, collision_1.registerRect)('endScreen:subscribe', bx - 6, by, bw + 6, bh + 14);
             // PANEL-12 / P3-3: one-light rule — the box's shadow falls
             // lower-left like the CTA chip's.
@@ -1776,19 +1787,17 @@ function endScreenScene(g) {
             ctx.beginPath();
             ctx.arc(bellX, bellY + 16, 4.5, 0, Math.PI * 2);
             ctx.stroke();
-            // the sourcing promise — U9 (F8) put it INSIDE the box; the type
-            // floor forced the 22px request up to 34 and the line ran ~110px
-            // past the plate's right edge, printing over the room (audit flaw
-            // 18's shipped overlap). U5: the promise now owns its own band
-            // BELOW the box (box bottom 196, teaser card top ~270) — measured,
-            // registered, and structurally unable to touch the click target or
-            // the channel name.
+            // R9 (visual audit report): the sourcing promise is the subscribe
+            // box's SECOND ROW — inside the plate, under the SUBSCRIBE row
+            // (baseline by+124), so the top band carries ONE composite voice:
+            // box (identity + promise), then the teaser card. The standalone
+            // line below the box is deleted.
             (0, theme_1.setFont)(ctx, 34, 600);
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.62);
             ctx.textAlign = 'left';
-            const srcY = by + bh + 40;
-            (0, collision_1.registerText)('endScreen:sourcing', bx + 2, srcY - 30, 420, 44);
-            ctx.fillText('every source, linked below', bx + 2, srcY);
+            const srcY = by + 124;
+            (0, collision_1.registerText)('endScreen:sourcing', bx + 92, srcY - 30, 300, 44);
+            ctx.fillText('every source, linked below', bx + 92, srcY);
             ctx.restore();
         }
     }

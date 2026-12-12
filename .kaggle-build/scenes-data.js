@@ -60,7 +60,12 @@ const GAUGE_RUN = script_data_1.SCRIPT.flatMap((ch) => ch.beats).filter((b) => b
 // (the film's own rule: furniture that cannot survive under the hero is
 // deleted, not faded — the window printed through the chart's right
 // column as ghost UI at the 485s sample).
-function bg(g, seed, gold = 0.4, plate, furniture = true) {
+// R8 (visual audit report — FURNITURE COMMIT-OR-DELETE): data rooms default
+// to NO window/shelf/desk decals — the chart IS the room ("delete on data
+// scenes"; the whisper-alpha window read as a pale sticker on the chartTwin
+// twin at the feed). Host/editorial stages keep their committed window
+// (theme.ts raises its register; scenes-host never passes furniture:false).
+function bg(g, seed, gold = 0.4, plate, furniture = false) {
     // B-TRACK (§4.2): every data scene declares the DATA LAB look — the
     // committed slate-teal plate + ivory plate ink (director resets to the
     // STUDIO look before each drawer call, so host/statement beats keep the
@@ -303,6 +308,38 @@ propData) {
         if (ampTgt && ampW > 0)
             pose = (0, stickman_1.blendPose)(pose, ampTgt, ampW);
     }
+    // C3 FIX (Track C — EVERY SIDE HOST WALKS IN): entrances faded in at
+    // 0.85 alpha — a condense, not an arrival. The host now WALKS in over
+    // 900ms on the keyed stride (the editorial host's walkIn grammar — the
+    // film's best asset): he enters one step outside his station and plants
+    // on it, plant squash and push-off stretch riding the D1 stride defaults.
+    // U3 (upgrade pack): the planted-foot entrance. walkIn keys the stride
+    // phase to EASED DISTANCE TRAVELED, so the planted foot has zero screen
+    // slide during contact — the keyed walk the editorial host already runs.
+    // (R4: hoisted ABOVE the tic scheduler so the tics can yield to the
+    // entrance — a body tic never fights the walk.)
+    const walkDir = x < g.W / 2 ? 1 : -1; // approaches from his own side
+    const walkFrom = x - walkDir * 240;
+    const wr = (0, stickman_1.walkIn)(g.beatT, walkFrom, x, 900, undefined, scale, seed);
+    const walking = wr.walking && !sitAt;
+    const enterX = walking ? wr.x : x;
+    const walkPhase = walking ? wr.phase : undefined;
+    // R4 (visual audit report — HOLD-LIFE BODY EVENTS): one deterministic
+    // body tic every ~6s of scene time — glasses-push, scarf-grab, or a
+    // step-point emphasis — picked by (sentenceId, index) so a hold never
+    // repeats the same tic and the clock stays scrub-safe. This is the
+    // audit's parked-hold fix: NEW information in the hold, not amplitude
+    // (the engine's own motion-contrast law). Yields to the entrance, the
+    // reaction windows, the scene's own contact verbs and the C4
+    // glasses-push (one event at a time).
+    const R4_GAP = 6000;
+    const r4Idx = Math.floor((g.sceneT ?? 0) / R4_GAP);
+    const r4Local = (g.sceneT ?? 0) - r4Idx * R4_GAP;
+    const r4Wobble = Math.sin(((r4Local - 200) / 700) * Math.PI);
+    const r4Tic = r4Idx > 0 && r4Local >= 200 && r4Local <= 900
+        && reaction <= 0.02 && !sitAt && !walking
+        ? (0, stickman_1.ticFor)(g.sentenceId, r4Idx)
+        : null;
     // C4 FIX (Track C — SIGNATURE GESTURE 1: THE GLASSES-PUSH): on every
     // third sentence (deterministic from the sentence id) at the sentence's
     // 1.1-1.3s mark, the near hand solves to the bridge — one fingertip,
@@ -310,9 +347,12 @@ propData) {
     const glassesPush = Math.floor((0, easing_1.hashStr)(String(g.sentenceId ?? 'x')) * 3) === 0
         && (g.sentenceT ?? 9e9) >= 1100 && (g.sentenceT ?? 9e9) <= 1300
         && reaction <= 0.02 && !sitAt;
+    const r4Contact = r4Tic === 'glasses'
+        ? { x: x + (dir === 'right' ? -14 : 14) * scale, y: groundY - scale_law_1.STICK_BASE_HEIGHT * scale * 0.855, hand: 'palm' }
+        : null;
     const contact2 = glassesPush
         ? { x: x + (dir === 'right' ? -14 : 14) * scale, y: groundY - scale_law_1.STICK_BASE_HEIGHT * scale * 0.855, hand: 'palm' }
-        : contact;
+        : (r4Contact ?? contact);
     // BLUEPRINT Phase 2 (judge round-2 calibration): the reaction beat holds
     // the mouth OPEN in a gasp (talk 0.88 drives the round-O shape, and the
     // jaw2x multiplier doubles it) — a paused/closed mouth on a shock face
@@ -371,12 +411,15 @@ propData) {
     // U3 (upgrade pack): the planted-foot entrance. walkIn keys the stride
     // phase to EASED DISTANCE TRAVELED, so the planted foot has zero screen
     // slide during contact — the keyed walk the editorial host already runs.
-    const walkDir = x < g.W / 2 ? 1 : -1; // approaches from his own side
-    const walkFrom = x - walkDir * 240;
-    const wr = (0, stickman_1.walkIn)(g.beatT, walkFrom, x, 900, undefined, scale, seed);
-    const walking = wr.walking && !sitAt;
-    const enterX = walking ? wr.x : x;
-    const walkPhase = walking ? wr.phase : undefined;
+    // R4: the arm tic — scarf-grab (near arm to the knot + a settle lean)
+    // or the step-point emphasis (arm out, head leads). Body events, not
+    // camera noise; suppressed while walking (the stride owns the body).
+    if (r4Tic === 'scarf' || r4Tic === 'step') {
+        const wob = r4Wobble;
+        pose = r4Tic === 'scarf'
+            ? { ...pose, rAL: (pose.rAL ?? 0) + 26 * wob, rAU: (pose.rAU ?? 0) + 8 * wob, lean: (pose.lean ?? 0) + 2 * wob }
+            : { ...pose, rAU: (pose.rAU ?? 0) + 34 * wob, rAL: (pose.rAL ?? 0) - 30 * wob, headTilt: (pose.headTilt ?? 0) + 5 * wob };
+    }
     (0, stickman_v2_1.drawStickmanV2)(g.ctx, enterX, groundY2, scale, g.t, {
         // P2-4 (audit Table 4 — depth with intent): the side hosts now
         // ENTER WITH THE WHIP — alpha ramps from t=160 (was 500), so the
@@ -388,7 +431,8 @@ propData) {
         // BEAT time (the count restarts per beat; the host arrives with it —
         // a 12s-cap re-split group no longer replays the fade mid-count) and
         // commits to the 0.85 floor / 180ms ramp: arrive, don't condense.
-        pose: walking ? wr.pose : pose, alpha: walking ? 0.55 + 0.45 * (0, easing_1.clamp01)(g.beatT / 300) : 0.85 + 0.15 * (0, easing_1.clamp01)((g.beatT - 20) / 180), look: dir === 'right' ? 0.5 : -0.5, talk, smear,
+        pose: walking ? wr.pose : pose, alpha: walking ? 0.85 + 0.15 * (0, easing_1.clamp01)(g.beatT / 300) : 0.85 + 0.15 * (0, easing_1.clamp01)((g.beatT - 20) / 180), // R4/F-11: the walk-in starts COMMITTED — no ghost host
+        look: dir === 'right' ? 0.5 : -0.5, talk, smear,
         // PHASE 3: the drawn three-speedline arm smear — same two-tier
         // accent envelope (accentPulse, content-word strikes, reaction-
         // paused): the audit's restored smear rides the film's real strikes.
@@ -677,7 +721,16 @@ function chartJourneyScene(g) {
     // rendered composition 0 — verified on the 4s sweep: five identical
     // plates). The key is now (chapterIdx + beatIdx) % 3 — consecutive beats
     // cycle A/B/C deterministically, scrub-safe.
-    const compJ = (g.chapterIdx + (g.beatIdx ?? 0)) % 3;
+    // R5 (visual audit report — ANCHOR DE-MONOTONY): the composition
+    // rotation keeps the certified (chapterIdx + beatIdx) % 3 key — the
+    // guard arbitration showed the strict beat-index cycle re-staged the
+    // ch4 wall onto guard-uncertified park/label pairs (44px host-vs-
+    // bandLabel hits at 288-316s). The de-monotony that PASSES the guard
+    // is the grammar change below (c4-cb to the trio strip), which breaks
+    // the ch4 chartJourney pattern run; the anchor-class run is a timeline
+    // arithmetic the scene files cannot fix without new character-led
+    // beats (reported as unresolved in the audit follow-up).
+    const compJ = s.pinComp ?? (g.chapterIdx + (g.beatIdx ?? 0)) % 3;
     const chartX = 330;
     // A1/U-02: composition B drops the plot onto the desk (compJ === 1) — a
     // genuinely different framing, not a 30px band: chart lower + slightly
@@ -1844,8 +1897,13 @@ function dotGridScene(g) {
             const cw = (W - 800) / 25; // fix 6.1: matches the narrowed field
             const rowH = gridH / Math.ceil((s.total || 500) / 25);
             const bx = 190 - 14;
-            const by = gridY - 12;
-            const bw = 10 * cw + 28;
+            // F-08 (visual audit report): the band DROPS 16px clear of the scene
+            // title's underline (it fused with the title furniture at by =
+            // gridY-12) and its right edge extends one full pitch past the tenth
+            // dot column — the band reads as a counted bracket, not a sticker
+            // that stops mid-air on the last ring.
+            const by = gridY + 4;
+            const bw = 11 * cw + 16;
             const bh = rowH + 24;
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.gold, 0.10);
             (0, theme_1.roundRect)(ctx, bx, by, bw, bh, 16);
@@ -3008,7 +3066,7 @@ function gasPumpScene(g) {
         // fade in (the audit sketch's "each figure walks 15% along its road on
         // the beat's second sentence", taken literally: no static waiting pose,
         // no blob beside the leaning host). Owner: emerges on the up-road at
-        // x 700 and climbs to 610 — the road's own terminus AT the higher-income
+        // x 700 and climbs to 602 — the road's own terminus AT the higher-income
         // card's bottom-right corner (594, 511): the road literally ENDS at the
         // card and the walker arrives on its end (his dome band 591-629 grazes
         // the card's edge by 3px — beside, not inside). Worker: emerges on the
@@ -3053,7 +3111,30 @@ function gasPumpScene(g) {
         // The 'prof' variant (ink torso, rolled sleeves, no vest) makes him a
         // DIFFERENT person from the gold-vest host; the lower-income walker
         // keeps his worker cap. Three silhouettes on one stage, no clones.
-        walker(700, 610, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'prof', hostBody: false }, 41, false);
+        walker(700, 602, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'prof', hostBody: false }, 41, false);
+        // F-09 (visual audit report): the '-7%' shock plate — anchored on the
+        // pump's left flank BELOW the operating handle (y 585+): below the
+        // screen bezel (bottom ≈442) and the handle (545), so the glass and
+        // its sparkline stay readable; the number still rides the machine.
+        {
+            const mp = (0, easing_1.clamp01)((t - 4600) / 600);
+            if (mp > 0) {
+                ctx.save();
+                ctx.globalAlpha = mp;
+                (0, collision_1.registerRect)('gasPump:shockPlate', 880, 588, 176, 64);
+                (0, theme_1.card)(ctx, 880, 588, 176, 64, { r: 16 });
+                (0, theme_1.setFont)(ctx, 34, 700);
+                ctx.fillStyle = theme_1.PALETTE.down;
+                ctx.textAlign = 'left';
+                ctx.fillText('-7%', 900, 626);
+                // F-20 (visual audit report): sub-floor requests are gone — the
+                // glance rides the LABEL floor and the plate widens to hold it.
+                (0, theme_1.setFont)(ctx, theme_1.LABEL_FLOOR, 600);
+                ctx.fillStyle = theme_1.PALETTE.inkSoft;
+                ctx.fillText('driving', 900 + ctx.measureText('-7%').width + 14, 626);
+                ctx.restore();
+            }
+        }
         walker(1040, 1140, 4400, 1300, dnPts, { pose: arriveW, look: 0.4, scarf: false, variant: 'worker', hostBody: false }, 42, true);
     }
     // four coins used to float around the pump head — the panels read them
@@ -3215,10 +3296,11 @@ function gasPumpScene(g) {
             pose,
             alpha: 0.85 + 0.15 * (0, easing_1.clamp01)((g.sceneT - 900) / 180),
             look: 0.6, scarf: true, talk, hostBody: true, satchel: (0, scene_props_1.resolveProp)(g.beat.scene.type, 'satchel', true),
-            // S1 (upgrade pack): the host leaning on the pump carries the price
-            // shock in his hand — the number rides the figure, not the frame.
-            prop: 'holdCard',
-            holdCardData: { value: '-7%', label: 'driving' },
+            // F-09 (visual audit report): the hand-held '-7%' card is RETIRED
+            // from the hand — it floated ON the pump's screen zone and plated
+            // the sparkline. It re-anchors as a flank plate below the operating
+            // handle (drawn by the scene, on the pump's own body): the number
+            // still rides the machine, the glass stays readable.
             // The host rides the PUMP's own plane (parallax off — he LEANS on
             // the machine; the ch4 truck moves pump and presenter as ONE
             // transform, so the resting palm never drifts off the flank).
@@ -4697,9 +4779,12 @@ function ownerWorkerScene(g) {
         // PHASE-6 (report Table 2 receipt 6): the title centered on the FIGURE
         // (x+240) — the owner's climb-pose raised hand plated the title's last
         // word (PROFITS). The titles shift one step left within each half.
-        ctx.fillText(pnl.title.toUpperCase(), x + 240, H * 0.17);
+        // R9 (visual audit report): the family labels drop from H*0.17 to
+        // H*0.20 — the raised baselines rode the fixed watermark band at
+        // every camera state; 0.20H keeps them under it with margin.
+        ctx.fillText(pnl.title.toUpperCase(), x + 240, H * 0.20);
         ctx.fillStyle = tone.main;
-        (0, theme_1.roundRect)(ctx, x + 240 - 60, H * 0.17 + 14, 120, 5, 2.5);
+        (0, theme_1.roundRect)(ctx, x + 240 - 60, H * 0.20 + 14, 120, 5, 2.5);
         ctx.fill();
         // mini stickman: shareholder on the rise / worker on the flat run —
         // BOTH feet on the ONE shared terrain (terrainY above), 27px+ of
@@ -5038,7 +5123,13 @@ function fundSplitScene(g) {
     // 430px card's right edge into the split arrows (the vision panel read it
     // as a chevron cutting the card). It now wraps to two measured lines that
     // fit bw-72, and the card grew to hold them without violating the floor.
-    const bh = 150;
+    // R2 (visual audit report): bh 150 -> 352 — the two folded stat rows
+    // (42% / <1.5%) live INSIDE the box: value (44px) + a TWO-line glance
+    // (34px floor, measured wrap — the house never-truncate law) each,
+    // arriving on the chips' own cascade clock (2600ms + i*700). Pure
+    // function of (t, i) — scrub-safe. The card's own registration covers
+    // the rows (they never leave the plate).
+    const bh = 352;
     const ap = (0, easing_1.clamp01)(t / 700);
     ctx.save();
     ctx.globalAlpha = ap;
@@ -5053,6 +5144,28 @@ function fundSplitScene(g) {
     // can no longer reach the split arrows' zone at x>=623.
     const subLines = (0, charts_1.wrapText)(ctx, '500 companies · feels diversified', bw - 72, theme_1.TYPE_FLOOR, 600).slice(0, 2);
     subLines.forEach((ln, j) => ctx.fillText(ln, bx + 36, by + 92 + j * 34));
+    const stats = s.stats || [];
+    stats.slice(0, 2).forEach((st, i) => {
+        const rowP = (0, easing_1.clamp01)((t - 2600 - i * 700) / 800);
+        if (rowP <= 0)
+            return;
+        const c = (0, theme_1.TONE)(st.tone || 'default');
+        const valY = by + 168 + i * 116;
+        ctx.save();
+        ctx.globalAlpha = rowP;
+        (0, theme_1.setFont)(ctx, 44, 700);
+        ctx.fillStyle = c.main;
+        ctx.fillText(String(st.big), bx + 32, valY);
+        // the glance wraps to its full two lines UNDER the value — measured,
+        // never sliced (the D-3 law: the old slice(0,1) shipped 'of the 2025'
+        // with 'return' dropped).
+        (0, theme_1.setFont)(ctx, theme_1.TYPE_FLOOR, 600);
+        ctx.fillStyle = theme_1.PALETTE.inkSoft;
+        const glance = String(st.label ?? '').split(' · ')[0];
+        const gl = (0, charts_1.wrapText)(ctx, glance, bw - 64, theme_1.TYPE_FLOOR, 600).slice(0, 2);
+        gl.forEach((ln, li) => ctx.fillText(ln, bx + 32, valY + 38 + li * 34));
+        ctx.restore();
+    });
     ctx.restore();
     // split arrows — AUDIT-ROUND-2 (fix 2): shortened to point INTO the
     // now-huge gold bars (the divergence graphic owns the frame)
@@ -5294,67 +5407,9 @@ function fundSplitScene(g) {
             ctx.restore();
         }
     }
-    // stats
-    // AUDIT-ROUND-2 (fix 2 + fix 3): the stat cards demote to compact chips —
-    // the graphic owns the frame. Labels shortened to glance lines (the VO
-    // carries the full sentences: "roughly 42% of the index's 2025 return…
-    // under 1.5% of its names").
-    const stats = s.stats || [];
-    stats.forEach((st, i) => {
-        const sp2 = (0, easing_1.clamp01)((t - 2600 - i * 700) / 800);
-        if (sp2 <= 0)
-            return;
-        ctx.save();
-        ctx.globalAlpha = sp2;
-        // PHASE-0 (report §6, Fix 2 — KILL THE EMPTY BANDS, fundSplit 24%):
-        // the stat chips rode 0.40H+128px pitch under the fund box while the
-        // whole 0.62-0.86H band sat empty (the phone gate's worst flag). The
-        // chips now cascade from 0.56H at 150px pitch — they fill the band
-        // under the 7-vs-493 graphic instead of stacking beside the box.
-        // PLAYBOOK D3 follow-up (round 2): the cascade rode 0.545H+138px —
-        // stat1's bottom (830) still sat deep inside the 2-row pill band.
-        // The chips move UP beside the graphic's lower half (0.44H, pitch
-        // 96): stat2's bottom lands at 740, clear of the pill envelope by
-        // 36px at every certified camera state.
-        // FIX 3 (empty-band payload — the phone gate measured a 24% empty band
-        // at rows 666-888: the graphic is top-heavy and the chips ended at
-        // 675). The chips cascade 0.44H+96 -> 0.50H+120: chip 1 bottoms at 764,
-        // clear of the worst-case 2-row pill envelope (776) by 12px (the chips
-        // are registered — the guard asserts it), and the band's left half
-        // carries content down to 764.
-        // B12 FIX (the 40px caption-clearance law): chip 2's bottom sat at 764 —
-        // 4px into the new 760 clearance floor (the guard's captionClearance
-        // assert convicted it at 12-14px under camera). The cascade raises 16px.
-        // M-camera arbitration: another 8px up — the raised M2 drift consumed
-        // the old 12px margin (0-1px grazes at the worst sampled camera).
-        const y = H * 0.5 - 42 + i * 120; // U6: chip 1 clears the instrument's floor line (614) by 16px
-        const c = (0, theme_1.TONE)(st.tone || 'default');
-        (0, collision_1.registerRect)(`fundSplit:stat${i}`, W * 0.09, y, 420, 104);
-        (0, theme_1.card)(ctx, W * 0.09, y, 420, 104, { r: 24, settle: { t, landT: (i + 1) * 950 } }); // D2 settle
-        (0, theme_1.setFont)(ctx, 58, 700);
-        ctx.fillStyle = c.main;
-        ctx.textAlign = 'left';
-        ctx.fillText(st.big, W * 0.09 + 32, y + 68);
-        const bigW = ctx.measureText(st.big).width;
-        // the glance label — up to TWO stacked lines, LABEL_FLOOR, measured to
-        // fit the chip. D-3 (100-judge dossier): the old slice(0,1) truncated
-        // the glance mid-phrase on the second chip ("<1.5%  of the" — verified
-        // on frame 15-fundSplit). The wrap now draws its first two lines inside
-        // the 104px chip (baselines y+50/y+80, descenders ≈88 < 104) and the
-        // script glance strings are sized to wrap cleanly.
-        (0, theme_1.setFont)(ctx, 34, 600);
-        ctx.fillStyle = theme_1.PALETTE.inkSoft;
-        const glance = String(st.label ?? '').split(' · ')[0];
-        const maxLW = W * 0.09 + 420 - 24 - (W * 0.09 + 32 + bigW + 22);
-        if (maxLW > 140) {
-            const gl = (0, charts_1.wrapText)(ctx, glance, maxLW, 34, 600).slice(0, 2);
-            const baseY = gl.length > 1 ? y + 50 : y + 60;
-            gl.forEach((ln, li) => {
-                ctx.fillText(ln, W * 0.09 + 32 + bigW + 22, baseY + li * 30);
-            });
-        }
-        ctx.restore();
-    });
+    // R2 (visual audit report): the standalone stat chips are GONE — their
+    // numbers fold into the fund box as two sub-lines (one surface, four text
+    // systems total). The VO carries the full sentences, as before.
     // callback chip
     const cb = s.callbackChip;
     if (cb) {
@@ -5397,7 +5452,7 @@ function fundSplitScene(g) {
             // rides the data it annotates, one pillar column behind its plate,
             // clear of the stat chips (end x 593), the caption pill and the
             // presenter.
-            const chy = 610;
+            const chy = 642; // R2 arbitration: the taller fund box (bottom 611) — the chip keeps its clear band below it
             // U6 round 2 (sweep + reviewer): the host's satchel/hip register
             // reaches x~1300 at 1420 — the 1040 center grazed it. The shortened
             // callback text centers at 930: clear of chip2 (ends 593), the
@@ -5459,7 +5514,11 @@ function fundSplitScene(g) {
     undefined, undefined, undefined, { x: 1350, y: 438, hand: 'palm', bend: 1 }, 'left', 
     // S1 (upgrade pack): the host braces the 493-wall WITH the beat's own
     // number in his other hand — "42% of the 2025 return" rides the figure.
-    undefined, 'holdCard', { value: '42%', label: 'of the 2025 return' }); // P2-4: parallax=false — he stands INSIDE the data (the wall's plane)
+    undefined); // P2-4: parallax=false — he stands INSIDE the data (the wall's plane)
+    // R2 (visual audit report) + F-19: the hand-held '42%' mini card is GONE —
+    // it duplicated the folded stat row in the fund box and its draw bypassed
+    // the prop ledger (the harness's PROP-LEDGER GATE conviction). The brace
+    // contact verb carries the beat alone.
 }
 // ── oddsSpread scene ─────────────────────────────────────────────────────────
 function oddsSpreadScene(g) {

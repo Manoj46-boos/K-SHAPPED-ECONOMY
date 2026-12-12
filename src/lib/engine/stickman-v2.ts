@@ -876,6 +876,12 @@ function handGlyphCore(
   grip = 1
 ): void {
   const a = forearmAngle * D2R;
+  // R3 (visual audit report — FEED-PROOF HANDS): below rig 1.5 the ivory
+  // fill + 2.4px contour dissolved into the head/room tones at the 320px
+  // gate — the contact verbs lost their actor's hands. The feed register
+  // fills the palm in the limb's own committed ink; hero rigs keep the
+  // ivory+contour language unchanged.
+  const handFill = rigScale < 1.5 ? col : PALETTE.white;
   // FP0 (Verdict P0 — SCREEN-SPACE HAND FLOORS): hands were sized in fixed
   // local units, so at side-host rigs the palm was ~11px and the index tip
   // dissolved to a nub — the film's entire contact vocabulary was invisible
@@ -1000,7 +1006,7 @@ function handGlyphCore(
     // own ivory with an ink contour — the knuckle breaks and thumb lobe now
     // read as NOTCHES in a drawn hand, not lumps in a mass; the contact
     // fingertips stay ink so the touch lands ON the data.
-    ctx.fillStyle = PALETTE.white;
+    ctx.fillStyle = handFill;
     ctx.fill();
     ctx.strokeStyle = col;
     ctx.lineWidth = Math.max(2.4, s * 0.16);
@@ -1091,7 +1097,7 @@ function handGlyphCore(
     // own ivory with an ink contour — the knuckle breaks and thumb lobe now
     // read as NOTCHES in a drawn hand, not lumps in a mass; the contact
     // fingertips stay ink so the touch lands ON the data.
-    ctx.fillStyle = PALETTE.white;
+    ctx.fillStyle = handFill;
     ctx.fill();
     ctx.strokeStyle = col;
     ctx.lineWidth = Math.max(2.4, s * 0.16);
@@ -1138,7 +1144,7 @@ function handGlyphCore(
     ctx.rotate(fa);
     // U-02: the palm wedge fills ivory with an ink contour (see the mitten
     // note below) — one hand language at every glyph.
-    ctx.fillStyle = PALETTE.white;
+    ctx.fillStyle = handFill;
     ctx.beginPath();
     roundRect(ctx, -hs * 0.52, -hs * 0.40, hs * 1.04, hs * 0.82, hs * 0.32);
     ctx.fill();
@@ -1190,7 +1196,7 @@ function handGlyphCore(
     }
     // U-02: the open fingers fill ivory with the ink contour — separated
     // fingers with outlines read as fingers at every rig, not a fork.
-    ctx.fillStyle = PALETTE.white;
+    ctx.fillStyle = handFill;
     ctx.fill();
     ctx.strokeStyle = col;
     ctx.lineWidth = Math.max(2.2, hs * 0.12);
@@ -1220,7 +1226,7 @@ function handGlyphCore(
     ctx.translate(x + Math.sin(fa) * s * 0.08, y + Math.cos(fa) * s * 0.08);
     ctx.rotate(fa);
     // U-02: ivory fill + ink contour (one hand language — see the mitten).
-    ctx.fillStyle = PALETTE.white;
+    ctx.fillStyle = handFill;
     ctx.beginPath();
     roundRect(ctx, -s * 0.4, -s * 0.34, s * 0.62, s * 0.7, s * 0.26);
     if (rigScale >= 2.0) {
@@ -2447,6 +2453,12 @@ export function drawStickmanV2(
     // deep-V notch. Filled + 2.6px ink outline; FP0 CAST: the worker does NOT
     // wear the brand vest — the gray-ink torso is his silhouette.
     if (!prof && !worker) {
+      // R3 (visual audit report — THE FEED REGISTER): below rig 1.5 the
+      // shirt column + tie + buttons + watch fused into one dark mass at
+      // the 320px gate (seven identity items). The feed register keeps the
+      // brand essentials — gold vest fronts, glasses, scarf, crest — and
+      // skips the center-column clutter; hero rigs keep the full sheet.
+      const feedRig = scale < 1.5;
       // U8 (Visual Audit upgrade plan — THE TAILORED CHARACTER SHEET): the
       // single vest slab + deep-V notch is replaced with real tailoring —
       // an ivory shirt column, an ink tie (knot + blade), and TWO gold vest
@@ -2455,6 +2467,7 @@ export function drawStickmanV2(
       // C4 (SIGNATURE ITEMS): the K pin and the chest monogram are RETIRED —
       // the vest is the brand, and five stacked accessories fused at feed
       // scale. Glasses + crest + scarf stay; the watch (U8) rides the wrist.
+      if (!feedRig) {
       // SHIRT: ivory center column behind the tie
       ctx.fillStyle = OUTFIT.tee;
       ctx.beginPath();
@@ -2485,6 +2498,7 @@ export function drawStickmanV2(
       ctx.lineTo(lX(0.875, wS * 0.15), lY(0.875, wS * 0.15));
       ctx.closePath();
       ctx.fill();
+      } // !feedRig — shirt + tie are hero-register details (R3)
       // VEST PANELS: two gold fronts, lapel break at the top, the opening
       // widening toward the hem so shirt + tie keep the center column
       for (const sgn of [1, -1] as const) {
@@ -2505,12 +2519,15 @@ export function drawStickmanV2(
         ctx.lineWidth = 2.4;
         ctx.stroke();
       }
-      // BUTTONS: two deep-gold dots ON the right vest front (the overlap edge)
-      ctx.fillStyle = '#8F6E12';
-      for (const bh of [0.54, 0.38]) {
-        ctx.beginPath();
-        ctx.ellipse(rX(bh, wW * 0.44), rY(bh, wW * 0.44), 2.3, 2.3, 0, 0, Math.PI * 2);
-        ctx.fill();
+      // BUTTONS: two deep-gold dots ON the right vest front (the overlap
+      // edge) — hero rigs only (they fuse into the vest mass at feed rigs)
+      if (!feedRig) {
+        ctx.fillStyle = '#8F6E12';
+        for (const bh of [0.54, 0.38]) {
+          ctx.beginPath();
+          ctx.ellipse(rX(bh, wW * 0.44), rY(bh, wW * 0.44), 2.3, 2.3, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       // the vest hem — the hem line the capsule already draws below covers
       // the garment bottom; nothing else needed here.
@@ -3000,7 +3017,7 @@ export function drawStickmanV2(
   // near wrist — the one accessory the tailored sheet adds back (a detail
   // that reads as a person who checks time, not a costume). Sized in rig
   // units, drawn BEFORE the hand glyph so the palm overlaps the strap.
-  {
+  if (scale >= 1.5) { // R3: the watch is a hero-register detail — a wrist blob at feed rigs
     const wa = pose.rAL * D2R;
     const wx = hand.ex - Math.sin(wa) * 9, wy = hand.ey - Math.cos(wa) * 9;
     const wR = 6.4;
@@ -3954,7 +3971,10 @@ export function drawStickmanV2(
     // check reads the two faces as different characters. The wire floor
     // returns to 3.4px (the brows still own the upper band; the rim is
     // the brand's second voice).
-    ctx.lineWidth = Math.max(1.0, featureFloor(3.4));
+    // R3 (visual audit report): the wire floor rises 3.4 -> 5.0 screen px —
+    // the glasses are THE signature feature and must read at the 320px gate
+    // (the Becker silhouette test).
+    ctx.lineWidth = Math.max(1.0, featureFloor(5.0));
     ctx.lineCap = 'round';
     const gR = lensR;
     ctx.beginPath();

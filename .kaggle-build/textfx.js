@@ -6,6 +6,7 @@ exports.drawWatermark = drawWatermark;
 exports.drawChapterLabel = drawChapterLabel;
 exports.drawProgressBar = drawProgressBar;
 const effects_1 = require("./effects");
+const charts_1 = require("./charts"); // R7: the chapter promise wraps to two lines
 /**
  * On-screen text system: karaoke captions synced to word timings,
  * chapter transition cards, corner watermark, thin gold progress bar.
@@ -331,8 +332,11 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
 /** Chapter card — the 0.9s premium transition between sections. */
 function drawChapterCard(ctx, W, H, t, dur, index, title, progress, // overall video progress 0..1
 totalChapters = 10, // v2 (PATCH 8): dots match the real chapter count
-tone = 'up' // P1-2: the incoming chapter's room
-) {
+tone = 'up', // P1-2: the incoming chapter's room
+// R7 (visual audit report): the chapter's promise line — its first
+// spoken sentence — drawn under the title (the divider states what it
+// delivers; nine swipe windows become re-hooks).
+promise = '') {
     const p = (0, easing_1.clamp01)(t / Math.min(dur, 500));
     const out = (0, easing_1.clamp01)((t - (dur - 380)) / 380);
     const a = Math.min(1, p * 1.4) * (1 - (0, easing_1.easeInOutSine)(out));
@@ -376,7 +380,10 @@ tone = 'up' // P1-2: the incoming chapter's room
     // with goldNumeral — one register DEEPER than goldDisplay, the strongest
     // gold in the frame per the audit's prescription — at 0.88 effective
     // alpha, still behind every element (z-order unchanged).
-    ctx.globalAlpha = a * 0.88 * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(t / 400));
+    // R7 (visual audit report): the ghost numeral calms 0.88 -> 0.5 — the
+    // card's two gold masses (numeral + K watermark) stacked into mud with
+    // the serif; the title owns the frame again.
+    ctx.globalAlpha = a * 0.5 * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(t / 400));
     // V3b FIX (bench-caught): the numeral was a fixed 460px — the studio's
     // 720p path threw the B6 assert (capTop went negative at H<1040). The
     // numeral scales with H; at 1080 the size is identical (460).
@@ -431,7 +438,7 @@ tone = 'up' // P1-2: the incoming chapter's room
     // the card. It now draws at a true watermark register (0.22) and one step
     // smaller so the numeral + title own the frame.
     ctx.save();
-    ctx.globalAlpha *= 0.22;
+    ctx.globalAlpha *= 0.12; // R7: the second gold mass calms (see numeral note)
     (0, effects_1.drawK3D)(ctx, W * 0.72, H * 0.40, 520, 0.4, t, false);
     ctx.restore();
     // PHONE-GATE (the 27% empty band, frame 20): the card's BOTTOM zone
@@ -555,6 +562,28 @@ tone = 'up' // P1-2: the incoming chapter's room
         ctx.fillText(ln, W / 2, ty);
         (0, collision_1.registerText)(`chapterCard:title${i}`, W / 2 - ctx.measureText(ln).width / 2, ty - titleSize, ctx.measureText(ln).width + 8, Math.ceil(titleSize * 1.3));
     });
+    // R7: the chapter promise — the chapter's first spoken sentence, two
+    // wrapped lines at the read floor, arriving with the title's own ease.
+    // Sits in the band between the title and the rail (0.565-0.65H).
+    if (promise) {
+        const pp = (0, easing_1.easeOutCubic)((0, easing_1.clamp01)((t - 500) / 500));
+        ctx.save();
+        ctx.globalAlpha = a * pp;
+        (0, theme_1.setFont)(ctx, 34, 600);
+        ctx.fillStyle = theme_1.PALETTE.inkSoft;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        // R7 arbitration: the wrap width clears the CH signpost plate (right
+        // edge ~420 design) — at the full W-560 width a long promise's left end
+        // slid UNDER the signpost's arrow (rendered evidence, ch03 card).
+        const plines = (0, charts_1.wrapText)(ctx, promise, W - 900, 34, 600).slice(0, 2);
+        plines.forEach((ln, i) => {
+            const py = H * (0.615 + i * 0.042);
+            ctx.fillText(ln, W / 2, py);
+            (0, collision_1.registerText)('chapterCard:promise' + i, W / 2 - ctx.measureText(ln).width / 2, py - 34, ctx.measureText(ln).width + 8, 44);
+        });
+        ctx.restore();
+    }
     // progress dots — v4 (audit P1-5): the active chapter dot is enlarged
     // and ringed so the row reads as navigation, not decoration
     // v10 (panel TYPE-5): dots became a RAIL — bigger dots (9px), a hairline

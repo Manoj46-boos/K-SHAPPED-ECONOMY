@@ -431,19 +431,15 @@ export const SCRIPT: ChapterSpec[] = [
         vo:
           'The Conference Board\u2019s Consumer Confidence Index — a completely separate survey, run by a completely separate organization — has traced a similar arc: a multi-year low this spring, a small tick up since.',
         pauseAfter: 500,
-        scene: P('chartJourney', 'c4-cb', {
-          title: 'The Conference Board · Consumer Confidence',
-          source: 'The Conference Board',
-          yFormat: 'index',
-          points: [
-            [0, 104], [2, 101], [4, 97], [6, 93], [8, 90.5], [10, 89],
-            [11, 88.2], [12, 88.9], [13, 90.4], [14, 91.6], [15, 92.3],
-          ],
-          annotations: [
-            { at: 11, label: 'multi-year low · spring', tone: 'down', dy: 42 },
-            { at: 15, label: 'a small tick up', tone: 'up', dy: -44 },
-          ],
-          chips: ['a completely separate survey', 'a completely separate organization'],
+        // R5 (visual audit report — ANCHOR DE-MONOTONY): the third survey
+        // beat converts from a THIRD consecutive chartJourney to the trio
+        // mini-panel strip ("statement or terrain grammar" — the report's
+        // own re-stage list): the sentiment chapter's wall of journeys
+        // stops reading as one scene repeated. The VO is untouched; the
+        // Conference Board's shape rides the trio's motto/sub registers.
+        scene: P('trioConverge', 'c4-cb', {
+          motto: 'a small tick up — still historically weak',
+          sub: 'The Conference Board · a completely separate survey, the same shape',
         }),
       },
       {

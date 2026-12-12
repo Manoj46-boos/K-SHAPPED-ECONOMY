@@ -135,11 +135,17 @@ function buildTimeline(manifest, fps) {
         });
     });
     // chapter ranges
+    // R7 (visual audit report — THE DIVIDER PAYLOAD): each chapter carries
+    // its PROMISE — the chapter's first spoken sentence — so the divider can
+    // state what the chapter delivers instead of only naming it (the audit's
+    // swipe-window fix: nine dead dividers become nine re-hooks).
     const chapters = script_data_1.SCRIPT.map((c, ci) => {
         const first = beats.find((b) => b.chapter === ci);
         const lastBeats = beats.filter((b) => b.chapter === ci);
         const last = lastBeats[lastBeats.length - 1];
-        return { index: ci, title: c.title, startMs: first.startMs, endMs: last.endMs };
+        const firstSentence = (0, easing_1.splitSentences)(c.beats[0]?.vo ?? '')
+            .map((s) => s.trim()).filter(Boolean)[0] ?? '';
+        return { index: ci, title: c.title, promise: firstSentence, startMs: first.startMs, endMs: last.endMs };
     });
     const durationMs = Math.ceil(now + 400); // breathing room
     // ── v2 (PATCH 8): export hard-cut + data-moment times for the mixer ──
