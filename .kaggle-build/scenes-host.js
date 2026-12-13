@@ -36,6 +36,7 @@ const collision_2 = require("./collision");
 const scale_law_1 = require("./scale-law");
 // PHASE 3 COMPOSITION: the data-beat hero registration (Fix 1).
 const composition_1 = require("./composition");
+const script_data_1 = require("./script-data"); // F-S2c: the market panel's one source of truth
 // BLUEPRINT Phase 1 (report Table 7 — "the plant must LAND"): the contact
 // strike pulse that drives the squash-on-landing transform. Fires at each
 // footfall (φ≈0.5 left, φ≈0.97 right — the walk's own contact phases),
@@ -1113,32 +1114,43 @@ function hostSceneV2(g) {
         // MARKETS / MAIN STREET labels). Tips now stop at 55% of card width —
         // clear of the right-aligned labels by construction.
         const tipX = fx0 + fw * 0.55;
+        // AUDIT-F22/U-08 (THE MOTIF SPEAKS THE BEAT'S OWN DATA): the K-fig
+        // panel drew the SAME two slopes on every host beat — five identical
+        // plates trained skip. The arrows now key to the beat's own numbers
+        // (`kfig: { up, down, upTag, downTag }` in the beat props, all values
+        // already established on screen): tip offsets 12+v px, tags at the
+        // tips. Same motif, five different diagrams.
+        const kfigP = (g.s.kfig ?? {});
+        const ampUp = Math.min(60, 12 + (kfigP.up ?? 22));
+        const ampDn = Math.min(60, 12 + (kfigP.down ?? 22));
+        const tipUpY = jy - ampUp;
+        const tipDnY = jy + ampDn;
         // the market line — the formation's up-arm color, rising off the junction
         ctx.strokeStyle = theme_1.PALETTE.upVivid;
         ctx.lineWidth = 7;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(jx, jy);
-        ctx.lineTo(tipX, fy0 + 30);
+        ctx.lineTo(tipX, tipUpY);
         ctx.stroke();
         ctx.fillStyle = theme_1.PALETTE.upVivid;
         ctx.beginPath();
-        ctx.moveTo(tipX + 18, fy0 + 26);
-        ctx.lineTo(tipX - 8, fy0 + 22);
-        ctx.lineTo(tipX - 2, fy0 + 42);
+        ctx.moveTo(tipX + 18, tipUpY - 4);
+        ctx.lineTo(tipX - 8, tipUpY - 8);
+        ctx.lineTo(tipX - 2, tipUpY + 12);
         ctx.closePath();
         ctx.fill();
         // the main-street line — the formation's down-arm color, falling
         ctx.strokeStyle = theme_1.PALETTE.downVivid;
         ctx.beginPath();
         ctx.moveTo(jx, jy);
-        ctx.lineTo(tipX, fy0 + fh - 30);
+        ctx.lineTo(tipX, tipDnY);
         ctx.stroke();
         ctx.fillStyle = theme_1.PALETTE.downVivid;
         ctx.beginPath();
-        ctx.moveTo(tipX + 18, fy0 + fh - 26);
-        ctx.lineTo(tipX - 8, fy0 + fh - 22);
-        ctx.lineTo(tipX - 2, fy0 + fh - 42);
+        ctx.moveTo(tipX + 18, tipDnY + 4);
+        ctx.lineTo(tipX - 8, tipDnY + 8);
+        ctx.lineTo(tipX - 2, tipDnY - 12);
         ctx.closePath();
         ctx.fill();
         // the junction — where the two paths split
@@ -1146,6 +1158,14 @@ function hostSceneV2(g) {
         ctx.beginPath();
         ctx.arc(jx, jy, 9, 0, Math.PI * 2);
         ctx.fill();
+        // the beat's own values at the tips — the panel reads as the beat's
+        // data, not a static brand mark
+        (0, theme_1.setFont)(ctx, 28, 700);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = theme_1.PALETTE.up;
+        ctx.fillText(String(kfigP.upTag ?? ''), tipX + 6, tipUpY - 12);
+        ctx.fillStyle = theme_1.PALETTE.down;
+        ctx.fillText(String(kfigP.downTag ?? ''), tipX + 6, tipDnY + 26);
         // end labels — right-aligned inside the card, beside their line ends
         (0, theme_1.setFont)(ctx, theme_1.TYPE_FLOOR, 700);
         ctx.textAlign = 'right';
@@ -1231,10 +1251,16 @@ function hostSceneV2(g) {
                 // U3 (F3): the badge's plate top rode ep[1]-46 — at a plot-top
                 // endpoint it climbed into the card's title row and overprinted
                 // "NASDAQ-100 · 12 MONTHS". The plate clamps BELOW the title row.
+                // F-S4 (audit — THE BADGE PLATED THE PLOT): clamped at fy0+58 the
+                // plate's bottom edge landed ON the rising line's band (the f82.5s
+                // frame shows the pill overprinting the stroke). The badge now sits
+                // BELOW the endpoint (the line approaches from lower-left only near
+                // the very end — the plate's x-range keeps the stroke above it),
+                // clamped to the baseline and the title row.
                 (0, theme_1.setFont)(ctx, 34, 700);
                 const bt2 = '+22% · 12 mo';
                 const bw2 = ctx.measureText(bt2).width;
-                const badgeY2 = Math.max(ep[1] - 46, fy0 + 58);
+                const badgeY2 = Math.min(Math.max(ep[1] + 16, fy0 + 58), py1 - 46);
                 ctx.fillStyle = theme_1.PALETTE.up;
                 (0, theme_1.roundRect)(ctx, ep[0] - bw2 - 34, badgeY2, bw2 + 26, 38, 19);
                 ctx.fill();
@@ -1253,6 +1279,15 @@ function hostSceneV2(g) {
         ctx.lineTo(fx0 + fw * 0.72, fy0 + fh + 26);
         ctx.stroke();
         ctx.restore();
+    }
+    // AUDIT-U-07 (the promise's payoff): the twist beat re-arms the cold-open
+    // countdown — 6.5s at the beat's head. Drawn AFTER the host draw (the
+    // walk-in plates a chip drawn first — the same layering law divergeK's
+    // chip documents: UI plating the figure is lower-third grammar, never
+    // the reverse).
+    if (g.s.twistChip) {
+        const chipT = g.s.twistChip;
+        drawTwistChip(ctx, W, t, chipT.label ?? 'THE TWIST', 300, 6500);
     }
 }
 function splitNumbersScene(g) {
@@ -1294,11 +1329,28 @@ function splitNumbersScene(g) {
     // the market panel owns its own list in every vs mode.
     const propStats = s.stats;
     const hasProps = Array.isArray(propStats) && propStats.length > 0;
+    // F-S2c (audit — THE CHANGING PANEL): the market fallback carried its own
+    // hardcoded list with +20% Nasdaq while the script's 'left' beat ships
+    // +22% — the same panel changed its number between beats of one scene.
+    // The fallback now reads the script's own market stats (the first
+    // splitNumbers 'left' beat that carries them): ONE source of truth, the
+    // panel never contradicts itself.
+    const scriptMarketStats = (() => {
+        for (const ch of script_data_1.SCRIPT) {
+            for (const b of ch.beats) {
+                if (b.scene.type === 'splitNumbers' && b.scene.mode === 'left'
+                    && Array.isArray(b.scene.stats) && b.scene.stats.length) {
+                    return b.scene.stats;
+                }
+            }
+        }
+        return null;
+    })();
     const marketStats = mode === 'left' && hasProps
         ? propStats
-        : [
+        : scriptMarketStats ?? [
             { big: '+18%', label: 'S&P 500 · past year', tone: 'up' },
-            { big: '+20%', label: 'Nasdaq · past year', tone: 'up' },
+            { big: '+22%', label: 'Nasdaq · past year', tone: 'up' },
             { big: 'RECORD', label: 'corporate profit margins', tone: 'gold' },
         ];
     // D-1: in vs modes the beat's own stats (the mood numbers) drive the
@@ -1375,6 +1427,7 @@ function splitNumbersScene(g) {
             look: -0.8,
             talk: g.speaking ? (0, stickman_v2_1.talkAt)(g.beatT, g.wordTimes) : 0,
             parallax: true,
+            variant: 'main', // U4: Main Street presents the MOOD half — the K's two sides each get their resident
         }, 27);
     }
     else if (mode === 'left' || mode === 'right') {
@@ -1445,9 +1498,15 @@ function splitNumbersScene(g) {
             talk: g.speaking ? (0, stickman_v2_1.talkAt)(g.beatT, g.wordTimes) : 0,
             parallax: true,
             // 100-JUDGE REPORT (fix D05): the contact verb — palm ON the panel edge.
+            // F-S2b (audit — THE ARM ACROSS THE FACE): the old target (py+110) sat
+            // ~110px ABOVE the shoulder line at this rig — the IK straightened the
+            // arm up and the forearm printed across the host's own face. The palm
+            // now lands at py+260 (upper-chest height, on the panel's first stat
+            // row): a below-shoulder solve, and the hand touches the number it
+            // presents (the U3 hand-on-the-number verb).
             contact: mode === 'left'
-                ? { x: lx + panelW + 16, y: py + 110, hand: 'palm' }
-                : { x: rx - 16, y: py + 110, hand: 'palm' },
+                ? { x: lx + panelW + 16, y: py + 260, hand: 'palm' }
+                : { x: rx - 16, y: py + 260, hand: 'palm' },
         }, 28);
     }
     if (mode === 'vs' || mode === 'vs-punch') {
@@ -1476,11 +1535,28 @@ function splitNumbersScene(g) {
                 const fh = H * 0.12;
                 const pitX = fw / cols;
                 const pitY = fh / rows2;
+                // F-S2a (audit — THE CHIP PLATED THE BAND): the statement chip drew
+                // ON TOP of the dot band with dots running into its plate on both
+                // sides — an accidental-looking overlap. The chip is now a DESIGNED
+                // legend inset: its rect is computed FIRST and the dots flow around
+                // it (16px pad), so the plate reads as intentional chart furniture.
+                const slotY = py + panelH + 62; // ≈ 764 (hoisted — the band needs the rect)
+                const chipText = mode === 'vs-punch' && t > 700 ? 'TWO COMPLETELY DIFFERENT STORIES.' : 'SAME COUNTRY. SAME YEAR.';
+                const chipSize = mode === 'vs-punch' && t > 700 ? 36 : 34;
+                (0, theme_1.setFont)(ctx, chipSize, 700);
+                const chipTw = ctx.measureText(chipText).width;
+                const chipH = chipSize * 1.5;
+                const chipRect = {
+                    x: W / 2 - chipTw / 2 - 40, y: slotY - chipH / 2 - 16,
+                    w: chipTw + 80, h: chipH + 32,
+                };
                 for (let i = 0; i < 500; i++) {
                     const col = i % cols;
                     const row = Math.floor(i / cols);
                     const dcx = fx + col * pitX + 6;
                     const dcy = fy + row * pitY + 6;
+                    if (dcx > chipRect.x && dcx < chipRect.x + chipRect.w && dcy > chipRect.y && dcy < chipRect.y + chipRect.h)
+                        continue;
                     // B18 FIX (VISUAL MARKET REVIEW - TEXTURE MUSH): 500 uniform
                     // dots at 0.6 alpha merged into one grey-gold field at 320px and
                     // the population read died. Each dot now carries a cream
@@ -1692,6 +1768,51 @@ function drawNumberPanel(g, x, y, w, h, kicker, stats, t, delay) {
     ctx.restore();
 }
 // ── divergeK: the signature moment — two lines become the letter K ──────────
+// ── AUDIT-F21/U-07 — THE PROMISE CHIP ────────────────────────────────────────
+// A 6.5s-lifetime countdown pill with the film's own pulse language
+// (bob / shimmer sweep / breathing halo). One addressable promise, two
+// firings: the cold open (the timestamp) and the twist beat itself (NOW).
+function drawTwistChip(ctx, W, t, txt, chipIn, life) {
+    const ap = (0, easing_1.clamp01)((t - chipIn) / 800) * (1 - (0, easing_1.clamp01)((t - chipIn - life) / 500));
+    if (typeof process !== 'undefined' && process.env.TWIST_DEBUG)
+        console.log('[twistchip]', t, ap, txt);
+    if (ap <= 0)
+        return;
+    ctx.save();
+    (0, theme_1.setFont)(ctx, 34, 600);
+    const tw = ctx.measureText(txt).width;
+    const cx = W * 0.05; // bottom-left anchor: centered, it plated the presenting host's feet at the 2.5x scale
+    const bob = Math.sin(t / 1400 * Math.PI * 2) * 3;
+    const cy = theme_1.CAPTION_ZONE_TOP - 116 + bob;
+    (0, theme_1.glowBlob)(ctx, cx + (tw + 56) / 2, cy + 27, (tw + 56) * 0.62, theme_1.PALETTE.gold, (0.08 + 0.08 * (0.5 + 0.5 * Math.sin(t / 900 * Math.PI * 2))) * ap);
+    ctx.globalAlpha = ap;
+    ctx.fillStyle = theme_1.PALETTE.goldWash;
+    (0, theme_1.roundRect)(ctx, cx, cy, tw + 56, 54, 27);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = theme_1.PALETTE.gold;
+    (0, theme_1.roundRect)(ctx, cx, cy, tw + 56, 54, 27);
+    ctx.stroke();
+    // the shimmer sweep — a soft ivory specular band crossing the pill,
+    // clipped to its rounded body, one pass every 2.2s
+    ctx.save();
+    (0, theme_1.roundRect)(ctx, cx, cy, tw + 56, 54, 27);
+    ctx.clip();
+    const sweepW = 110;
+    const phase = (t % 2200) / 2200;
+    const bandX = cx - sweepW + phase * (tw + 56 + sweepW * 2);
+    const sg = ctx.createLinearGradient(bandX, cy, bandX + sweepW, cy + 54);
+    sg.addColorStop(0, (0, theme_1.rgba)('#FFFFFF', 0));
+    sg.addColorStop(0.5, (0, theme_1.rgba)('#FFFFFF', 0.30));
+    sg.addColorStop(1, (0, theme_1.rgba)('#FFFFFF', 0));
+    ctx.fillStyle = sg;
+    ctx.fillRect(cx, cy, tw + 56, 54);
+    ctx.restore();
+    ctx.fillStyle = theme_1.PALETTE.goldDeep;
+    ctx.textAlign = 'left';
+    ctx.fillText(txt, cx + 28, cy + 35);
+    ctx.restore();
+}
 function divergeKScene(g) {
     const { ctx, W, H, s } = g;
     // REPORT-U3 (THE HOOK AT FRAME ZERO): with shockAtZero the scene's
@@ -1770,7 +1891,7 @@ function divergeKScene(g) {
         // the handoff. The brand letter stays on screen from frame one — it
         // just stops plating the words.
         ? (t < 5490
-            ? Math.max(0.30 * (0, easing_1.clamp01)(t / 300), (0.13 + 0.10 * (0, easing_1.clamp01)((t - 3200) / 1600)) * (1 - (0, easing_1.clamp01)((t - 5300) / 190))) * (t < 5040 ? 0.45 : 1)
+            ? Math.max(0.30 * (0, easing_1.clamp01)(t / 300), (0.13 + 0.10 * (0, easing_1.clamp01)((t - 3200) / 1600)) * (1 - (0, easing_1.clamp01)((t - 5300) / 190))) * (t < 5900 ? 0.45 : 1)
             : Math.max(0.30 * (1 - (0, easing_1.clamp01)((t - 6300) / 500)), 0))
         // V2 FIX (market review §2.2 — THE DEAD SECOND MINUTE): the naming
         // beat's ghost K was a 0.16 whisper gone by 900ms — the beat's first
@@ -1808,7 +1929,7 @@ function divergeKScene(g) {
     //                 below) while the host slides to the presenting spot
     // The narration's clock is untouched (no audio re-edit); the visuals now
     // promise the conflict in the first three seconds.
-    if (opening && t < 5040) {
+    if (opening && t < 6140) {
         // judge-panel calibration round: the close-up arrives DECISIVELY (260ms
         // ramp — a 420ms fade read as a "translucent ghost overlapping the
         // stats"), and once he owns the left half the numbers all but vanish
@@ -1846,8 +1967,18 @@ function divergeKScene(g) {
         const dim = Math.max(0.45, 1 - 0.88 * shIn);
         const aP = (0, easing_1.clamp01)((t - 120) / 300); // left number slams
         const bP = (0, easing_1.clamp01)((t - 480) / 300); // right number slams
-        const sh = (0, effects_1.microShake)(t, 1700); // the collision hit
-        const recoil = 44 * Math.sin((0, easing_1.clamp01)((t - 1700) / 380) * Math.PI);
+        // REPORT-U6 (audit S1a — THE PRE-FILM IMPACT): the collision hit, its
+        // 44px recoil and the impact ring were keyed to scene 1700-2300 — with
+        // shockAtZero that is film −2.0 to −1.4 s: the hook's central event
+        // (the numbers COLLIDING) never fired on screen, and the plates flashed
+        // for 0.9 s. The whole conflict now runs IN film time: plates punch in
+        // at film 0.05/0.25 s, the serif at 0.5 s, the IMPACT lands at film
+        // 0.7 s (shake + ring + recoil the viewer sees), the plates HOLD to
+        // film 2.2 s and dissolve as the tear begins (film 2.25 s). Benchmarks:
+        // the 30s-hook playbook (conflict → witness → payoff inside 8s) and the
+        // film's own B7 law applied to second 0-2.
+        const sh = (0, effects_1.microShake)(t, 4400); // the collision hit (film 0.7 s)
+        const recoil = 44 * Math.sin((0, easing_1.clamp01)((t - 4400) / 380) * Math.PI);
         // U-03/FL-05+06 (visual review — THE FIRST SECOND MOVES / NO HARD POP):
         // with shockAtZero the film's frame 0 landed at scene 3700 — the plates
         // sat PRE-COMPOSED and motionless for the first second (the burst strip
@@ -1861,10 +1992,10 @@ function divergeKScene(g) {
         // animated handoff, never a pop. Benchmarks: artiphik hook playbook
         // (visual lock 2-4s, motion at frame zero); the film's own B7 law
         // (a visible event every few seconds) applied to the first second.
-        const rA = (0, easing_1.clamp01)((t - 3700) / 300); // left plate punch-in (film 0-0.30s)
-        const rB = (0, easing_1.clamp01)((t - 3860) / 300); // right plate punch-in (film 0.16-0.46s)
-        const wR = (0, easing_1.clamp01)((t - 4000) / 280); // word block rise-in (film 0.30-0.58s)
-        const exitP = (0, easing_1.clamp01)((t - 4560) / 240); // animated overlay exit (film 0.86-1.10s)
+        const rA = (0, easing_1.clamp01)((t - 3750) / 300); // left plate punch-in (film 0.05-0.35s)
+        const rB = (0, easing_1.clamp01)((t - 3950) / 300); // right plate punch-in (film 0.25-0.55s)
+        const wR = (0, easing_1.clamp01)((t - 4200) / 280); // word block rise-in (film 0.50-0.78s)
+        const exitP = (0, easing_1.clamp01)((t - 5900) / 240); // animated overlay exit (film 2.2-2.44s, into the tear)
         const exitA = 1 - (0, easing_1.easeInOutSine)(exitP);
         const exitY = -16 * (0, easing_1.easeInOutSine)(exitP);
         ctx.save();
@@ -1920,9 +2051,10 @@ function divergeKScene(g) {
             ctx.globalAlpha = dim * exitA;
         }
         ctx.restore();
-        if (t >= 1700 && t < 2300) {
-            (0, effects_1.impactRing)(ctx, 960, H * 0.49, t, 1700, 210);
-            (0, effects_1.softBloom)(ctx, W, H, t - 1700, 200);
+        if (t >= 4400 && t < 5000) {
+            // U6: the ring fires at the VISIBLE impact (film 0.7-1.3 s)
+            (0, effects_1.impactRing)(ctx, 960, H * 0.49, t, 4400, 210);
+            (0, effects_1.softBloom)(ctx, W, H, t - 4400, 200);
         }
         // second ~2.4: the shocked close-up + the conflict line
         if (shIn > 0) {
@@ -1932,7 +2064,7 @@ function divergeKScene(g) {
             // 2650 — 250ms after the old 2400 arrival; now 1150).
             // U-03: the word block RISES IN (wR, film 0.30-0.58s) and rides the
             // overlay's animated exit — no hard pop anywhere in the hook.
-            const wP = (0, easing_1.clamp01)((t - 1150) / 240);
+            const wP = (0, easing_1.clamp01)((t - 4250) / 240); // U6: the serif slams AT film ~0.55 s, not pre-film
             if (wP > 0) {
                 ctx.save();
                 ctx.globalAlpha = wP * wR * exitA;
@@ -1968,7 +2100,7 @@ function divergeKScene(g) {
             // carries a slow chest-bounce (lean ±2.4°, pelvis ±2px on a ~1.4s
             // cycle) keyed INSIDE the hold window — the classical "breathing
             // statue" antidote; the reaction windows stay untouched.
-            if (t > 2300 && t < 4800) {
+            if (t > 2300 && t < 5900) { // U6: the bounce holds through the extended plate window
                 shk2.lean += Math.sin(((t - 2300) / 900) * Math.PI) * 2.4;
                 shk2.rootY += Math.sin(((t - 2300) / 700) * Math.PI) * 2.0;
             }
@@ -1979,7 +2111,7 @@ function divergeKScene(g) {
             // camera push/roll at 4.4-7.1s becomes support for the body beat.
             // B1 FIX: the shock's arrival strike keys to the close-up's clock
             // (2400 → 900, same move as shIn above).
-            const heroT0 = t < 4600 ? 900 : 5950;
+            const heroT0 = t < 4600 ? 3700 : 5950; // U6: strike at film 0 (was scene 900 = film −2.8)
             // P0 defect sweep (THE DECAPITATED CLOSE-UP): the shock close-up
             // staged its ground at 0.605 — at the 2.65 rig the figure's CROWN
             // sat at design y≈14, and the exit's raised camera (1.116) lifted
@@ -2274,7 +2406,7 @@ function divergeKScene(g) {
         // MASS at the instant it tears itself into its two arms. After the
         // tear it RESTS at 30° (the turn is an event; the resting oblique
         // returns as the arms settle).
-        const turnP = opening ? (0, easing_1.clamp01)((t - 6070) / 900) : 0;
+        const turnP = opening ? (0, easing_1.clamp01)((t - 6070) / 900) * 0.78 : 0; // U6: sweep clamps short of the edge-on dark-face state
         // P3-5 (100-judge Phase 3): the brand object rides its own depth
         // plane (0.85 — front-side): a camera push scales the letter at its
         // own rate, the mid-plane content sliding behind it. Pure camState.
@@ -2349,7 +2481,14 @@ function divergeKScene(g) {
     // (see the note in the growP block above; P1-1 panel re-review fix)
     {
         const bob = Math.sin(t / 850) * 4;
-        const sp2 = (0, easing_1.clamp01)((t - 3000) / 700);
+        // AUDIT-F1/U-00 (ONE STAGING AT A TIME): with `shockAtZero` the film's
+        // frame 0 sits at scene 3700 — inside the shock close-up's window — and
+        // the companion's old clock (sp2 from scene 3000) had him ALREADY at
+        // full alpha, drawn INTO the close-up's flung-arm zone: two hosts
+        // interpenetrating in the film's hook second. The companion now keys to
+        // the close-up's release (scene 4800, where the slide to the present-
+        // ing spot begins) in opening mode; the named variant keeps its clock.
+        const sp2 = opening ? (0, easing_1.clamp01)((t - 4800) / 700) : (0, easing_1.clamp01)((t - 3000) / 700);
         if (sp2 > 0 && growP > 0.55) {
             const pose2 = stickman_1.Stickman.poseAt(t, { gesture: 'close', speaking: false, seed: 9 });
             // ── PHASE 1 (audit §5, FIX 4 — THE REACTION ROLE) ──
@@ -2391,36 +2530,21 @@ function divergeKScene(g) {
             // language") — the 'prof' variant gives him round glasses and a
             // wider torso: a second PERSON with his own silhouette, reading
             // as cast, not copy-paste.
-            // the stool — two legs + a seat under him (drawn first, he stands ON it)
-            {
-                const stX = kx + S * 1.15 + 72;
-                const stY = ky + S * 1.05 + 6 + bob;
-                ctx.save();
-                ctx.globalAlpha = sp2 * 0.9;
-                ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.55);
-                ctx.lineWidth = 5;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(stX - 26, stY + 34);
-                ctx.lineTo(stX - 16, stY - 26);
-                ctx.moveTo(stX + 26, stY + 34);
-                ctx.lineTo(stX + 16, stY - 26);
-                ctx.stroke();
-                ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.goldDeep, 0.75);
-                (0, theme_1.roundRect)(ctx, stX - 34, stY - 34, 68, 12, 6);
-                ctx.fill();
-                ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.6);
-                ctx.lineWidth = 2.5;
-                (0, theme_1.roundRect)(ctx, stX - 34, stY - 34, 68, 12, 6);
-                ctx.stroke();
-                ctx.restore();
-            }
+            // AUDIT-U-05 (THE SECOND PERSON STANDS): the stool under the 1.35-rig
+            // companion read as "a dwarf perched on furniture" — legs crossing
+            // under a seated mini-pose that fused into a blob at side scale
+            // (the 0:03-0:11 samples). He now STANDS on the host's own ground
+            // plane beside the letter — standing figure + mug + beard + glasses
+            // is the cast read at 20px (the standing-prop grammar the audit
+            // prescribed); the market variant keeps its teal vest, the prof his
+            // beard/hair/glasses, the worker his flat cap — one silhouette item
+            // per person at every rig.
             // A5/U-07: the MUG TOAST — at the tear the companion raises the mug
             // (the only sane reaction to the letter ripping in half) and settles.
             const toastT = opening ? 5950 : 300;
             const toastP = (0, easing_1.clamp01)((t - toastT) / 320) * (1 - (0, easing_1.clamp01)((t - toastT - 1500) / 700));
             const poseToast = (0, stickman_1.blendPose)(poseF, { ...stickman_1.POSES.wave, smile: 0.6, browRaise: 0.5 }, Math.min(1, toastP * 1.2));
-            (0, stickman_v2_1.drawStickmanV2)(ctx, kx + S * 1.15 + 72, ky + S * 1.05 + 6 + bob, compRig, t, { pose: poseToast, alpha: sp2 * 0.96, flip: true, look: -0.7, scarf: false,
+            (0, stickman_v2_1.drawStickmanV2)(ctx, kx + S * 1.15 + 72, H * 0.645 + bob, compRig, t, { pose: poseToast, alpha: sp2 * 0.96, flip: true, look: -0.7, scarf: false,
                 prop: 'coffee', propScale: 1.5, variant: 'prof' }, 9);
             // PHASE 1 SCALE LAW: the companion registers as a participant; his
             // contact verb is the tear-point (declared while the reaction is live).
@@ -2459,56 +2583,17 @@ function divergeKScene(g) {
     // `opening` mode it arrives WITH the tear (t 4800 — the 2.8s arrival
     // collided with the "AMERICANS CALL THE ECONOMY GOOD" label at t=3.0s).
     if (s.twistChip) {
-        const ap = (0, easing_1.clamp01)((t - (opening ? 4800 : 4200)) / 800);
-        if (ap > 0) {
-            ctx.save();
-            const txt = 'a twist for your portfolio — later in this video';
-            (0, theme_1.setFont)(ctx, 34, 600);
-            const tw = ctx.measureText(txt).width;
-            const cx = W * 0.05; // fix 6.1: the chip anchors bottom-left — centered, it plated the presenting host's feet at the 2.5x scale
-            // 100-JUDGE PANEL / Phase 4 item 4.2 — THE COLD-OPEN SECOND ACT: the
-            // chip used to land at 4.8s and then SIT — the novelty scanner's
-            // first-30s map measured seconds 11-18 (the narration's promise) with
-            // ZERO visible-change events (D-06: an ~8s sub-threshold stretch, the
-            // first hard cut only at 18.9s). The chip now carries the promise's
-            // own pulse — three interleaved ~2s clocks so something on it visibly
-            // changes every 1-2s per the film's own doctrine:
-            //   bob — ±3px, 2.8s period (the chip breathes at its anchor);
-            //   shimmer — a 110px ivory band sweeps the pill every 2.2s, clipped
-            //     to the chip (the specular pass a premium UI token earns);
-            //   halo — the gold glow behind the pill breathes 0.08-0.16, 1.8s.
-            const bob = Math.sin(t / 1400 * Math.PI * 2) * 3;
-            const cy = theme_1.CAPTION_ZONE_TOP - 116 + bob;
-            // halo first (behind the pill), breathing
-            (0, theme_1.glowBlob)(ctx, cx + (tw + 56) / 2, cy + 27, (tw + 56) * 0.62, theme_1.PALETTE.gold, (0.08 + 0.08 * (0.5 + 0.5 * Math.sin(t / 900 * Math.PI * 2))) * ap);
-            ctx.globalAlpha = ap;
-            ctx.fillStyle = theme_1.PALETTE.goldWash;
-            (0, theme_1.roundRect)(ctx, cx, cy, tw + 56, 54, 27);
-            ctx.fill();
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = theme_1.PALETTE.gold;
-            (0, theme_1.roundRect)(ctx, cx, cy, tw + 56, 54, 27);
-            ctx.stroke();
-            // the shimmer sweep — a soft ivory specular band crossing the pill,
-            // clipped to its rounded body, one pass every 2.2s
-            ctx.save();
-            (0, theme_1.roundRect)(ctx, cx, cy, tw + 56, 54, 27);
-            ctx.clip();
-            const sweepW = 110;
-            const phase = (t % 2200) / 2200;
-            const bandX = cx - sweepW + phase * (tw + 56 + sweepW * 2);
-            const sg = ctx.createLinearGradient(bandX, cy, bandX + sweepW, cy + 54);
-            sg.addColorStop(0, (0, theme_1.rgba)('#FFFFFF', 0));
-            sg.addColorStop(0.5, (0, theme_1.rgba)('#FFFFFF', 0.30));
-            sg.addColorStop(1, (0, theme_1.rgba)('#FFFFFF', 0));
-            ctx.fillStyle = sg;
-            ctx.fillRect(cx, cy, tw + 56, 54);
-            ctx.restore();
-            ctx.fillStyle = theme_1.PALETTE.goldDeep;
-            ctx.textAlign = 'left';
-            ctx.fillText(txt, cx + 28, cy + 35);
-            ctx.restore();
-        }
+        // AUDIT-F21/U-07 (THE PROMISE IS AN ADDRESSABLE COUNTDOWN): the chip
+        // used to ride the whole scene (~66s — a promise repeated twenty times
+        // is HUD litter). It now (a) carries the twist's own film timestamp
+        // ("THE TWIST · 15:08" — an open loop the viewer can wait for), and
+        // (b) lives 6.5s from its arrival, exiting with a 500ms fade. The
+        // second firing rides the twist beat itself (see hostSceneV2), so the
+        // promise and its payoff bookend the first act. Draw shared via
+        // drawTwistChip().
+        const chip = s.twistChip;
+        const chipIn = opening ? 4800 : 4200;
+        drawTwistChip(ctx, W, t, chip.label ?? 'THE TWIST \u00b7 15:08', chipIn, 6500);
     }
     // S1 (visual review round 3 — ONE PROMISE PER FRAME): the 30%-alpha ghost
     // line 'SEVEN COMPANIES' rode the same 11-18s window as the twist chip —
@@ -2674,6 +2759,12 @@ function recapSplitScene(g) {
     // UPGRADE-PACK F2: the letter layers BEHIND the boards so its arms can
     // never plate the SENTIMENT title; see the block at the top of the scene)
     const motto = g.s.motto;
+    // AUDIT-F11 (THE CAPTION LEAVES THE LETTER): both center captions set at
+    // py+ph+140/150 — inside the K's lower-arm sweep (the 'same economy ·
+    // same months' line printed straight through the gold arm, the 7:06
+    // sample). They move to the dedicated bottom lane (H*0.72): below the
+    // arm tips (~640), above the caption zone (800), clear of the side
+    // host (x ≥ 1473) — one clean lane for both branches.
     if (motto) {
         const mp2 = (0, easing_1.clamp01)((t - 2400) / 700);
         if (mp2 > 0) {
@@ -2682,7 +2773,7 @@ function recapSplitScene(g) {
             ctx.textAlign = 'center';
             (0, theme_1.setFont)(ctx, 40, 700);
             ctx.fillStyle = theme_1.PALETTE.ink;
-            ctx.fillText(motto, W / 2, py + ph + 150);
+            ctx.fillText(motto, W * 0.21, H * 0.72);
             ctx.restore();
         }
     }
@@ -2694,7 +2785,7 @@ function recapSplitScene(g) {
             ctx.textAlign = 'center';
             (0, theme_1.setFont)(ctx, 36, 600);
             ctx.fillStyle = theme_1.PALETTE.inkSoft;
-            ctx.fillText('same economy · same months', W / 2, py + ph + 140);
+            ctx.fillText('same economy · same months', W * 0.21, H * 0.72);
             ctx.restore();
         }
     }
@@ -2757,7 +2848,7 @@ function recapSplitScene(g) {
     // the right frame edge under the exit camera (the head-to-head 'stickman@1690'
     // edge criticals at 421-433s). The host steps to 0.852W — band right ~1894 at
     // the worst camera, inside the bound; the panel-edge palm keeps its solve.
-    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.852, H * 0.70, 1.55, t, { pose, alpha: (0, easing_1.clamp01)((t - 140) / 420), look: -0.55, talk, parallax: true, contact: { x: 1552, y: 560, hand: 'palm' } }, 17);
+    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.852, H * 0.72, 1.55, t, { pose, alpha: (0, easing_1.clamp01)((t - 140) / 420), look: -0.55, talk, parallax: true, contact: { x: 1552, y: 560, hand: 'palm' } }, 17); // F-A4a: ground 0.70H → 0.72H — extra head clearance under the panel's label band
 }
 function miniPanel(g, x, y, w, h, title, tone, delay, chart) {
     const { ctx, t } = g;
@@ -2867,13 +2958,18 @@ function miniPanel(g, x, y, w, h, title, tone, delay, chart) {
             ctx.arc(endPoint[0], endPoint[1], 3 * pop, 0, Math.PI * 2);
             ctx.fill();
             // the endpoint value label — the chart says its last word out loud
+            // F-A4a (audit — THE CLIPPED END LABEL): the label was centered ON the
+            // endpoint at the panel's right edge, where the presenting host's head
+            // plated it ('still w…' at 428s and 1152s). The label now draws
+            // INSIDE the plot, right-aligned above-left of the dot: clear of the
+            // host column and of the frame edge at every camera.
             const elp = done ? (0, easing_1.clamp01)((t - delay - 420 - 950 - 120) / 300) : 0;
             if (elp > 0) {
                 ctx.globalAlpha = ap * elp;
                 (0, theme_1.setFont)(ctx, 34, 700);
                 ctx.fillStyle = theme_1.PALETTE.ink;
-                ctx.textAlign = 'center';
-                ctx.fillText(chart.endLabel, endPoint[0], endPoint[1] - 20);
+                ctx.textAlign = 'right';
+                ctx.fillText(chart.endLabel, endPoint[0] - 16, endPoint[1] - 18);
             }
         }
         // the low tick — coral ring at the series' minimum (the crash the VO
@@ -2923,7 +3019,9 @@ function paradoxResolveScene(g) {
     {
         const wu = (0, easing_1.clamp01)(t / 2200);
         const retire = 1 - (0, easing_1.clamp01)((t - 2200) / 500);
-        const ox = cx - 150, oy = H * 0.58;
+        // U7: the wind-up re-anchors to the re-staged K joint (the arms the real
+        // K lands between now live where the letter lands)
+        const ox = W * 0.28, oy = H * 0.40;
         ctx.save();
         ctx.globalAlpha = 0.30 * wu * retire;
         ctx.lineCap = 'round';
@@ -2952,8 +3050,16 @@ function paradoxResolveScene(g) {
         if (shake.dx !== 0 || shake.dy !== 0)
             ctx.translate(shake.dx, shake.dy);
     }
+    // U7 (audit — THE EMPTIEST HERO FRAME): the paradox re-stage. The word
+    // moves to the upper-right column (clear of the display-scale K's up-arm),
+    // the K lands at DISPLAY scale (150 → 300 units — the same brand mass the
+    // cold open and kDef carry), the roads run at functional alpha (0.13 →
+    // 0.30 — the audit's "nearly invisible"), and the host stands ON the K's
+    // stem with a fist contact verb at the premium rig (1.15 → 1.7). The
+    // beat's loudest audio moment now has a full staging.
     const wp = (0, easing_1.clamp01)(t / 700);
     const sp = (0, easing_1.clamp01)((t - 1400) / 600);
+    const pxC = W * 0.58; // the PARADOX column
     ctx.save();
     ctx.globalAlpha = wp;
     ctx.textAlign = 'center';
@@ -2965,32 +3071,25 @@ function paradoxResolveScene(g) {
     // register, measured. The pulse is exactly 1.0 outside its 200ms window.
     const punchP = (0, easing_1.clamp01)((t - 1400) / 200);
     const punch = 1 + 0.055 * Math.sin(punchP * Math.PI) * (1 - punchP);
-    // B8 RE-SPEC (Visual Quality Audit §3.2 — THE STRIKE THROUGH THE HEAD):
-    // the word sat at H*0.34 with the strike's left end 14px from the
-    // host's head at rest — under the reaction camera push (scale ~1.55
-    // about the pivot) the head's crown crossed the strike line: the
-    // audit's "red strike straight through his head". The word band lifts
-    // to H*0.30 — the strike now clears the crown by ~90px at rest and
-    // stays clear through the full push.
-    ctx.translate(cx, H * 0.30 - 28);
+    ctx.translate(pxC, H * 0.24 - 28);
     ctx.scale(punch, punch);
-    ctx.translate(-cx, -(H * 0.30 - 28));
+    ctx.translate(-pxC, -(H * 0.24 - 28));
     (0, theme_1.setFont)(ctx, 96, 700);
     ctx.fillStyle = theme_1.PALETTE.ink;
-    ctx.fillText('PARADOX', cx, H * 0.30);
+    ctx.fillText('PARADOX', pxC, H * 0.24);
     if (sp > 0) {
         ctx.strokeStyle = theme_1.PALETTE.down;
         ctx.lineWidth = 12;
         ctx.lineCap = 'round';
         const sw = 460;
         ctx.beginPath();
-        ctx.moveTo(cx - sw / 2, H * 0.30 - 36);
-        ctx.lineTo(cx - sw / 2 + sw * (0, easing_1.easeOutCubic)(sp), H * 0.30 - 20);
+        ctx.moveTo(pxC - sw / 2, H * 0.24 - 36);
+        ctx.lineTo(pxC - sw / 2 + sw * (0, easing_1.easeOutCubic)(sp), H * 0.24 - 20);
         ctx.stroke();
     }
     ctx.restore();
     if (sp > 0)
-        (0, effects_1.impactRing)(ctx, cx, H * 0.30 - 28, t, 1400, 200, perception_1.HERO.ringScale, theme_1.PALETTE.down);
+        (0, effects_1.impactRing)(ctx, pxC, H * 0.24 - 28, t, 1400, 200, perception_1.HERO.ringScale, theme_1.PALETTE.down);
     // resolves into K + takeaway lines
     // P1-1/P1-6 pass: the K moves to the left third and the takeaway lines
     // annotate BESIDE it (right column, y 470-604). The v8 stack put the
@@ -3012,7 +3111,9 @@ function paradoxResolveScene(g) {
         const turnP = (0, easing_1.clamp01)((t - 2800) / 900);
         // P0 defect sweep: the K holds the LEFT column (the headline owns the
         // centre band, the figure the right) — three columns, no shared ink.
-        (0, effects_1.drawK3D)(ctx, W * 0.30, H * 0.47, 150, 1, t, true, turnP, true); // 100-JUDGE REPORT (fix D24): 115 → 150 · U-16: the arms carry the divergence
+        // U7: display-scale brand letter (150 → 300), upper-anchored so its
+        // lower arm tip clears the caption band at every camera.
+        (0, effects_1.drawK3D)(ctx, W * 0.28, H * 0.40, 300, 1, t, true, turnP, true);
         // B4 (market review — THE EMPTY PARADOX WASH): the beat's lower half
         // was bare tone — at the feed the frame gave the eye nothing to hold.
         // The resolve now grounds the paradox in the film's own terrain
@@ -3020,13 +3121,14 @@ function paradoxResolveScene(g) {
         // market road rising off the up-arm, the main-street road falling off
         // the down-arm — the same two-tone language the K-fig panel and the
         // cold open carry. Background register, behind every content rect.
+        // U7: functional alpha (0.13/0.12 → 0.30/0.28) — the roads must READ.
         const roadA = (0, easing_1.clamp01)((t - 2600) / 900);
         if (roadA > 0) {
             ctx.save();
             ctx.globalAlpha = roadA * 0.85;
-            const kx = W * 0.30, ky = H * 0.47;
+            const kx = W * 0.28, ky = H * 0.40;
             // the market road — rising band off the up-arm
-            ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.up, 0.13);
+            ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.up, 0.30);
             ctx.beginPath();
             ctx.moveTo(kx + 60, ky - 30);
             ctx.quadraticCurveTo(W * 0.52, ky - 120, W * 0.72, ky - 190);
@@ -3035,7 +3137,7 @@ function paradoxResolveScene(g) {
             ctx.closePath();
             ctx.fill();
             // the main-street road — falling band off the down-arm
-            ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.down, 0.12);
+            ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.down, 0.28);
             ctx.beginPath();
             ctx.moveTo(kx + 60, ky + 30);
             ctx.quadraticCurveTo(W * 0.52, ky + 150, W * 0.74, ky + 250);
@@ -3136,6 +3238,11 @@ function paradoxResolveScene(g) {
     // figure envelope (1760-103=1657) and text (end 1520) can never meet —
     // at the 1.55 reaction push the pivot stays with him, so the line maps
     // inward, on-frame.
+    // U7 HOST RE-STAGE: the rig-1.15 speck at the right margin becomes the
+    // premium-band figure BESIDE the display-scale K — fist ON the stem (the
+    // contact verb the beat never had), reaction faceScale kept (the close-up
+    // read rides the reaction window), look flipped toward the K he presents.
+    // Focal-line clearance: envelope max x ≈ 535 vs the line's x 1000.
     let pose = stickman_1.Stickman.poseAt(t, {
         gesture: 'present',
         speaking: g.speaking,
@@ -3157,11 +3264,14 @@ function paradoxResolveScene(g) {
     if (rP > 0.02)
         pose = (0, stickman_1.blendPose)(pose, stickman_1.POSES.wry, rP);
     const talk = g.speaking ? (0, stickman_v2_1.talkAt)(g.beatT, g.wordTimes) * (1 - rP) : 0;
-    (0, stickman_v2_1.drawStickmanV2)(ctx, 1760, H * 0.70, 1.15, t, {
-        pose, alpha: (0, easing_1.clamp01)((t - 600) / 500), look: -0.5, talk,
+    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.224, H * 0.72, 1.7, t, {
+        pose, alpha: (0, easing_1.clamp01)((t - 600) / 500), look: 0.5, talk,
         // AUDIT-PHASE-3: faceScale peak 1.65 -> 1.8 — the paradox reaction
         // beat finally reads as a face close-up at phone scale.
         faceScale: 1 + 0.8 * rP,
+        // U7: the fist ON the K's stem — the hand-on-the-brand verb
+        // (U3 contact grammar). Target on the stem's left face at chest reach.
+        contact: { x: W * 0.28 - 33, y: H * 0.565, hand: 'fist' },
         parallax: true,
     }, 23);
 }

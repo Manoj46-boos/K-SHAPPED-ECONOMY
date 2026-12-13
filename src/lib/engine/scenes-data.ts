@@ -869,6 +869,65 @@ export function chartJourneyScene(g: SceneCtx): void {
   // varies PRESENTER SIDE + furniture + chart rail, not just offsets: a
   // visible reframe at every staging seam (the audit's >=25% pixel rule).
   const parkJ = compJ === 1 ? 250 : X_PARK_J;
+  // AUDIT-F3/U-02 (THE PRESENTER NEVER STANDS ON THE AXIS TEXT): the
+  // x-label intervals are claimed inside lineChart with measured widths and
+  // inward clamps — the walker's rest/step targets must clear the SAME
+  // intervals, or his shoes plate 'today' / 'last Oct' (the 253/278/765/
+  // 790/819s samples). The scene mirrors lineChart's claim math with the
+  // real font measure, then every REST/STEP target resolves through a
+  // deterministic clear-station finder: push to the nearest clear edge,
+  // and when the push thrashes between adjacent labels (a target inside a
+  // label cluster), snap to the nearest gap midpoint. null = no legal
+  // station for that target — the walker keeps his park.
+  const labelKeepoutJ: Array<[number, number]> = (() => {
+    const xl = (s.xLabels as { at: number; label: string; anchor?: string }[] | undefined) || [];
+    if (!xl.length) return [];
+    const lastX0 = series[0].points[series[0].points.length - 1][0] || 1;
+    const px0 = chartX + 150, pw = chartW - 150;
+    ctx.save();
+    setFont(ctx, Math.round(TYPE_FLOOR), 400);
+    const out = xl.map((l) => {
+      const trueLx = px0 + (l.at / lastX0) * pw;
+      const halfW = ctx.measureText(l.label).width / 2 + 4;
+      let lx: number, lo: number, hi: number;
+      if (l.anchor === 'start') {
+        lx = Math.min(Math.max(trueLx + 6, px0 + 4), px0 + pw - halfW * 2 - 4);
+        lo = lx - 4; hi = lx + halfW * 2 + 4;
+      } else if (l.anchor === 'end') {
+        lx = Math.max(Math.min(trueLx - 6, px0 + pw - 4), px0 + halfW * 2 + 4);
+        lx = Math.min(lx, px0 + pw - halfW * 2 - 4);
+        lo = lx - halfW * 2 - 4; hi = lx + 4;
+      } else {
+        lx = Math.min(Math.max(trueLx, px0 + halfW), px0 + pw - halfW);
+        lo = lx - halfW; hi = lx + halfW;
+      }
+      return [lo - 34, hi + 34] as [number, number]; // ±34: the parked shoe span + air
+    });
+    ctx.restore();
+    return out;
+  })();
+  const clearOfLabelsJ = (xIn: number): number | null => {
+    if (!labelKeepoutJ.length) return xIn;
+    const lo = chartX + 40, hi = parkJ + 90;
+    let x = Math.min(Math.max(xIn, lo), hi);
+    for (let pass = 0; pass < 4; pass++) {
+      const hit = labelKeepoutJ.find(([a, b]) => x + 34 > a && x - 34 < b);
+      if (!hit) return x;
+      x = x >= (hit[0] + hit[1]) / 2 ? hit[1] + 34 : hit[0] - 34;
+      x = Math.min(Math.max(x, lo), hi);
+    }
+    // thrash fallback — nearest legal gap midpoint
+    const edges = [lo - 34, ...labelKeepoutJ.flatMap(([a, b]) => [a - 34, b + 34]), hi + 34].sort((p, q) => p - q);
+    let best: number | null = null, bestD = Infinity;
+    for (let i = 0; i < edges.length - 1; i++) {
+      const mid = (edges[i] + edges[i + 1]) / 2;
+      if (mid < lo || mid > hi) continue;
+      if (labelKeepoutJ.some(([a, b]) => mid + 34 > a && mid - 34 < b)) continue;
+      const d = Math.abs(mid - x);
+      if (d < bestD) { bestD = d; best = mid; }
+    }
+    return best;
+  };
   // REPORT-U6 (THE WALKER IS AN ACTOR — ANNOTATION STEPS): the pen-clocked
   // annotation schedule (the same clock lineChart draws the pills on) also
   // drives the walker: on each pill pop he takes one <=340px step along the
@@ -909,7 +968,9 @@ export function chartJourneyScene(g: SceneCtx): void {
       const xfL = ptL[0] / lastX0;
       const pxL = chartX + 150 + xfL * (chartW - 150);
       const pyL = plotY0J + chartH - ((ptL[1] - yMinJ0) / (yMaxJ0 - yMinJ0)) * chartH;
-      return { lastX: Math.max(chartX + 220, Math.min(parkJ - 80, pxL + 96)), lastPx: pxL, lastPy: pyL };
+      // AUDIT-F3: the payoff station clears the x-label row (null → park)
+      const lastXClr = clearOfLabelsJ(Math.max(chartX + 220, Math.min(parkJ - 80, pxL + 96)));
+      return { lastX: lastXClr ?? parkJ, lastPx: pxL, lastPy: pyL };
     })();
     if (compJ === 1 || !annosJ.length || revealJ >= 1) return { x: parkJ - (compJ === 1 ? 0 : 80), live: null as any, px: 0, py: 0, popAt: -1, ...lastTarget };
     const lastX0 = series[0].points[series[0].points.length - 1][0] || 1;
@@ -935,7 +996,9 @@ export function chartJourneyScene(g: SceneCtx): void {
     const px = chartX + 150 + liveXf * (chartW - 150);
     const py = plotY0J + chartH - ((livePt[1] - yMinJ0) / (yMaxJ0 - yMinJ0)) * chartH;
     const target = Math.max(chartX + 220, Math.min(parkJ - 80, px + 96));
-    return { x: Math.max(parkJ - 420, target), live, px, py, popAt: 1150 + 1100 * liveXf, ...lastTarget };
+    // AUDIT-F3: the step station clears the x-label row too (null → park)
+    const xClr = clearOfLabelsJ(Math.max(parkJ - 420, target));
+    return { x: xClr ?? parkJ, live, px, py, popAt: 1150 + 1100 * liveXf, ...lastTarget };
   })();
   let walkerXNow = 815;
   {
@@ -1061,7 +1124,12 @@ export function chartJourneyScene(g: SceneCtx): void {
     // PHASE 2 terrain staging: the annotation layer clamps ABOVE the walker's
     // crown — pills never overprint the presenter pacing the chart's base.
     crownTopY: walkerCrownParked - 60, // F-120: the clamp carries the camera lift (the crown rode the pill's underside by 25px at max push)
-    crownX: Math.max(parkJ, walkerXNow), // U8 + U1b: the pill lane keys to where the walker ACTUALLY stands (park or payoff-walk target) — the head can never plate a pill
+    // AUDIT (pair render): the lane keyed to the PARK while the payoff walk
+    // stations the walker mid-plot (1346) — the '+30%' tag's right edge
+    // tucked into his pointing-arm envelope (2 host criticals at 120s). The
+    // lane now keys to where he ACTUALLY stands this frame; the transient
+    // entrance crossing is the scene's own walk-past occlusion grammar.
+    crownX: walkerXNow,
   });
   // U9 (market review §3.2 — FILL THE CHART CARD'S RIGHT 40%): an
   // annotation column — three stacked chips built from the series' own
@@ -1081,9 +1149,12 @@ export function chartJourneyScene(g: SceneCtx): void {
     // F-A4c (audit — THE LEGEND UNDER THE HOST): the legend right-aligned to
     // the card edge — exactly where the parked walker's head band sits
     // (crown 261-340, x ≥ 1595), so the host plated both legend chips
-    // (verified at 792s). The lane now right-aligns 140px clear of the
-    // park: the legend reads, the host reads, nothing plates.
-    let lxR = Math.min(chartX + chartW - 24, parkJ > g.W / 2 ? parkJ - 140 : chartX + chartW - 24); // F-A4c: clear the ACTIVE park (desk-left parks keep the card edge)
+    // (verified at 792s). The lane now right-aligns clear of the park: the
+    // legend reads, the host reads, nothing plates. AUDIT-F6 iterate 2: the
+    // U-04 shoulder widening grew the host's left reach — the clearance
+    // steps 140 → 200 so the satchel/arm envelope (±170 at 1.75) owns 30px
+    // of air off the legend's right edge.
+    let lxR = Math.min(chartX + chartW - 24, parkJ > g.W / 2 ? parkJ - 200 : chartX + chartW - 24); // F-A4c + F6 iterate 2: clear the ACTIVE park's widened envelope
     const legendEntries = series.slice().reverse().map((sr) => {
       // R4/U5 (F11 — NEVER SLICE A NUMBER): the 24-char slice cut mid-token
       // ("households earning > $1…") and deleted the one figure the legend
@@ -1175,6 +1246,29 @@ export function chartJourneyScene(g: SceneCtx): void {
       const pillRects = chartDebug.pills
         .filter((p) => p.alpha > 0.3 && p.rect[2] > 0)
         .map((p) => ({ x: p.rect[0] - 12, y: p.rect[1] - 12, w: p.rect[2] + 24, h: p.rect[3] + 24 }));
+      // AUDIT-F8 (THE BAND CHIP JOINS THE OBSTACLE SET): the context-band
+      // label ('typical range · last four years') was invisible to the
+      // column's re-stack — the 'peak −18' chip printed straight through it
+      // (the 306s sample, both renders). The band chip's rect (draw + dodge
+      // mirrored from charts.ts) now blocks the column like a pill does.
+      {
+        const bandJ = s.band as { from: number; to: number; label?: string } | undefined;
+        if (bandJ?.label) {
+          ctx.save();
+          setFont(ctx, TYPE_FLOOR, 600);
+          const blw = ctx.measureText(bandJ.label).width + 36;
+          const by1c = plotY0J + chartH - ((bandJ.to - yMinJ0) / (yMaxJ0 - yMinJ0)) * chartH;
+          const by2c = plotY0J + chartH - ((bandJ.from - yMinJ0) / (yMaxJ0 - yMinJ0)) * chartH;
+          const bTopc = Math.min(by1c, by2c);
+          let blXo = chartX + 150 + (chartW - 150) - 16 - blw;
+          const crownNow = Math.max(parkJ, walkerXNow);
+          if (blXo + blw > crownNow - 320 && blXo < crownNow + 240) {
+            blXo = Math.max(chartX + 150 + 16, crownNow - 320 - blw);
+          }
+          ctx.restore();
+          pillRects.push({ x: blXo - 12, y: bTopc - 34, w: blw + 56, h: 68 });
+        }
+      }
       const chipTaken: Array<{ x: number; y: number; w: number; h: number }> = [];
       // B14 FIX (VISUAL MARKET REVIEW - THE ROLLING WINDOW): the chips
       // stacked forever - three plates piled at the card's foot by the
@@ -1210,13 +1304,21 @@ export function chartJourneyScene(g: SceneCtx): void {
         const tw = ctx.measureText(c.txt).width;
         const plateW = Math.max(colW, tw + 44);
         let y0 = c.y;
+        let clear = false;
         for (let step = 0; step < 6; step++) {
           const r = { x: colX - 10, y: y0 - 10, w: plateW + 20, h: 72 };
           const hitPill = pillRects.some((o) => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h);
           const hitChip = chipTaken.some((o) => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h);
-          if (!hitPill && !hitChip) break;
+          if (!hitPill && !hitChip) { clear = true; break; }
           y0 = y0 + 68;
         }
+        // AUDIT-F8 iterate 2 (THE YIELD LAW): a chip that cannot own clear
+        // space after the re-stack yields ENTIRELY — the anchor data stays
+        // on the chart and the VO carries the label (the film's own rule:
+        // a card that plates its own labels is worse than a card that
+        // trusts its narration). The old fall-through shipped the colliding
+        // plate anyway (the 'now −35' chip landed behind the stat row).
+        if (!clear) return;
         // B2 FIX (100-JUDGE PANEL REPORT §2.2 — GHOST TEXT): the re-stack
         // walked a colliding chip a full row DOWN up to six times with no
         // floor — the Nasdaq journey's 'now +32,420' chip shipped into the
@@ -1266,31 +1368,29 @@ export function chartJourneyScene(g: SceneCtx): void {
     if (ap > 0) {
       ctx.save();
       ctx.globalAlpha = ap;
-      // PLAYBOOK D3 follow-up (round 2): qw 560→500 and the right margin
-      // 150→260 — the ch2/ch3 hero TRUCKS (±190px) pushed the card's
-      // right edge past the frame bound (16-31px on dense-mid frames).
-      // U8 (margin 260→500): the card yields to the PARKED walker — his
-      // hip band starts ~1478 at the 1.45 park, so the card's right edge
-      // moves to ~1460 and the card rides the chart's right column as his
-      // backdrop (the pills stay clear: they clamp above the crown, the
-      // card lives below it).
-      const qw = 500;
-      const qx = W - qw - 512;
-      // PLAYBOOK D3 follow-up: qy H*0.6 → H*0.5 — the 190px card's bottom
-      // (838) sat 42px inside the 2-row caption pill band on wide-caption
-      // frames (card@1210,648, the sweep's biggest remaining class). The
-      // card now rides the chart's right column, bottom at 730, clear.
-      const qy = H * 0.5;
-      registerRect('journey:quoteCard', qx, qy, qw, 190);
-      card(ctx, qx, qy, qw, 190, { r: 26 });
+      // AUDIT-F9/U-03 (THE QUOTE LEAVES THE PLOT): the card rode H*0.5 at
+      // x 908-1408 — over the plot's lower-right corner AND 16px into the
+      // stat-chip row the V3b packer dropped beneath it (the 5:49 UMich
+      // sample). Quote beats are chip beats (chartH 0.32H → plot bottom
+      // ≈582), so the card now docks in the free band BELOW the plot —
+      // x 330, y 588, 560 wide, 30px wrap ≈ 3 lines ≈ 166 tall (bottom
+      // ≈754, inside the camera-safe ≤766 floor, clear of the caption
+      // zone at 800) — and the furniture packer starts RIGHT of it
+      // (see the hasQuote cx shift below). No plot pixel, no chip lane.
+      const qw = 560;
+      const qx = 330;
+      const qy = 588;
+      setFont(ctx, 30, 600);
+      const qLines = wrapText(ctx, quote, qw - 60, 30, 600).slice(0, 3);
+      const qh = 64 + qLines.length * 34;
+      registerRect('journey:quoteCard', qx, qy, qw, qh);
+      card(ctx, qx, qy, qw, qh, { r: 26 });
       ctx.fillStyle = PALETTE.gold;
-      roundRect(ctx, qx + 30, qy + 26, 6, 138, 3);
+      roundRect(ctx, qx + 30, qy + 26, 6, qh - 52, 3);
       ctx.fill();
-      setFont(ctx, 34, 600);
       ctx.fillStyle = PALETTE.ink;
-      // V3b: 27 -> 34 — the quote card's own READ floor
-      wrapText(ctx, quote, qw - 60, 34, 600).forEach((ln, i) => {
-        ctx.fillText(ln, qx + 56, qy + 64 + i * 38);
+      qLines.forEach((ln, i) => {
+        ctx.fillText(ln, qx + 56, qy + 58 + i * 34);
       });
       ctx.restore();
     }
@@ -1386,7 +1486,10 @@ export function chartJourneyScene(g: SceneCtx): void {
     }
     const pos: Array<{ x: number; bottom: number }> = new Array(metas.length);
     {
-      let cx = 330;
+      // AUDIT-F9: on quote beats the pack starts RIGHT of the docked quote
+      // card (330-890) — the bottom band splits cleanly: quote left,
+      // furniture right, no shared pixel.
+      let cx = hasQuote ? 920 : 330;
       let rb = STACK_BOTTOM;
       let rowMaxH = 0;
       let drop = false;
@@ -1394,7 +1497,7 @@ export function chartJourneyScene(g: SceneCtx): void {
         const nextTop = rb - Math.max(rowMaxH, m.h);
         if (nextTop < STACK_TOP_CAP) { drop = true; pos[i] = { x: -9999, bottom: -9999 }; return; }
         if (drop) { pos[i] = { x: -9999, bottom: -9999 }; return; }
-        if (cx + m.w > STACK_RIGHT && cx > 330) { cx = 330; rb -= rowMaxH + 18; rowMaxH = 0; }
+        if (cx + m.w > STACK_RIGHT && cx > (hasQuote ? 920 : 330)) { cx = hasQuote ? 920 : 330; rb -= rowMaxH + 18; rowMaxH = 0; }
         if (rb - m.h < STACK_TOP_CAP) { pos[i] = { x: -9999, bottom: -9999 }; drop = true; return; }
         pos[i] = { x: cx, bottom: rb };
         rowMaxH = Math.max(rowMaxH, m.h);
@@ -1699,10 +1802,33 @@ export function chartJourneyScene(g: SceneCtx): void {
         pointJ = { x: flagXJ - 14, y: flagYJ - 14, w: 28, h: 28, hand: 'point' };
       }
     }
+    // AUDIT-U-12 (THE PEN HAND): while the chart draws itself the walker's
+    // near hand TRACKS the draw head — the whiteboard tell that the
+    // character is drawing the data. The target is the pen head's own
+    // px/py (out-of-reach targets point AT — the arm extends toward the
+    // moving head); it yields to the annotation pop and the grip verb.
+    let penJ: { x: number; y: number; w: number; h: number; hand: 'point' } | undefined;
+    if (!annoStep.live && !gripJ && drawP < 0.999) {
+      const ptsP = series[0].points;
+      const lastXP = ptsP[ptsP.length - 1][0] || 1;
+      const atP = drawP * lastXP;
+      let vP = ptsP[ptsP.length - 1][1];
+      for (let i = 1; i < ptsP.length; i++) {
+        if (ptsP[i][0] >= atP) {
+          const fP = (atP - ptsP[i - 1][0]) / Math.max(1e-6, ptsP[i][0] - ptsP[i - 1][0]);
+          vP = ptsP[i - 1][1] + (ptsP[i][1] - ptsP[i - 1][1]) * fP;
+          break;
+        }
+      }
+      const plotYP = chartY + (series.length > 1 ? 66 : 0);
+      const penPx = chartX + 150 + drawP * (chartW - 150);
+      const penPy = plotYP + chartH - ((vP - yMinJ0) / (yMaxJ0 - yMinJ0)) * chartH;
+      penJ = { x: penPx - 14, y: penPy - 14, w: 28, h: 28, hand: 'point' };
+    }
     drawStickmanV2(ctx, hxJ, floorY - stoolJ, walkerRigJ, t, { // A1: the walker joins the presence band (U8: parked at the 1.3 tier)
       pose: poseJ,
       alpha: 0.85 + 0.15 * clamp01(g.sceneT / 180),
-      look: -0.3, scarf: true, satchel: resolveProp(g.beat.scene.type, 'satchel', true), hostBody: true,
+      look: -0.3, scarf: true, satchel: false, hostBody: true, // AUDIT-F3 iterate 2: the satchel hangs ~170px into the axis-label band on the park side — the 'today' tail shipped behind it at 278/349s. The bag retires on the axis walker (the editorial hosts keep it); the flag + grip carry the read.
       talk: talkJ, walkPhase: phaseJ,
       nod: annoStep.live && annoStep.popAt >= 0 ? 0.8 * clamp01((g.sceneT - annoStep.popAt) / 300) : 0,
       squash: phaseJ !== undefined ? walkStrike(phaseJ) : 0,
@@ -1716,7 +1842,7 @@ export function chartJourneyScene(g: SceneCtx): void {
       // U11: composition B points the peak instead; a closed grip cone
       // yields the endpoint point.
       contact: gripJ,
-      pointAt: pointJ,
+      pointAt: pointJ ?? penJ,
     }, 25);
     // U12: the ENDPOINT FLAG - drawn AFTER the walker so his park never
     // plates it. The pole rises from the primary series' endpoint, the
@@ -2756,7 +2882,12 @@ export function kDefScene(g: SceneCtx): void {
     });
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('same starting point · same economy · two lines that diverge', dx + 40, dy + 262);
+    // AUDIT-F10 (THE HAND NEVER PLATES THE CARD TEXT): the palm solves onto
+    // the card's right edge at (774, 470) — its pad band reaches ~485. The
+    // sub-line at dy+262 (baseline 521, glyph band ~490-530) sat directly
+    // under the pad; it now sets at dy+280 (glyph band ~508-548) — 23px of
+    // clear air below the palm, still inside the card's bottom pad.
+    ctx.fillText('same starting point · same economy · two lines that diverge', dx + 40, dy + 280);
     ctx.restore();
   }
   // arm labels
@@ -2826,7 +2957,7 @@ export function kDefScene(g: SceneCtx): void {
   // card he is quoting, while the gesture cycle keeps pointing the K
   // (pointR + faceDir right). Contact shadow where palm meets card.
   hostSmall(g, 950, 'pointR', 15, g.H * 0.66, 1.9, 0, 'aha', 1.4, 1, true, 0.55,
-    undefined, undefined, { x: 774, y: 470, hand: 'palm' }, 'right'); // P2-4: hero moment — the naming beat rides the deep differential
+    undefined, undefined, { x: 774, y: 430, hand: 'palm' }, 'right'); // P2-4: hero moment — the naming beat rides the deep differential // AUDIT-F10 iterate 2: the palm solved lower than its target and plated the sub-line at 539; the contact moves to the card's upper-right edge (430) — the pad band 410-450 owns 58px of air over the text row
   sourceTag(ctx, W, s.source as string, H - 60);
 }
 
@@ -3066,23 +3197,11 @@ export function gasPumpScene(g: SceneCtx): void {
   ctx.fillStyle = PALETTE.goldDeep;
   ctx.fillText(`$${price.toFixed(2)}`, px, py + 174);
   // S16a (audit — THE PUMP READS AS A PHONE): body + screen alone read as
-  // a handset at feed. A hose arc + nozzle complete the machine read —
-  // the prop becomes a pump, not a device.
-  ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
-  ctx.lineWidth = 7;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(px + 104, py + 150);
-  ctx.quadraticCurveTo(px + 168, py + 168, px + 174, py + 96);
-  ctx.stroke();
-  ctx.lineWidth = 9;
-  ctx.beginPath();
-  ctx.moveTo(px + 174, py + 96);
-  ctx.lineTo(px + 188, py + 76);
-  ctx.stroke();
-  ctx.fillStyle = rgba(PALETTE.ink, 0.55);
-  roundRect(ctx, px + 166, py + 62, 24, 36, 7);
-  ctx.fill();
+  // a handset at feed. AUDIT-F13: the short arc here hung its nozzle at
+  // (px+166..190, py+62..98) — directly over the worker's walk lane (his
+  // head band crosses x 1126-1150 at y 371-430) — and duplicated the REAL
+  // sag-hose holster below (which already completes the machine read).
+  // The redundant arc retires; the holstered hose carries the prop read.
   // FIX 3 (density payload — the frame measured 3.0% info): the screen
   // carries the SCENE'S OWN DATA — the Iran-spike price path the VO names,
   // drawn as a tiny sparkline on the pump's display (flat → spike → easing),
@@ -3330,26 +3449,29 @@ export function gasPumpScene(g: SceneCtx): void {
     // DIFFERENT person from the gold-vest host; the lower-income walker
     // keeps his worker cap. Three silhouettes on one stage, no clones.
     walker(700, 602, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'market', hostBody: false }, 41, false); // U4: the rising (higher-income) road carries The Market
-    // F-09 (visual audit report): the '-7%' shock plate — anchored on the
-    // pump's left flank BELOW the operating handle (y 585+): below the
-    // screen bezel (bottom ≈442) and the handle (545), so the glass and
-    // its sparkline stay readable; the number still rides the machine.
+    // F-09 (visual audit report): the '-7%' shock plate — AUDIT-F13: the old
+    // anchor (880, 588) sat ON the detour road's dash run (the dashes plated
+    // straight through the plate) and the redundant S16a hose arc hung its
+    // nozzle directly over the worker's head. The plate now anchors as a
+    // callout ON THE WORKER'S OWN ROAD — right of his settle point, below
+    // the dash line, clear of the pump (856-1098), the household cards and
+    // the caption band: the number rides the data it names.
     {
       const mp = clamp01((t - 4600) / 600);
       if (mp > 0) {
         ctx.save();
         ctx.globalAlpha = mp;
-        registerRect('gasPump:shockPlate', 880, 588, 176, 64);
-        card(ctx, 880, 588, 176, 64, { r: 16 });
+        registerRect('gasPump:shockPlate', 1210, 648, 176, 64);
+        card(ctx, 1210, 648, 176, 64, { r: 16 });
         setFont(ctx, 34, 700);
         ctx.fillStyle = PALETTE.down;
         ctx.textAlign = 'left';
-        ctx.fillText('-7%', 900, 626);
+        ctx.fillText('-7%', 1230, 686);
         // F-20 (visual audit report): sub-floor requests are gone — the
         // glance rides the LABEL floor and the plate widens to hold it.
         setFont(ctx, LABEL_FLOOR, 600);
         ctx.fillStyle = PALETTE.inkSoft;
-        ctx.fillText('driving', 900 + ctx.measureText('-7%').width + 14, 626);
+        ctx.fillText('driving', 1230 + ctx.measureText('-7%').width + 14, 686);
         ctx.restore();
       }
     }
@@ -3863,9 +3985,19 @@ export function recessionGaugeScene(g: SceneCtx): void {
     // more tier, 1.7 → 1.85 — a 65s stage gives the figure the premium
     // presence band; the palm solve re-arbitrates (the rim target is 150px
     // from the shoulder at 1.7 — ~140 at 1.85, inside the 162 reach).
-    drawStickmanV2(ctx, 1600, H * 0.70, 1.85, t,
+    // AUDIT-U-06 (ONE REAL EVENT PER HOLD WINDOW): the ~46s gauge hold ran a
+    // single parked staging (the audit's "presenter parked" tell). The walk
+    // engine now steps the operator between TWO certified stations — 1600
+    // and 1668, both inside the palm's reach cone to the rim contact —
+    // keyed to the beat parity: every beat boundary is a visible 900ms
+    // keyed position event (walk-in with stride, not a glide). Iterate 2:
+    // station B moves 1520 → 1668 — the left station put his body over the
+    // dial's '100%' tick and 'Zandi's model' caption (the panel review).
+    const gaTarget = (g.beatIdx ?? 0) % 2 === 1 ? 1668 : 1600;
+    const gaWr = walkIn(g.beatT, 1600, gaTarget, 900, undefined, 1.85, 11);
+    drawStickmanV2(ctx, gaWr.x, H * 0.70, 1.85, t,
       {
-        pose,
+        pose: gaWr.walking ? gaWr.pose : pose,
         // PHASE 3: participant grammar — the beat's hero is the dial system
         // (registered below); the host presents it.
         alpha: 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180),
@@ -5203,7 +5335,12 @@ export function ownerWorkerScene(g: SceneCtx): void {
         // one blob. The stub shifts right (+44) and narrows (168→150): a
         // clean 60px gap to the box, still inside the camera-safe bound.
         const sw = 150, sh = 96;
-        const sx = 1596, sy = branchBFlat + 6; // S20: 46px more edge air
+        // AUDIT-F12 iterate (THE STUB STAYS ON THE COUNTER): the stub at 1596
+        // mapped past the frame edge under the beat's exit camera — the
+        // 'PAYCHECK' header shipped as 'AYCHECK' mid-glyph (712s, both
+        // renders). Design right edge 1500+150=1650 survives the 1.15 push
+        // (1897) with 23px of air; the worker's lunchbox lane (1695+) clears.
+        const sx = 1500, sy = branchBFlat + 6;
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
         ctx.globalAlpha = tp;
@@ -6210,6 +6347,13 @@ export function oddsSpreadScene(g: SceneCtx): void {
     if (t < land(newest) + 2600) {
       pointRect = { x: pinX - 14, y: trackY - 14, w: 28, h: 28 };
     }
+    // AUDIT-F5/U-03 (THE HAND NEVER DRIFTS ONTO TEXT): after the pin's focus
+    // window the point target dropped and the pose's right point-bias let
+    // the arm drift to full extension — the mitten landed ON the axis' end
+    // '100%' label (the 986.9s guard criticals). The point target now
+    // PERSISTS at the newest pin for the whole hold: the hand holds the
+    // data anchor instead of drifting into the label band.
+    pointRect ??= { x: pinX - 14, y: trackY - 14, w: 28, h: 28 };
     const talkO = g.speaking ? talkAt(g.beatT, g.wordTimes) : 0;
     // B5 RE-SPEC: the odds-spread host joins the 1.25 cast tier (was 1.15).
     // B9 RE-SPEC (Visual Quality Audit §3.2 — THE RIGHT-EDGE CROP): the
@@ -6285,7 +6429,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
         .filter((m) => m.at !== cons)
         .sort((a, b) => Math.abs(a.at - cons) - Math.abs(b.at - cons))
         .slice(0, 3);
-      let ox = 360;
+      let ox = 480; // AUDIT: 360 → 480 — the first chip cleared the watermark's screen-mapped right edge by only 9px (the 986.9s fixed criticals)
       ordered.forEach((m, i) => {
         const rp = clamp01((seamO - i * 0.18) / 0.3);
         if (rp <= 0) return;
@@ -6293,7 +6437,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
         const txt = `\u0394${Math.round(Math.abs(m.at - cons))}% \u00b7 ${head}`;
         setFont(ctx, 34, 700);
         const tw = ctx.measureText(txt).width;
-        const x = ox, y = 84, w = tw + 44, h = 50;
+        const x = ox, y = 100, w = tw + 44, h = 50;
         ox = x + w + 22;
         ctx.save();
         ctx.globalAlpha = rp * 0.95;

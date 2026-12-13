@@ -636,8 +636,13 @@ export function roomFill(tone: string): string {
   // R4 (upgrade pack): the room slab mixes one register lighter (0.48 →
   // 0.34 toward the deep tone) — measured frames ran under the register
   // target; ink on the slab still clears 4.5:1.
+  // AUDIT-F25/U-10 (LATE-CHAPTER REGISTER): the ch7/ch8 gold rooms mixed
+  // 0.34 toward goldDeep and measured olive-drab (mean lum ~149, the
+  // darkest frames of the film — the 'one olive-grey world' read survived
+  // the rotation). The gold room steps ONE register richer (0.34 → 0.46
+  // toward goldDeep): warmer, more saturated, still ≥4.5:1 for ink.
   return tone === 'gold'
-    ? mixHex(PALETTE.goldWash, PALETTE.goldDeep, 0.34)
+    ? mixHex(PALETTE.goldWash, PALETTE.goldDeep, 0.46)
     : mixHex(tn.soft, tn.main, 0.34);
 }
 

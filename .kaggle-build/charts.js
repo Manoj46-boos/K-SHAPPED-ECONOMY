@@ -288,7 +288,20 @@ function lineChart(ctx, opts) {
         // card's upper band never carries three full-value plates at once.
         const bandYield = (opts.annotations?.length ?? 0) >= 2 ? 0.55 : 0.94;
         const blW = ctx.measureText(opts.band.label).width + 36;
-        const blX = x + w - 16 - blW;
+        // AUDIT-F7 (the clipped 'all-time-high zo…'): the context-band chip
+        // right-aligns at the plot's right edge — exactly where the axis walker
+        // parks (the c3-ndq sample had his crown clipping the chip's tail). The
+        // chip now dodges the walker's work envelope (body column ±240 + the
+        // raised arm's ~320 reach) by sliding LEFT until its right edge owns
+        // 320px of air, clamped inside the plot — the same law the peak-band
+        // chip already runs.
+        let blX = x + w - 16 - blW;
+        if (opts.crownX !== undefined) {
+            const crown = opts.crownX;
+            if (blX + blW > crown - 320 && blX < crown + 240) {
+                blX = Math.max(x + 16, crown - 320 - blW);
+            }
+        }
         const blY = Math.min(by1, by2) + 2;
         ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.white, bandYield);
         (0, theme_1.roundRect)(ctx, blX, blY, blW, 44, 10);
@@ -340,8 +353,13 @@ function lineChart(ctx, opts) {
             // The chip is often WIDER than its band, so dodging inside the band
             // cannot clear the arm — the chip slides LEFT until its right edge
             // owns 300px of air from the park (clamped inside the plot).
+            // AUDIT-F7 (the clipped 'all-time-high zo…' at the c3-ndq sample):
+            // the in-band cap let the clamp pair cancel and the chip's right
+            // edge land under the walker's crown during the park. The slide is
+            // now UNCONDITIONAL to the arm envelope — the plot clamp below is
+            // the only bound left.
             if (cxL + plWpre / 2 > crown - 300 && cxL - plWpre / 2 < crown + 240) {
-                cxL = Math.min(bx + bw / 2, crown - 300 - plWpre / 2);
+                cxL = crown - 300 - plWpre / 2;
             }
             cxL = Math.max(cxL, x + plWpre / 2 + 8);
             cxL = Math.min(cxL, x + w - plWpre / 2 - 8);
@@ -752,18 +770,41 @@ function lineChart(ctx, opts) {
             const tone = (0, theme_1.TONE)(a.tone).main;
             const rise = (1 - (0, easing_1.easeOutCubic)(app)) * 18;
             const dyA = a.dy ?? 40;
+            // AUDIT-F2/U-01 (the market-standard annotation register): the shipped
+            // 62px sentence plates covered up to ~40% of the plot — the data line
+            // existed only in the gaps. Premium chart grammar (Bloomberg/WSJ call-
+            // outs, Becker prop-scale) keeps the on-plot tag GLANCE-SIZED: the
+            // clause before the '·' separator, ≤18 chars, word-boundary truncated,
+            // at the 46px body register. The full sentence stays in the VO and in
+            // the scene's annotation column; the data dot + leader carry the tie.
+            const annTag = (lbl) => {
+                const head = lbl.split('\u00b7')[0].trim();
+                const bare = head.replace(/^(crosses|dips to|hits|climbs to|falls to|reaches|falls?|rises?)\s+/i, '');
+                if (bare.length <= 18)
+                    return bare;
+                let tag = '';
+                for (const wd of bare.split(/\s+/)) {
+                    if (tag && (tag + ' ' + wd).length > 18)
+                        break;
+                    tag = tag ? tag + ' ' + wd : wd;
+                }
+                return (tag || bare.slice(0, 16)).trimEnd();
+            };
+            const tag = annTag(a.label);
             // V4 FIX (market review §2.2 — ANNOTATION CHIPS ARE CONTENT): the
             // pill system scales up one register — font 46 → 62 (7.7px → 10.3px
             // at the 320 feed) with every derived offset (top/bot/half/radius)
             // scaled proportionally, so the stroke-avoidance search, the crown
             // clamp and the collision registers all measure the REAL plate.
-            const pillFS = 62;
-            const pillH = 62;
-            const pillTop = 46; // plate top above the row (0.74 × pillFS)
-            const pillBot = 16; // plate bottom below the row (0.26 × pillFS)
+            // AUDIT-F2: 62 → 46 — the glance tag at the 46px body register keeps
+            // the 7.6px feed height while halving the plate's plot coverage.
+            const pillFS = 46;
+            const pillH = 46;
+            const pillTop = 34; // plate top above the row (0.74 × pillFS)
+            const pillBot = 12; // plate bottom below the row (0.26 × pillFS)
             (0, theme_1.setFont)(ctx, pillFS, 600);
             ctx.textAlign = 'center';
-            const tw = ctx.measureText(a.label).width;
+            const tw = ctx.measureText(tag).width;
             // ── PHASE-0 (panel report §7-D5 — LABEL-VS-DATA-POINT ANCHORING) ──
             // The shipped defect: the pill's row was clamped AFTER the connector
             // and the data dot were already drawn — when the clamp moved the
@@ -844,12 +885,21 @@ function lineChart(ctx, opts) {
                 if (!opts.band)
                     return null;
                 (0, theme_1.setFont)(ctx, theme_1.TYPE_FLOOR, 600);
-                const blw = ctx.measureText(opts.band.label).width;
+                const blw = ctx.measureText(opts.band.label).width + 36;
                 const by1 = y + h - ((opts.band.to - yMin) / (yMax - yMin)) * h;
                 const by2 = y + h - ((opts.band.from - yMin) / (yMax - yMin)) * h;
                 const bTop = Math.min(by1, by2);
+                // AUDIT-F7: the obstacle tracks the DODGED chip position (the same
+                // walker-envelope slide the draw runs above).
+                let blXo = x + w - 16 - blw;
+                if (opts.crownX !== undefined) {
+                    const crown = opts.crownX;
+                    if (blXo + blw > crown - 320 && blXo < crown + 240) {
+                        blXo = Math.max(x + 16, crown - 320 - blw);
+                    }
+                }
                 (0, theme_1.setFont)(ctx, pillFS, 600);
-                return [x + w - 16 - blw, bTop - 22, blw + 32, 46];
+                return [blXo, bTop - 22, blw + 32, 46];
             })();
             const bandHit = (row, lxA) => {
                 if (!bandRect)
@@ -1248,7 +1298,9 @@ function lineChart(ctx, opts) {
             ctx.stroke();
             ctx.fillStyle = tone;
             // V4: the label centers in the scaled plate (baseline = center + 22)
-            ctx.fillText(a.label, lx2, lyCrown - pillTop + pillH / 2 + 22);
+            // AUDIT-F2: the glance TAG draws, not the sentence — the data keeps
+            // its line-of-sight and the VO carries the full clause.
+            ctx.fillText(tag, lx2, lyCrown - pillTop + pillH / 2 + 16);
             ctx.restore();
             // the data point — drawn LAST so no clamp can ever plate it (§7-D5);
             // it rides `app` only (rule b: the dot stays after the plate fades)

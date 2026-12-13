@@ -1112,32 +1112,43 @@ export function hostSceneV2(g: SceneCtx): void {
     // MARKETS / MAIN STREET labels). Tips now stop at 55% of card width —
     // clear of the right-aligned labels by construction.
     const tipX = fx0 + fw * 0.55;
+    // AUDIT-F22/U-08 (THE MOTIF SPEAKS THE BEAT'S OWN DATA): the K-fig
+    // panel drew the SAME two slopes on every host beat — five identical
+    // plates trained skip. The arrows now key to the beat's own numbers
+    // (`kfig: { up, down, upTag, downTag }` in the beat props, all values
+    // already established on screen): tip offsets 12+v px, tags at the
+    // tips. Same motif, five different diagrams.
+    const kfigP = (g.s.kfig ?? {}) as { up?: number; down?: number; upTag?: string; downTag?: string };
+    const ampUp = Math.min(60, 12 + (kfigP.up ?? 22));
+    const ampDn = Math.min(60, 12 + (kfigP.down ?? 22));
+    const tipUpY = jy - ampUp;
+    const tipDnY = jy + ampDn;
     // the market line — the formation's up-arm color, rising off the junction
     ctx.strokeStyle = PALETTE.upVivid;
     ctx.lineWidth = 7;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(jx, jy);
-    ctx.lineTo(tipX, fy0 + 30);
+    ctx.lineTo(tipX, tipUpY);
     ctx.stroke();
     ctx.fillStyle = PALETTE.upVivid;
     ctx.beginPath();
-    ctx.moveTo(tipX + 18, fy0 + 26);
-    ctx.lineTo(tipX - 8, fy0 + 22);
-    ctx.lineTo(tipX - 2, fy0 + 42);
+    ctx.moveTo(tipX + 18, tipUpY - 4);
+    ctx.lineTo(tipX - 8, tipUpY - 8);
+    ctx.lineTo(tipX - 2, tipUpY + 12);
     ctx.closePath();
     ctx.fill();
     // the main-street line — the formation's down-arm color, falling
     ctx.strokeStyle = PALETTE.downVivid;
     ctx.beginPath();
     ctx.moveTo(jx, jy);
-    ctx.lineTo(tipX, fy0 + fh - 30);
+    ctx.lineTo(tipX, tipDnY);
     ctx.stroke();
     ctx.fillStyle = PALETTE.downVivid;
     ctx.beginPath();
-    ctx.moveTo(tipX + 18, fy0 + fh - 26);
-    ctx.lineTo(tipX - 8, fy0 + fh - 22);
-    ctx.lineTo(tipX - 2, fy0 + fh - 42);
+    ctx.moveTo(tipX + 18, tipDnY + 4);
+    ctx.lineTo(tipX - 8, tipDnY + 8);
+    ctx.lineTo(tipX - 2, tipDnY - 12);
     ctx.closePath();
     ctx.fill();
     // the junction — where the two paths split
@@ -1145,6 +1156,14 @@ export function hostSceneV2(g: SceneCtx): void {
     ctx.beginPath();
     ctx.arc(jx, jy, 9, 0, Math.PI * 2);
     ctx.fill();
+    // the beat's own values at the tips — the panel reads as the beat's
+    // data, not a static brand mark
+    setFont(ctx, 28, 700);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PALETTE.up;
+    ctx.fillText(String(kfigP.upTag ?? ''), tipX + 6, tipUpY - 12);
+    ctx.fillStyle = PALETTE.down;
+    ctx.fillText(String(kfigP.downTag ?? ''), tipX + 6, tipDnY + 26);
     // end labels — right-aligned inside the card, beside their line ends
     setFont(ctx, TYPE_FLOOR, 700);
     ctx.textAlign = 'right';
@@ -1256,6 +1275,15 @@ export function hostSceneV2(g: SceneCtx): void {
     ctx.lineTo(fx0 + fw * 0.72, fy0 + fh + 26);
     ctx.stroke();
     ctx.restore();
+  }
+  // AUDIT-U-07 (the promise's payoff): the twist beat re-arms the cold-open
+  // countdown — 6.5s at the beat's head. Drawn AFTER the host draw (the
+  // walk-in plates a chip drawn first — the same layering law divergeK's
+  // chip documents: UI plating the figure is lower-third grammar, never
+  // the reverse).
+  if (g.s.twistChip) {
+    const chipT = g.s.twistChip as { label?: string };
+    drawTwistChip(ctx, W, t, chipT.label ?? 'THE TWIST', 300, 6500);
   }
 }
 
@@ -1777,6 +1805,51 @@ function drawNumberPanel(
 }
 
 // ── divergeK: the signature moment — two lines become the letter K ──────────
+// ── AUDIT-F21/U-07 — THE PROMISE CHIP ────────────────────────────────────────
+// A 6.5s-lifetime countdown pill with the film's own pulse language
+// (bob / shimmer sweep / breathing halo). One addressable promise, two
+// firings: the cold open (the timestamp) and the twist beat itself (NOW).
+function drawTwistChip(ctx: CanvasRenderingContext2D, W: number, t: number, txt: string, chipIn: number, life: number): void {
+  const ap = clamp01((t - chipIn) / 800) * (1 - clamp01((t - chipIn - life) / 500));
+  if (typeof process !== 'undefined' && process.env.TWIST_DEBUG) console.log('[twistchip]', t, ap, txt);
+  if (ap <= 0) return;
+  ctx.save();
+  setFont(ctx, 34, 600);
+  const tw = ctx.measureText(txt).width;
+  const cx = W * 0.05; // bottom-left anchor: centered, it plated the presenting host's feet at the 2.5x scale
+  const bob = Math.sin(t / 1400 * Math.PI * 2) * 3;
+  const cy = CAPTION_ZONE_TOP - 116 + bob;
+  glowBlob(ctx, cx + (tw + 56) / 2, cy + 27, (tw + 56) * 0.62, PALETTE.gold,
+    (0.08 + 0.08 * (0.5 + 0.5 * Math.sin(t / 900 * Math.PI * 2))) * ap);
+  ctx.globalAlpha = ap;
+  ctx.fillStyle = PALETTE.goldWash;
+  roundRect(ctx, cx, cy, tw + 56, 54, 27);
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = PALETTE.gold;
+  roundRect(ctx, cx, cy, tw + 56, 54, 27);
+  ctx.stroke();
+  // the shimmer sweep — a soft ivory specular band crossing the pill,
+  // clipped to its rounded body, one pass every 2.2s
+  ctx.save();
+  roundRect(ctx, cx, cy, tw + 56, 54, 27);
+  ctx.clip();
+  const sweepW = 110;
+  const phase = (t % 2200) / 2200;
+  const bandX = cx - sweepW + phase * (tw + 56 + sweepW * 2);
+  const sg = ctx.createLinearGradient(bandX, cy, bandX + sweepW, cy + 54);
+  sg.addColorStop(0, rgba('#FFFFFF', 0));
+  sg.addColorStop(0.5, rgba('#FFFFFF', 0.30));
+  sg.addColorStop(1, rgba('#FFFFFF', 0));
+  ctx.fillStyle = sg;
+  ctx.fillRect(cx, cy, tw + 56, 54);
+  ctx.restore();
+  ctx.fillStyle = PALETTE.goldDeep;
+  ctx.textAlign = 'left';
+  ctx.fillText(txt, cx + 28, cy + 35);
+  ctx.restore();
+}
+
 export function divergeKScene(g: SceneCtx): void {
   const { ctx, W, H, s } = g;
   // REPORT-U3 (THE HOOK AT FRAME ZERO): with shockAtZero the scene's
@@ -2455,7 +2528,14 @@ export function divergeKScene(g: SceneCtx): void {
   // (see the note in the growP block above; P1-1 panel re-review fix)
   {
     const bob = Math.sin(t / 850) * 4;
-    const sp2 = clamp01((t - 3000) / 700);
+    // AUDIT-F1/U-00 (ONE STAGING AT A TIME): with `shockAtZero` the film's
+    // frame 0 sits at scene 3700 — inside the shock close-up's window — and
+    // the companion's old clock (sp2 from scene 3000) had him ALREADY at
+    // full alpha, drawn INTO the close-up's flung-arm zone: two hosts
+    // interpenetrating in the film's hook second. The companion now keys to
+    // the close-up's release (scene 4800, where the slide to the present-
+    // ing spot begins) in opening mode; the named variant keeps its clock.
+    const sp2 = opening ? clamp01((t - 4800) / 700) : clamp01((t - 3000) / 700);
     if (sp2 > 0 && growP > 0.55) {
       const pose2 = Stickman.poseAt(t, { gesture: 'close', speaking: false, seed: 9 });
       // ── PHASE 1 (audit §5, FIX 4 — THE REACTION ROLE) ──
@@ -2497,36 +2577,21 @@ export function divergeKScene(g: SceneCtx): void {
       // language") — the 'prof' variant gives him round glasses and a
       // wider torso: a second PERSON with his own silhouette, reading
       // as cast, not copy-paste.
-      // the stool — two legs + a seat under him (drawn first, he stands ON it)
-      {
-        const stX = kx + S * 1.15 + 72;
-        const stY = ky + S * 1.05 + 6 + bob;
-        ctx.save();
-        ctx.globalAlpha = sp2 * 0.9;
-        ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(stX - 26, stY + 34);
-        ctx.lineTo(stX - 16, stY - 26);
-        ctx.moveTo(stX + 26, stY + 34);
-        ctx.lineTo(stX + 16, stY - 26);
-        ctx.stroke();
-        ctx.fillStyle = rgba(PALETTE.goldDeep, 0.75);
-        roundRect(ctx, stX - 34, stY - 34, 68, 12, 6);
-        ctx.fill();
-        ctx.strokeStyle = rgba(PALETTE.ink, 0.6);
-        ctx.lineWidth = 2.5;
-        roundRect(ctx, stX - 34, stY - 34, 68, 12, 6);
-        ctx.stroke();
-        ctx.restore();
-      }
+      // AUDIT-U-05 (THE SECOND PERSON STANDS): the stool under the 1.35-rig
+      // companion read as "a dwarf perched on furniture" — legs crossing
+      // under a seated mini-pose that fused into a blob at side scale
+      // (the 0:03-0:11 samples). He now STANDS on the host's own ground
+      // plane beside the letter — standing figure + mug + beard + glasses
+      // is the cast read at 20px (the standing-prop grammar the audit
+      // prescribed); the market variant keeps its teal vest, the prof his
+      // beard/hair/glasses, the worker his flat cap — one silhouette item
+      // per person at every rig.
       // A5/U-07: the MUG TOAST — at the tear the companion raises the mug
       // (the only sane reaction to the letter ripping in half) and settles.
       const toastT = opening ? 5950 : 300;
       const toastP = clamp01((t - toastT) / 320) * (1 - clamp01((t - toastT - 1500) / 700));
       const poseToast = blendPose(poseF, { ...POSES.wave, smile: 0.6, browRaise: 0.5 }, Math.min(1, toastP * 1.2));
-      drawStickmanV2(ctx, kx + S * 1.15 + 72, ky + S * 1.05 + 6 + bob, compRig, t,
+      drawStickmanV2(ctx, kx + S * 1.15 + 72, H * 0.645 + bob, compRig, t,
         { pose: poseToast, alpha: sp2 * 0.96, flip: true, look: -0.7, scarf: false,
           prop: 'coffee', propScale: 1.5, variant: 'prof' }, 9);
       // PHASE 1 SCALE LAW: the companion registers as a participant; his
@@ -2569,57 +2634,17 @@ export function divergeKScene(g: SceneCtx): void {
   // `opening` mode it arrives WITH the tear (t 4800 — the 2.8s arrival
   // collided with the "AMERICANS CALL THE ECONOMY GOOD" label at t=3.0s).
   if (s.twistChip) {
-    const ap = clamp01((t - (opening ? 4800 : 4200)) / 800);
-    if (ap > 0) {
-      ctx.save();
-      const txt = 'a twist for your portfolio — later in this video';
-      setFont(ctx, 34, 600);
-      const tw = ctx.measureText(txt).width;
-      const cx = W * 0.05; // fix 6.1: the chip anchors bottom-left — centered, it plated the presenting host's feet at the 2.5x scale
-      // 100-JUDGE PANEL / Phase 4 item 4.2 — THE COLD-OPEN SECOND ACT: the
-      // chip used to land at 4.8s and then SIT — the novelty scanner's
-      // first-30s map measured seconds 11-18 (the narration's promise) with
-      // ZERO visible-change events (D-06: an ~8s sub-threshold stretch, the
-      // first hard cut only at 18.9s). The chip now carries the promise's
-      // own pulse — three interleaved ~2s clocks so something on it visibly
-      // changes every 1-2s per the film's own doctrine:
-      //   bob — ±3px, 2.8s period (the chip breathes at its anchor);
-      //   shimmer — a 110px ivory band sweeps the pill every 2.2s, clipped
-      //     to the chip (the specular pass a premium UI token earns);
-      //   halo — the gold glow behind the pill breathes 0.08-0.16, 1.8s.
-      const bob = Math.sin(t / 1400 * Math.PI * 2) * 3;
-      const cy = CAPTION_ZONE_TOP - 116 + bob;
-      // halo first (behind the pill), breathing
-      glowBlob(ctx, cx + (tw + 56) / 2, cy + 27, (tw + 56) * 0.62, PALETTE.gold,
-        (0.08 + 0.08 * (0.5 + 0.5 * Math.sin(t / 900 * Math.PI * 2))) * ap);
-      ctx.globalAlpha = ap;
-      ctx.fillStyle = PALETTE.goldWash;
-      roundRect(ctx, cx, cy, tw + 56, 54, 27);
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = PALETTE.gold;
-      roundRect(ctx, cx, cy, tw + 56, 54, 27);
-      ctx.stroke();
-      // the shimmer sweep — a soft ivory specular band crossing the pill,
-      // clipped to its rounded body, one pass every 2.2s
-      ctx.save();
-      roundRect(ctx, cx, cy, tw + 56, 54, 27);
-      ctx.clip();
-      const sweepW = 110;
-      const phase = (t % 2200) / 2200;
-      const bandX = cx - sweepW + phase * (tw + 56 + sweepW * 2);
-      const sg = ctx.createLinearGradient(bandX, cy, bandX + sweepW, cy + 54);
-      sg.addColorStop(0, rgba('#FFFFFF', 0));
-      sg.addColorStop(0.5, rgba('#FFFFFF', 0.30));
-      sg.addColorStop(1, rgba('#FFFFFF', 0));
-      ctx.fillStyle = sg;
-      ctx.fillRect(cx, cy, tw + 56, 54);
-      ctx.restore();
-      ctx.fillStyle = PALETTE.goldDeep;
-      ctx.textAlign = 'left';
-      ctx.fillText(txt, cx + 28, cy + 35);
-      ctx.restore();
-    }
+    // AUDIT-F21/U-07 (THE PROMISE IS AN ADDRESSABLE COUNTDOWN): the chip
+    // used to ride the whole scene (~66s — a promise repeated twenty times
+    // is HUD litter). It now (a) carries the twist's own film timestamp
+    // ("THE TWIST · 15:08" — an open loop the viewer can wait for), and
+    // (b) lives 6.5s from its arrival, exiting with a 500ms fade. The
+    // second firing rides the twist beat itself (see hostSceneV2), so the
+    // promise and its payoff bookend the first act. Draw shared via
+    // drawTwistChip().
+    const chip = s.twistChip as { label?: string };
+    const chipIn = opening ? 4800 : 4200;
+    drawTwistChip(ctx, W, t, chip.label ?? 'THE TWIST \u00b7 15:08', chipIn, 6500);
   }
   // S1 (visual review round 3 — ONE PROMISE PER FRAME): the 30%-alpha ghost
   // line 'SEVEN COMPANIES' rode the same 11-18s window as the twist chip —
@@ -2791,6 +2816,12 @@ export function recapSplitScene(g: SceneCtx): void {
   // UPGRADE-PACK F2: the letter layers BEHIND the boards so its arms can
   // never plate the SENTIMENT title; see the block at the top of the scene)
   const motto = g.s.motto as string | undefined;
+  // AUDIT-F11 (THE CAPTION LEAVES THE LETTER): both center captions set at
+  // py+ph+140/150 — inside the K's lower-arm sweep (the 'same economy ·
+  // same months' line printed straight through the gold arm, the 7:06
+  // sample). They move to the dedicated bottom lane (H*0.72): below the
+  // arm tips (~640), above the caption zone (800), clear of the side
+  // host (x ≥ 1473) — one clean lane for both branches.
   if (motto) {
     const mp2 = clamp01((t - 2400) / 700);
     if (mp2 > 0) {
@@ -2799,7 +2830,7 @@ export function recapSplitScene(g: SceneCtx): void {
       ctx.textAlign = 'center';
       setFont(ctx, 40, 700);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(motto, W / 2, py + ph + 150);
+      ctx.fillText(motto, W * 0.21, H * 0.72);
       ctx.restore();
     }
   } else {
@@ -2810,7 +2841,7 @@ export function recapSplitScene(g: SceneCtx): void {
       ctx.textAlign = 'center';
       setFont(ctx, 36, 600);
       ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText('same economy · same months', W / 2, py + ph + 140);
+      ctx.fillText('same economy · same months', W * 0.21, H * 0.72);
       ctx.restore();
     }
   }

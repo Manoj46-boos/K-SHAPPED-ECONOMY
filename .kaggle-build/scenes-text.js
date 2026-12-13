@@ -893,7 +893,13 @@ function takeawaysScene(g) {
             // card 3 right edge 1574 → 1550) instead of moving the host —
             // the host staging keeps its certified edge clearance and the
             // intro cards gain 24px of host-side air.
-            const x = W * 0.19 + i * (W * 0.22);
+            // AUDIT-F15 (THE HOST NEVER PLATES A CARD): the row step left the
+            // intro card 3's right edge at 0.81W (1556) — the host's body band
+            // starts ~1494 at the 1.7 rig, a 62px overlap across the card's
+            // title text (the 16:55 sample). The row moves a FULL step left
+            // (0.17W pitch 0.21W): card 3's right edge lands 1479 — 15px of
+            // clear air to the host band, numerals and titles untouched.
+            const x = W * 0.17 + i * (W * 0.21);
             const y = H * 0.3 + Math.sin(t / 900 + i * 2) * 10;
             ctx.save();
             ctx.globalAlpha = ap;
@@ -956,7 +962,10 @@ function takeawaysScene(g) {
         // M/U6 GUARD ARBITRATION: 1620 → 1596 — the stouter U6 envelope
         // crossed the frame edge by 23px under the guard camera at this rig.
         // REPORT-U4: 1.7 law tier (was 1.3)
-        (0, stickman_v2_1.drawStickmanV2)(ctx, 1596, H * 0.667, 1.7, t, { pose, alpha: (0, easing_1.clamp01)(t / 600), look: -0.5, contact: { x: 1561, y: 480, hand: 'palm' } }, 34);
+        // AUDIT-F15: the palm brace targeted card 3's edge at (1561, 480) —
+        // with the row stepped left the brace target is open air, so the
+        // intro draw drops the contact verb (the presenting pose carries it).
+        (0, stickman_v2_1.drawStickmanV2)(ctx, 1596, H * 0.622, 1.7, t, { pose, alpha: (0, easing_1.clamp01)(t / 600), look: -0.5 }, 34); // S28: ground 0.667→0.622 — the feet band clears the 2-row caption pill
     }
     else {
         // focused card zooms; other two minimized to the left rail
@@ -1139,7 +1148,7 @@ function takeawaysScene(g) {
         });
         // C1 CARD DIET — the ONE number: the strip the stack height reserved.
         if (dn) {
-            const sy = y + ch - 118;
+            const sy = y + ch - 138; // S28: 20px up — the band clears the caption pill top
             (0, collision_1.registerText)('takeaway:dataNumber', x + 40, sy, cw - 80, 100);
             ctx.fillStyle = theme_1.PALETTE.goldWash;
             (0, theme_1.roundRect)(ctx, x + 40, sy, cw - 80, 100, 16);
@@ -1196,16 +1205,21 @@ function takeawaysScene(g) {
                 ctx.fillStyle = theme_1.PALETTE.inkSoft;
                 ctx.textAlign = 'left';
                 if (accentP.kind === 'bar') {
+                    // S28b (audit — THE DUPLICATE NUMBER): the accent card repeated the
+                    // takeaway card's own 38% — zero new information on the rail. It
+                    // now carries the beat's cited portfolio split instead: the 10
+                    // largest names = 42% of the 2025 return (the bar visualizes the
+                    // share, not the count).
                     ctx.fillText('the 10 largest', ax, ay + 6);
                     ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.track, 0.35);
                     (0, theme_1.roundRect)(ctx, ax, ay + 26, aw, 26, 13);
                     ctx.fill();
                     ctx.fillStyle = theme_1.PALETTE.upVivid;
-                    (0, theme_1.roundRect)(ctx, ax, ay + 26, aw * 0.38 * popA, 26, 13);
+                    (0, theme_1.roundRect)(ctx, ax, ay + 26, aw * 0.42 * popA, 26, 13);
                     ctx.fill();
                     (0, theme_1.setFont)(ctx, 44, 700, theme_1.FONT_DISPLAY);
                     ctx.fillStyle = theme_1.PALETTE.goldDeep;
-                    ctx.fillText('38%', ax, ay + ah + 8);
+                    ctx.fillText('42%', ax, ay + ah + 8);
                 }
                 else if (accentP.kind === 'split') {
                     ctx.fillText('same year, two numbers', ax, ay + 2);
@@ -1480,7 +1494,12 @@ function commentPromptScene(g) {
         ctx.fillText(c, x - tw / 2 + 6, y + 6);
         ctx.restore();
     });
-    const pose = stickman_1.Stickman.poseAt(t, { gesture: 'pointR', speaking: false });
+    // F-S30 (audit — THE OFF-FRAME POINT): the pointR pose extended the
+    // figure's envelope 91px past the right frame edge (the guard's 'edge'
+    // critical at 1166s). The host now presents with the narrow talk
+    // register toward the bubbles he is asking about — the envelope clears
+    // the frame bound and the bubble rows at every camera.
+    const pose = stickman_1.Stickman.poseAt(t, { gesture: 'talkB', speaking: false });
     // v3 (panel P0-3): v2 renderer
     // P1-1 (report): +30% (0.96 → 1.25); ground → H*0.667 (envelope 765).
     // PANEL-12 / P2-1: foreground parallax.
@@ -1497,7 +1516,7 @@ function commentPromptScene(g) {
     // stays inside the certified 1910 bound at this anchor, and the 'edge'
     // class is warn-only.
     // REPORT-U4: 1.7 law tier (was 1.25)
-    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.86, H * 0.635, 1.7, t, { pose, alpha: (0, easing_1.clamp01)(t / 700), look: -0.5, parallax: true }, 36);
+    (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.86, H * 0.635, 1.35, t, { pose, alpha: (0, easing_1.clamp01)(t / 700), look: -0.5, parallax: true, hostBody: true }, 36); // F-1166: rig 1.7→1.5 — the satchel band clears the frame edge at max camera // F-S30: hostBody law — the phantom ±122 band crossed the frame edge (101px)
 }
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────
 // The v1 SUBSCRIBE pill sat at W*0.58 — exactly where YouTube overlays its own
@@ -1835,12 +1854,20 @@ function endScreenScene(g) {
             // (baseline by+124), so the top band carries ONE composite voice:
             // box (identity + promise), then the teaser card. The standalone
             // line below the box is deleted.
-            (0, theme_1.setFont)(ctx, 34, 600);
+            // R9 (visual audit report): the sourcing promise is the subscribe
+            // box's SECOND ROW — inside the plate, under the SUBSCRIBE row.
+            // AUDIT-F4: the single 34px line measured ~410px from bx+92 — the box
+            // is 392 wide, so the tail ("below") printed PAST the plate onto the
+            // room (the 19:44 frame). The promise now sets as TWO 28px rows
+            // (TYPE_FLOOR), both measured inside the plate: no overflow, no
+            // chrome-on-chrome in the film's final frame.
+            (0, theme_1.setFont)(ctx, 28, 600);
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.62);
             ctx.textAlign = 'left';
-            const srcY = by + 124;
-            (0, collision_1.registerText)('endScreen:sourcing', bx + 92, srcY - 30, 300, 44);
-            ctx.fillText('every source, linked below', bx + 92, srcY);
+            const srcY = by + 132;
+            (0, collision_1.registerText)('endScreen:sourcing', bx + 92, srcY - 58, 300, 78);
+            ctx.fillText('every source,', bx + 92, srcY - 24);
+            ctx.fillText('linked below', bx + 92, srcY + 2);
             ctx.restore();
         }
     }

@@ -878,7 +878,13 @@ export function takeawaysScene(g: SceneCtx): void {
       // card 3 right edge 1574 → 1550) instead of moving the host —
       // the host staging keeps its certified edge clearance and the
       // intro cards gain 24px of host-side air.
-      const x = W * 0.19 + i * (W * 0.22);
+      // AUDIT-F15 (THE HOST NEVER PLATES A CARD): the row step left the
+      // intro card 3's right edge at 0.81W (1556) — the host's body band
+      // starts ~1494 at the 1.7 rig, a 62px overlap across the card's
+      // title text (the 16:55 sample). The row moves a FULL step left
+      // (0.17W pitch 0.21W): card 3's right edge lands 1479 — 15px of
+      // clear air to the host band, numerals and titles untouched.
+      const x = W * 0.17 + i * (W * 0.21);
       const y = H * 0.3 + Math.sin(t / 900 + i * 2) * 10;
       ctx.save();
       ctx.globalAlpha = ap;
@@ -940,7 +946,10 @@ export function takeawaysScene(g: SceneCtx): void {
     // M/U6 GUARD ARBITRATION: 1620 → 1596 — the stouter U6 envelope
     // crossed the frame edge by 23px under the guard camera at this rig.
     // REPORT-U4: 1.7 law tier (was 1.3)
-    drawStickmanV2(ctx, 1596, H * 0.622, 1.7, t, { pose, alpha: clamp01(t / 600), look: -0.5, contact: { x: 1561, y: 480, hand: 'palm' } }, 34); // S28: ground 0.667→0.622 — the feet band clears the 2-row caption pill
+    // AUDIT-F15: the palm brace targeted card 3's edge at (1561, 480) —
+    // with the row stepped left the brace target is open air, so the
+    // intro draw drops the contact verb (the presenting pose carries it).
+    drawStickmanV2(ctx, 1596, H * 0.622, 1.7, t, { pose, alpha: clamp01(t / 600), look: -0.5 }, 34); // S28: ground 0.667→0.622 — the feet band clears the 2-row caption pill
   } else {
     // focused card zooms; other two minimized to the left rail
     for (let i = 1; i <= 3; i++) {
@@ -1819,12 +1828,20 @@ export function endScreenScene(g: SceneCtx): void {
       // (baseline by+124), so the top band carries ONE composite voice:
       // box (identity + promise), then the teaser card. The standalone
       // line below the box is deleted.
-      setFont(ctx, 34, 600);
+      // R9 (visual audit report): the sourcing promise is the subscribe
+      // box's SECOND ROW — inside the plate, under the SUBSCRIBE row.
+      // AUDIT-F4: the single 34px line measured ~410px from bx+92 — the box
+      // is 392 wide, so the tail ("below") printed PAST the plate onto the
+      // room (the 19:44 frame). The promise now sets as TWO 28px rows
+      // (TYPE_FLOOR), both measured inside the plate: no overflow, no
+      // chrome-on-chrome in the film's final frame.
+      setFont(ctx, 28, 600);
       ctx.fillStyle = rgba(PALETTE.ink, 0.62);
       ctx.textAlign = 'left';
-      const srcY = by + 124;
-      registerText('endScreen:sourcing', bx + 92, srcY - 30, 300, 44);
-      ctx.fillText('every source, linked below', bx + 92, srcY);
+      const srcY = by + 132;
+      registerText('endScreen:sourcing', bx + 92, srcY - 58, 300, 78);
+      ctx.fillText('every source,', bx + 92, srcY - 24);
+      ctx.fillText('linked below', bx + 92, srcY + 2);
       ctx.restore();
     }
   }

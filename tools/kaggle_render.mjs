@@ -233,6 +233,29 @@ proc.stdin.end();
 await new Promise((r) => proc.on('close', r));
 console.log(`done: ${n} frames → ${out} (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
 
+// AUDIT-U-11 (THE 320PX GATE RIDES THE RENDER): the median high-RPM viewer
+// judges the frame at the 320px feed — regressions like the cold-open
+// double-figure shipped because the gate was only run by hand. One
+// phone-feed twin per chapter (a mid-chapter frame downsampled to 320px
+// wide) now saves next to the mp4 and indexes into the guard summary, so
+// the upload check LOOKS at the feed, not the 1080 master.
+const feedTwins = [];
+{
+  const chapterStarts = tl.chapters.map((c) => c.startMs + Math.min(12000, (c.endMs - c.startMs) * 0.4));
+  const feedCanvas = createCanvas(320, 180);
+  const fctx = feedCanvas.getContext('2d');
+  fctx.imageSmoothingQuality = 'high';
+  chapterStarts.forEach((tC, ci) => {
+    if (tC < start || tC > end) return;
+    drawFrame(ctx, tl, tC, OPTS);
+    fctx.drawImage(canvas, 0, 0, 320, 180);
+    const fp = `${out}.feed320-ch${String(ci + 1).padStart(2, '0')}.png`;
+    fs.writeFileSync(fp, feedCanvas.toBuffer('image/png'));
+    feedTwins.push(fp);
+  });
+  console.log(`feed320 twins: ${feedTwins.length}/${chapterStarts.length} chapters → ${path.dirname(path.resolve(out))}`);
+}
+
 // R3 (F30): the guard summary rides next to the mp4 — first 200 violation
 // entries plus the totals, written even on a clean pass. Never aborts
 // mid-render: the mp4 above is complete either way.
@@ -242,6 +265,7 @@ fs.writeFileSync(guardPath, JSON.stringify({
   violations: guardEntries.slice(0, 200),
   criticalCount,
   total: guardEntries.length,
+  feedTwins,
 }, null, 2));
 
 // 5. U9 — AUDIO MUX (the headless cut is upload-ready, no manual editing):

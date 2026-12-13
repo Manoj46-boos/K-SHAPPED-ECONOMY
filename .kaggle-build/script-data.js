@@ -38,7 +38,7 @@ exports.SCRIPT = [
                 pauseAfter: 600,
                 voStyle: 'urgent',
                 scene: P('divergeK', 'c1-k-open', {
-                    twistChip: true,
+                    twistChip: { label: 'THE TWIST \u00b7 15:08' },
                     opening: true,
                     // REPORT-U3: the cold open starts AT the shock pose — frame zero
                     // is the hook face, the K tear lands ~2.4 s in.
@@ -96,7 +96,7 @@ exports.SCRIPT = [
                 pauseAfter: 800,
                 voStyle: 'calm',
                 scene: P('divergeK', 'c1-k', {
-                    twistChip: true,
+                    twistChip: { label: 'THE TWIST \u00b7 15:08' },
                     // v4 (audit P0-6): the naming beat — the same K the video opened
                     // on, now completing with its labels: THE MARKET / THE MOOD.
                     // v3 (panel P1-6): hostSide removed — divergeKScene always stages
@@ -120,6 +120,7 @@ exports.SCRIPT = [
                 vo: 'Let\u2019s start where the good news is loudest: the market.',
                 pauseAfter: 400,
                 scene: P('host', 'c3-lead', {
+                    kfig: { up: 18, down: 16, upTag: '+18%', downTag: '\u221216%' },
                     stage: 'chartstand',
                     gesture: 'present',
                     expression: 'warm',
@@ -281,6 +282,7 @@ exports.SCRIPT = [
                 vo: 'Now the other side of the K — and this is where the story actually gets more interesting than one scary number.',
                 pauseAfter: 500,
                 scene: P('host', 'c4-flip', {
+                    kfig: { up: 18, down: 45, upTag: '+18%', downTag: '\u221245%' },
                     stage: 'kflip',
                     // v5 (audit P1-3): 'flip' was a dead gesture name (rendered idle) —
                     // the intended beat is curiosity about the other side of the K
@@ -568,6 +570,7 @@ exports.SCRIPT = [
                 vo: 'Time to answer the “why,” starting with the top of the K.',
                 pauseAfter: 450,
                 scene: P('host', 'c6-climb', {
+                    kfig: { up: 24, down: 12, upTag: '+24%', downTag: '\u221212%' },
                     stage: 'kclimb',
                     gesture: 'climb',
                     expression: 'warm',
@@ -624,6 +627,7 @@ exports.SCRIPT = [
                 vo: 'Now flip to the bottom of the K — and start with debt, because the numbers here are stark.',
                 pauseAfter: 500,
                 scene: P('host', 'c7-lead', {
+                    kfig: { up: 22, down: 13, upTag: '+22%', downTag: '13.1%' },
                     stage: 'kdescend',
                     // v5 (audit P1-3): 'flip' was dead (rendered idle); the beat is
                     // bracing the viewer for stark debt numbers — facepalm dismay
@@ -758,6 +762,8 @@ exports.SCRIPT = [
                 voStyle: 'reveal',
                 dropOut: true, // v8: silence, then the K-motif slams in on "twist"
                 scene: P('host', 'c8-twist', {
+                    twistChip: { label: 'THE TWIST \u00b7 NOW' },
+                    kfig: { up: 42, down: 1.5, upTag: '42%', downTag: '1.5%' },
                     stage: 'spot',
                     // v5 (audit P1-3): peak curiosity — the host leans into the twist
                     gesture: 'leanIn',
@@ -897,6 +903,7 @@ exports.SCRIPT = [
                 vo: 'None of that means throwing up your hands. It means knowing which number you\u2019re looking at, and why smart people can disagree about it — because in an economy shaped like this one, that\u2019s usually the difference between reacting to a headline and actually understanding one.',
                 pauseAfter: 700,
                 scene: P('host', 'c9-close', {
+                    kfig: { up: 18, down: 16, upTag: '+18%', downTag: '\u221216%' },
                     stage: 'spot',
                     gesture: 'close',
                     expression: 'warm',

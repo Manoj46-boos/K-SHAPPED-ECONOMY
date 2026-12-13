@@ -2533,7 +2533,11 @@ export function drawStickmanV2(
     // the caricature rule the rig math promised (benchmarked against the
     // premium stick-figure close-up canon: head ≈ shoulder width).
     const wH = prof ? 24.3 : capWear ? 23.0 : 21.0, wW = prof ? 20.5 : capWear ? 19.4 : 17.5;
-    const wC = (prof ? 38.0 : capWear ? 36.2 : 34.8) * chestBreathe, wS = (prof ? 31.7 : capWear ? 31.0 : 30.2) * chestBreathe;
+    // AUDIT-F16/U-04: the shoulder line widens +12% (the head:shoulder
+    // canon — head ≈0.85-0.95× the shoulder span) so the silhouette reads
+    // "square-shouldered character", not "egg on a pin".
+    const wC = (prof ? 38.0 : capWear ? 36.2 : 34.8) * chestBreathe,
+          wS = (prof ? 35.5 : capWear ? 34.7 : 33.8) * chestBreathe;
     const rX = (h: number, w: number) => tdx * h + tnx * w;
     const rY = (h: number, w: number) => ty0 + tdy * h + tny * w;
     const lX = (h: number, w: number) => tdx * h - tnx * w;
@@ -2601,40 +2605,24 @@ export function drawStickmanV2(
       // C4 (SIGNATURE ITEMS): the K pin and the chest monogram are RETIRED —
       // the vest is the brand, and five stacked accessories fused at feed
       // scale. Glasses + crest + scarf stay; the watch (U8) rides the wrist.
-      if (!feedRig) {
-      // SHIRT: ivory center column behind the tie
+      // AUDIT-F17/U-04 (THE CLEAN CHEST): the ivory shirt column + ink tie
+      // fused into "gold poncho + pale placket + two dark stripes" at every
+      // register (the 17:56 close-up sample) — three adjacent stripes on a
+      // small figure is the template-explainer tell. The chest is now TWO
+      // masses: the dark tee under-layer and the gold vest fronts meeting
+      // at a slim placket. (Benchmark: the Becker single-mass identity —
+      // one owned color per character; accessories ≤ 3 at feed scale.)
+      // TEE: dark bronze under-layer where the vest fronts part
       ctx.fillStyle = OF.tee;
       ctx.beginPath();
-      ctx.moveTo(rX(0.97, wS * 0.40), rY(0.97, wS * 0.40));
-      ctx.quadraticCurveTo(rX(0.80, wW * 0.17), rY(0.80, wW * 0.17), rX(0.40, wW * 0.11), rY(0.40, wW * 0.11));
-      ctx.lineTo(lX(0.40, wW * 0.11), lY(0.40, wW * 0.11));
-      ctx.quadraticCurveTo(lX(0.80, wW * 0.17), lY(0.80, wW * 0.17), lX(0.97, wS * 0.40), lY(0.97, wS * 0.40));
+      ctx.moveTo(rX(0.97, wS * 0.34), rY(0.97, wS * 0.34));
+      ctx.quadraticCurveTo(rX(0.80, wW * 0.13), rY(0.80, wW * 0.13), rX(0.06, wW * 0.115), rY(0.06, wW * 0.115));
+      ctx.lineTo(lX(0.06, wW * 0.115), lY(0.06, wW * 0.115));
+      ctx.quadraticCurveTo(lX(0.80, wW * 0.13), lY(0.80, wW * 0.13), lX(0.97, wS * 0.34), lY(0.97, wS * 0.34));
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = rgba(ink, 0.80);
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-      // TIE: ink knot + blade down the center line
-      ctx.fillStyle = ink;
-      ctx.beginPath();
-      ctx.moveTo(rX(0.935, wS * 0.10), rY(0.935, wS * 0.10));
-      ctx.lineTo(rX(0.885, wS * 0.17), rY(0.885, wS * 0.17));
-      ctx.lineTo(lX(0.885, wS * 0.17), lY(0.885, wS * 0.17));
-      ctx.lineTo(lX(0.935, wS * 0.10), lY(0.935, wS * 0.10));
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(rX(0.875, wS * 0.15), rY(0.875, wS * 0.15));
-      ctx.lineTo(rX(0.42, wW * 0.085), rY(0.42, wW * 0.085));
-      ctx.lineTo(rX(0.345, wW * 0.05), rY(0.345, wW * 0.05));
-      ctx.lineTo(lX(0.345, wW * 0.05), lY(0.345, wW * 0.05));
-      ctx.lineTo(lX(0.42, wW * 0.085), lY(0.42, wW * 0.085));
-      ctx.lineTo(lX(0.875, wS * 0.15), lY(0.875, wS * 0.15));
-      ctx.closePath();
-      ctx.fill();
-      } // !feedRig — shirt + tie are hero-register details (R3)
       // VEST PANELS: two gold fronts, lapel break at the top, the opening
-      // widening toward the hem so shirt + tie keep the center column
+      // narrowing to a slim placket so the tee reads as one dark seam
       for (const sgn of [1, -1] as const) {
         const vX = (h: number, w: number): number => (sgn > 0 ? rX(h, w) : lX(h, w));
         const vY = (h: number, w: number): number => (sgn > 0 ? rY(h, w) : lY(h, w));
@@ -2642,8 +2630,8 @@ export function drawStickmanV2(
         ctx.beginPath();
         ctx.moveTo(vX(0.985, wS * 0.80), vY(0.985, wS * 0.80));
         ctx.lineTo(vX(0.90, wS * 0.28), vY(0.90, wS * 0.28));
-        ctx.lineTo(vX(0.72, wW * 0.34), vY(0.72, wW * 0.34));
-        ctx.lineTo(vX(0.06, wW * 0.30), vY(0.06, wW * 0.30));
+        ctx.lineTo(vX(0.72, wW * 0.17), vY(0.72, wW * 0.17));
+        ctx.lineTo(vX(0.06, wW * 0.13), vY(0.06, wW * 0.13));
         ctx.lineTo(vX(0.06, wW * 0.94), vY(0.06, wW * 0.94));
         ctx.quadraticCurveTo(vX(0.5, wW * 0.97), vY(0.5, wW * 0.97), vX(0.75, wC * 0.88), vY(0.75, wC * 0.88));
         ctx.quadraticCurveTo(vX(0.90, wC * 0.86), vY(0.90, wC * 0.86), vX(0.985, wS * 0.80), vY(0.985, wS * 0.80));
@@ -3572,7 +3560,14 @@ export function drawStickmanV2(
   // 0.80 the head lands ≈0.9× the shoulders: the caricature band the
   // premium stick-figure canon holds (head ≈ shoulder width), without
   // re-entering the "pea-head" register the 0.67 tune drew.
-  const HEAD_SHRINK = 0.80;
+  // AUDIT-F16/U-04 (THE SILHOUETTE REBALANCE): the 17:56 close-up still
+  // measured the egg at ~1.2-1.4× the sloping shoulder line — the
+  // bobblehead band. Two moves land the canon ratio together: the egg
+  // shrinks one more step (0.80 → 0.72) and the SHOULDER LINE widens
+  // (+12% below, matching the chest capsule). The screen-space feature
+  // floors keep the face fill at its committed register inside the
+  // smaller skull.
+  const HEAD_SHRINK = 0.72;
   ctx.scale(faceS * HEAD_SHRINK * (1 - 0.12 * yawMag) * (1 + jawOpen * 0.04), faceS * HEAD_SHRINK * (1 - jawOpen * 0.04));
   // Panel round 2: the head outline yaws ±14° about the neck; the FACE
   // rotates an additional fraction of the same term about the head's own
@@ -3686,7 +3681,13 @@ export function drawStickmanV2(
     // +18% step still left the comma 4-6px at the side stagings — under
     // the feed's identity floor. The step rises to +32%: the crest is the
     // one non-gold signature detail and must NAME the silhouette at 320px.
-    const cr = scale < 1.5 ? 1.32 : 1;
+    // AUDIT-F19 (ONE CHARACTER SHEET): the crest rode a rig-quantized step
+    // (×1.0 hero / ×1.32 below 1.5) — the comma jumped size between rigs
+    // and shrank to a whisper at side stagings. It now sizes in SCREEN
+    // space (the comma's 13-unit base targets ~11px on screen, clamped
+    // 0.8-1.5 local) so the crest is the silhouette's constant at every
+    // register — one character sheet, one signature size.
+    const cr = Math.max(0.8, Math.min(1.5, 11 / (13 * scale * faceS * HEAD_SHRINK)));
     ctx.fillStyle = ink;
     ctx.beginPath();
     ctx.moveTo(-13 * cr, -26 * cr);
