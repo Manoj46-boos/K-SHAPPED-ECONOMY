@@ -9,7 +9,9 @@
  * Kaggle setup (one notebook cell):
  *   !git clone https://github.com/Manoj46-boos/K-SHAPPED-ECONOMY
  *   %cd K-SHAPPED-ECONOMY
- *   !npm install --no-save canvas typescript@5.6.3 ffmpeg-static   # ~2 min
+ *   [DEPRECATED — crashes on Node >= 20 (ERR_AMBIGUOUS_MODULE_SYNTAX).]
+ *   Use tools/render_kaggle.cjs below. Kept only for the browser-studio parity check.
+ *   !npm install --no-save canvas@3.2.0 typescript@5.6.3 ffmpeg-static   # ~2 min
  *   !node tools/kaggle_render.mjs --start 0 --end 1168000 --fps 30 --out /kaggle/working/k.mp4
  *
  * Then upload the MP4 to Hugging Face (see upload_hf.py in this folder):

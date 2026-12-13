@@ -940,7 +940,7 @@ export function takeawaysScene(g: SceneCtx): void {
     // M/U6 GUARD ARBITRATION: 1620 → 1596 — the stouter U6 envelope
     // crossed the frame edge by 23px under the guard camera at this rig.
     // REPORT-U4: 1.7 law tier (was 1.3)
-    drawStickmanV2(ctx, 1596, H * 0.667, 1.7, t, { pose, alpha: clamp01(t / 600), look: -0.5, contact: { x: 1561, y: 480, hand: 'palm' } }, 34);
+    drawStickmanV2(ctx, 1596, H * 0.622, 1.7, t, { pose, alpha: clamp01(t / 600), look: -0.5, contact: { x: 1561, y: 480, hand: 'palm' } }, 34); // S28: ground 0.667→0.622 — the feet band clears the 2-row caption pill
   } else {
     // focused card zooms; other two minimized to the left rail
     for (let i = 1; i <= 3; i++) {
@@ -1121,7 +1121,7 @@ export function takeawaysScene(g: SceneCtx): void {
     });
     // C1 CARD DIET — the ONE number: the strip the stack height reserved.
     if (dn) {
-      const sy = y + ch - 118;
+      const sy = y + ch - 138; // S28: 20px up — the band clears the caption pill top
       registerText('takeaway:dataNumber', x + 40, sy, cw - 80, 100);
       ctx.fillStyle = PALETTE.goldWash;
       roundRect(ctx, x + 40, sy, cw - 80, 100, 16);
@@ -1178,14 +1178,19 @@ export function takeawaysScene(g: SceneCtx): void {
         ctx.fillStyle = PALETTE.inkSoft;
         ctx.textAlign = 'left';
         if (accentP.kind === 'bar') {
+          // S28b (audit — THE DUPLICATE NUMBER): the accent card repeated the
+          // takeaway card's own 38% — zero new information on the rail. It
+          // now carries the beat's cited portfolio split instead: the 10
+          // largest names = 42% of the 2025 return (the bar visualizes the
+          // share, not the count).
           ctx.fillText('the 10 largest', ax, ay + 6);
           ctx.fillStyle = rgba(PALETTE.track, 0.35);
           roundRect(ctx, ax, ay + 26, aw, 26, 13); ctx.fill();
           ctx.fillStyle = PALETTE.upVivid;
-          roundRect(ctx, ax, ay + 26, aw * 0.38 * popA, 26, 13); ctx.fill();
+          roundRect(ctx, ax, ay + 26, aw * 0.42 * popA, 26, 13); ctx.fill();
           setFont(ctx, 44, 700, FONT_DISPLAY);
           ctx.fillStyle = PALETTE.goldDeep;
-          ctx.fillText('38%', ax, ay + ah + 8);
+          ctx.fillText('42%', ax, ay + ah + 8);
         } else if (accentP.kind === 'split') {
           ctx.fillText('same year, two numbers', ax, ay + 2);
           ctx.fillStyle = PALETTE.downVivid;
@@ -1453,7 +1458,12 @@ export function commentPromptScene(g: SceneCtx): void {
     ctx.fillText(c, x - tw / 2 + 6, y + 6);
     ctx.restore();
   });
-  const pose = Stickman.poseAt(t, { gesture: 'pointR', speaking: false });
+  // F-S30 (audit — THE OFF-FRAME POINT): the pointR pose extended the
+  // figure's envelope 91px past the right frame edge (the guard's 'edge'
+  // critical at 1166s). The host now presents with the narrow talk
+  // register toward the bubbles he is asking about — the envelope clears
+  // the frame bound and the bubble rows at every camera.
+  const pose = Stickman.poseAt(t, { gesture: 'talkB', speaking: false });
   // v3 (panel P0-3): v2 renderer
   // P1-1 (report): +30% (0.96 → 1.25); ground → H*0.667 (envelope 765).
   // PANEL-12 / P2-1: foreground parallax.
@@ -1470,7 +1480,7 @@ export function commentPromptScene(g: SceneCtx): void {
   // stays inside the certified 1910 bound at this anchor, and the 'edge'
   // class is warn-only.
   // REPORT-U4: 1.7 law tier (was 1.25)
-  drawStickmanV2(ctx, W * 0.86, H * 0.635, 1.7, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true }, 36);
+  drawStickmanV2(ctx, W * 0.86, H * 0.635, 1.35, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true, hostBody: true }, 36); // F-1166: rig 1.7→1.5 — the satchel band clears the frame edge at max camera // F-S30: hostBody law — the phantom ±122 band crossed the frame edge (101px)
 }
 
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────

@@ -90,6 +90,15 @@ const BODY_MASS = '#7A5D10';
 // logic) and the GOLD VEST panel below widens to own the chest band, so the
 // silhouette's brand color finally outweighs the base cloth.
 const OUTFIT = { tee: '#E9DFC6', vest: '#D9B224', trouser: '#2A3432' } as const;
+/** REPORT-U4 (audit upgrade 4 — THE CAST TABLE): the film's three residents.
+ *  host = The Analyst (gold vest, crest), main = Main Street (flat cap,
+ *  coral vest), market = The Market (teal vest + tie). Scenes place them by
+ *  role — one silhouette each, readable at 320px. */
+export const CAST = {
+  host: { variant: undefined as 'main' | 'market' | undefined },
+  main: { variant: 'main' as const },
+  market: { variant: 'market' as const },
+};
 /** AUDIT-ROUND-3 iter-2 (ONE INK, ALL FOUR LIMBS): the gold near-arm
  *  sleeve (ARM_MASS) read to the re-review panel as "the near limb
  *  darker/warmer in tone than the far — the mismatched limb shading
@@ -1702,7 +1711,7 @@ export function drawStickmanV2(
      *  Phase 1): 'worker' draws the flat-cap variant — "the worker gets
      *  a cap". Accessory + color per role, never scale: the ownerWorker
      *  panels read as CAST, not copies. */
-    variant?: 'prof' | 'worker';
+    variant?: 'prof' | 'worker' | 'main' | 'market';
     /** BLUEPRINT Phase 2 (report §11): the reaction-beat jaw multiplier —
      *  the shock/wry/warm poses drive a 2x jaw opening on the twist so the
      *  gasp reads at 320px. Drive from the reaction envelope at the call
@@ -2238,6 +2247,17 @@ export function drawStickmanV2(
   // with an ivory brim-edge line so the cap reads as a DIFFERENT
   // silhouette at 320px — the ownerWorker pair becomes cast, not copies.
   const worker = r.variant === 'worker';
+  // REPORT-U4 (audit upgrade 4 — THE THREE-PERSON CAST): 'main' is Main
+  // Street (the worker's flat-cap silhouette, coral vest — the mood side of
+  // the K), 'market' is The Market (teal vest + tie, no cap). Same rig, one
+  // outfit override each — the cast differentiates by VALUE + silhouette,
+  // never by scale.
+  const main = r.variant === 'main';
+  const market = r.variant === 'market';
+  const capWear = worker || main;
+  const OF = main ? { tee: '#F2DAD2', vest: '#C2542E', trouser: '#3A3A28' }
+    : market ? { tee: '#C9E2DA', vest: '#0B6E63', trouser: '#2A3432' }
+    : OUTFIT;
   // U2 (market review Table 5 — WEIGHT THE WORKING LIMBS): one taper per
   // camera distance.
   // A1 FIX (100-JUDGE PANEL REPORT §2.1 — SCARECROW PROPORTIONS): the hard
@@ -2512,8 +2532,8 @@ export function drawStickmanV2(
     // capsule register widens ~20% so the head lands ≈0.9× the shoulders,
     // the caricature rule the rig math promised (benchmarked against the
     // premium stick-figure close-up canon: head ≈ shoulder width).
-    const wH = prof ? 24.3 : worker ? 23.0 : 21.0, wW = prof ? 20.5 : worker ? 19.4 : 17.5;
-    const wC = (prof ? 38.0 : worker ? 36.2 : 34.8) * chestBreathe, wS = (prof ? 31.7 : worker ? 31.0 : 30.2) * chestBreathe;
+    const wH = prof ? 24.3 : capWear ? 23.0 : 21.0, wW = prof ? 20.5 : capWear ? 19.4 : 17.5;
+    const wC = (prof ? 38.0 : capWear ? 36.2 : 34.8) * chestBreathe, wS = (prof ? 31.7 : capWear ? 31.0 : 30.2) * chestBreathe;
     const rX = (h: number, w: number) => tdx * h + tnx * w;
     const rY = (h: number, w: number) => ty0 + tdy * h + tny * w;
     const lX = (h: number, w: number) => tdx * h - tnx * w;
@@ -2537,7 +2557,7 @@ export function drawStickmanV2(
     // FP0 (Verdict P0 — CAST BY VALUE): the worker stops sharing the host's
     // bronze tee — his torso mass drops to a lighter WARM GRAY-INK so the
     // ownerWorker pair differentiates by VALUE, not just by cap shape.
-    const torsoMass = prof ? ink : worker ? '#6B6157' : OUTFIT.tee;
+    const torsoMass = prof ? ink : worker ? '#6B6157' : OF.tee;
     ctx.fillStyle = torsoMass;
     ctx.beginPath();
     ctx.moveTo(rX(0, wH), rY(0, wH));
@@ -2583,7 +2603,7 @@ export function drawStickmanV2(
       // scale. Glasses + crest + scarf stay; the watch (U8) rides the wrist.
       if (!feedRig) {
       // SHIRT: ivory center column behind the tie
-      ctx.fillStyle = OUTFIT.tee;
+      ctx.fillStyle = OF.tee;
       ctx.beginPath();
       ctx.moveTo(rX(0.97, wS * 0.40), rY(0.97, wS * 0.40));
       ctx.quadraticCurveTo(rX(0.80, wW * 0.17), rY(0.80, wW * 0.17), rX(0.40, wW * 0.11), rY(0.40, wW * 0.11));
@@ -2618,7 +2638,7 @@ export function drawStickmanV2(
       for (const sgn of [1, -1] as const) {
         const vX = (h: number, w: number): number => (sgn > 0 ? rX(h, w) : lX(h, w));
         const vY = (h: number, w: number): number => (sgn > 0 ? rY(h, w) : lY(h, w));
-        ctx.fillStyle = OUTFIT.vest;
+        ctx.fillStyle = OF.vest;
         ctx.beginPath();
         ctx.moveTo(vX(0.985, wS * 0.80), vY(0.985, wS * 0.80));
         ctx.lineTo(vX(0.90, wS * 0.28), vY(0.90, wS * 0.28));
@@ -2652,7 +2672,7 @@ export function drawStickmanV2(
     // shoulder caps — small rounded delts at the shoulder line (vest gold:
     // the deltoid sits on the vest's shoulder strap; the worker's stay on
     // his gray-ink torso — FP0 cast-by-value)
-    ctx.fillStyle = prof || worker ? torsoMass : OUTFIT.vest;
+    ctx.fillStyle = prof || worker ? torsoMass : OF.vest;
     ctx.beginPath();
     ctx.arc(rX(0.92, wS * 0.6), rY(0.92, wS * 0.6), wS * 0.45, 0, Math.PI * 2);
     ctx.fill();
@@ -2663,7 +2683,7 @@ export function drawStickmanV2(
     // (U-01: the host's pelvis grounds in the TROUSER tone — with the tee now
     // ivory, a pale pelvis would unmoor the figure's dark-mass base; the
     // prof/worker keep their own torso masses)
-    ctx.fillStyle = prof || worker ? torsoMass : OUTFIT.trouser;
+    ctx.fillStyle = prof || worker ? torsoMass : OF.trouser;
     ctx.beginPath();
     ctx.ellipse(tx0 + tdx * 0.08, ty0 + tdy * 0.08, wH * 0.95, wH * 0.40, Math.atan2(tdx, -tdy), 0, Math.PI * 2);
     ctx.fill();
@@ -3146,7 +3166,7 @@ export function drawStickmanV2(
     const wa = pose.rAL * D2R;
     const wx = hand.ex - Math.sin(wa) * 9, wy = hand.ey - Math.cos(wa) * 9;
     const wR = 6.4;
-    ctx.fillStyle = OUTFIT.trouser;
+    ctx.fillStyle = prof || capWear ? (prof ? ink : '#6B6157') : OF.trouser;
     ctx.beginPath(); ctx.arc(wx, wy, wR, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#F6F1E3';
     ctx.beginPath(); ctx.arc(wx, wy, wR * 0.52, 0, Math.PI * 2); ctx.fill();
@@ -3633,7 +3653,7 @@ export function drawStickmanV2(
   // units so it rides the yaw/nod transform stack; ink, like the contour.
   // The worker keeps his flat cap (a cap plus a tuft reads as a costume
   // error); every other variant carries the crest — one family silhouette.
-  if (!worker && !prof) { // B7 (market review): the host's comma crest is the HOST's signature - the prof takes the ivory hair arc below instead
+  if (!capWear && !prof) { // B7 (market review): the host's comma crest is the HOST's signature - the prof takes the ivory hair arc below instead
     // PHASE 2 (Fix 5 — THE FOLLOW-THROUGH CHAIN): the crest tip is the END
     // NODE of a 3-node verlet chain rooted at the crest base — hair
     // follow-through: the tuft lags the head's speech/walk rhythm (the
@@ -3705,8 +3725,8 @@ export function drawStickmanV2(
   // juts toward the look direction — the silhouette change that reads
   // as a DIFFERENT PERSON, not a scaled host. Caps ride the yaw/nod
   // transform stack already in place (drawn in head-local space).
-  if (worker) {
-    // the dome — a clipped arc over the crown, following the egg
+  if (capWear) {
+    // the dome — a clipped arc over the crown, following the egg (U4: Main Street wears it too)
     // FP0 (Verdict P0 — CAP OFF THE BROW LINE): the old dome sank to y -22
     // with r27 and covered the top HALF of the face — glasses vanished, the
     // worker read as "the host in a dark skullcap". The dome rises (centre

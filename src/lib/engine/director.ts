@@ -297,6 +297,7 @@ function groupsFor(tl: Timeline): Group[] {
 
 function groupAt(tl: Timeline, tMs: number): Group | null {
   const gs = groupsFor(tl);
+
   let lo = 0;
   let hi = gs.length - 1;
   while (lo <= hi) {
@@ -307,6 +308,43 @@ function groupAt(tl: Timeline, tMs: number): Group | null {
     else return g;
   }
   return gs.length ? gs[Math.min(gs.length - 1, Math.max(0, lo))] : null;
+}
+
+// REPORT-U1a (audit Part 3 upgrade 1 — CONTENT PHASES): the group's index
+// inside its sceneKey run, mapped to a named content phase. The tripod
+// drawers branch on g.phase / g.phaseIdx so the image advances with the
+// script (one data block per group) instead of re-rendering one layout.
+// Pure function of the timeline — deterministic and scrub-safe.
+export function runIndexFor(tl: Timeline, group: Group): number {
+  const key = tl.beats[group.beatIdx].beat.scene.sceneKey;
+  const gs = groupsFor(tl);
+  let idx = 0;
+  for (const g of gs) {
+    if (g === group) break;
+    if (tl.beats[g.beatIdx].beat.scene.sceneKey === key) idx++;
+  }
+  return idx;
+}
+
+export function runCountFor(tl: Timeline, group: Group): number {
+  const key = tl.beats[group.beatIdx].beat.scene.sceneKey;
+  const gs = groupsFor(tl);
+  let n = 0;
+  for (const g of gs) {
+    if (tl.beats[g.beatIdx].beat.scene.sceneKey === key) n++;
+  }
+  return Math.max(1, n);
+}
+
+const PHASE_NAMES = ['build', 'annotate', 'payoff', 'echo'] as const;
+export function phaseFor(tl: Timeline, group: Group): { phase: 'build' | 'annotate' | 'payoff' | 'echo'; phaseIdx: number } {
+  const idx = runIndexFor(tl, group);
+  const n = runCountFor(tl, group);
+  // distribute the run's groups across the 4 phases (round-spread so short
+  // runs still reach echo — the finale group must always differ; single-
+  // group scenes stay 'build' — their internal rhythm is the event)
+  const phase = n <= 1 ? 'build' : PHASE_NAMES[Math.round((idx * 3) / (n - 1))];
+  return { phase, phaseIdx: idx };
 }
 
 /**
@@ -1112,6 +1150,9 @@ export function drawFrame(
     // 100-JUDGE PANEL / Phase 4 item 4.3: the beat's chapter index — the
     // value-plane rotation's key (theme.valuePlaneFor(g.chapterIdx)).
     chapterIdx: beat.chapter,
+    // REPORT-U1a: the group's content phase within its sceneKey run —
+    // tripod drawers land one data block per group (build/annotate/payoff/echo).
+    ...phaseFor(tl, group),
   };
 
   // scale context for non-1080p targets (design grid is 1920×1080)

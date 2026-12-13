@@ -62,6 +62,18 @@ export interface SceneCtx {
    *  material alternates with the chapter rhythm without per-beat script
    *  changes. */
   chapterIdx: number;
+  /** REPORT-U1a (audit Part 3 upgrade 1 — CONTENT PHASES): the group's
+   *  position inside its sceneKey run, mapped to a named content phase.
+   *  Long tripod stages (chartJourney / recessionGauge / oddsSpread /
+   *  fundSplit / aiDatacenter) branch on this so the image ADVANCES with
+   *  the script instead of re-rendering one layout under caption churn:
+   *  build = establish, annotate = land one data block, payoff = the beat's
+   *  punch state, echo = a final content reframe. Short runs stay 'build'. */
+  phase: 'build' | 'annotate' | 'payoff' | 'echo';
+  /** REPORT-U1a: the group's 0-based index within its sceneKey run —
+   *  drawers use it to pick WHICH annotation / stat block the current
+   *  group owns. */
+  phaseIdx: number;
 }
 
 export type SceneDrawer = (g: SceneCtx) => void;

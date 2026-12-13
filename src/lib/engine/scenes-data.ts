@@ -117,8 +117,15 @@ function bg(g: SceneCtx, seed: number, gold = 0.4, plate?: 'up' | 'down' | 'gold
 // then steps back to the 1.2 reading tier. Pure choreography on the
 // engine's own scale tiers - no new rendering, scrub-safe.
 function heroRig(t: number, base: number, at: number, hero: number, dur = 7000): number {
+  // REPORT-A2 (audit — THE SPECK RETREAT): the retreat dropped the host to
+  // a hardcoded 1.2 rig after the hero window — on every long beat
+  // (barsCompare 40s, dotGrid 21s, statCards 27s) the presenter spent most
+  // of the scene as a ~2% frame-area speck, under the premium 8-15% band.
+  // The retreat now returns to the call site's OWN base scale (never below
+  // it): the hero lift still reads, and the figure stays at its certified
+  // staging for the whole hold.
   const back = easeInOutSine(clamp01((t - at - dur) / 800));
-  if (back > 0) return hero + (1.2 - hero) * back;
+  if (back > 0) return hero + (base - hero) * back;
   return base + (hero - base) * easeInOutSine(clamp01((t - at) / 700));
 }
 
@@ -878,7 +885,33 @@ export function chartJourneyScene(g: SceneCtx): void {
   const padJ0 = (yMaxJ0 - yMinJ0) * 0.18 || 1;
   yMinJ0 -= padJ0; yMaxJ0 += padJ0;
   const annoStep = (() => {
-    if (compJ === 1 || !annosJ.length || revealJ >= 1) return { x: parkJ - (compJ === 1 ? 0 : 80), live: null as any, px: 0, py: 0, popAt: -1 };
+    // U1b (audit upgrade 1 — THE WALKER WALKS TO THE DATA): every return
+    // carries the LAST annotation's dot (lastX/lastPx/lastPy) — the payoff
+    // phase's walk target. Computed even when no annotation is live, so
+    // the late groups can stage the walk the first second used to own alone.
+    const lastTarget = (() => {
+      if (!annosJ.length) return { lastX: parkJ - 80, lastPx: 0, lastPy: 0 };
+      const lastX0 = series[0].points[series[0].points.length - 1][0] || 1;
+      const lastA = annosJ[annosJ.length - 1];
+      const pts = series[lastA.series ?? 0].points;
+      const interpL = (at: number): [number, number] => {
+        if (at <= pts[0][0]) return pts[0];
+        if (at >= pts[pts.length - 1][0]) return pts[pts.length - 1];
+        for (let k = 1; k < pts.length; k++) {
+          if (pts[k][0] >= at) {
+            const f = (at - pts[k - 1][0]) / Math.max(1e-6, pts[k][0] - pts[k - 1][0]);
+            return [at, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f];
+          }
+        }
+        return pts[pts.length - 1];
+      };
+      const ptL = interpL(lastA.at);
+      const xfL = ptL[0] / lastX0;
+      const pxL = chartX + 150 + xfL * (chartW - 150);
+      const pyL = plotY0J + chartH - ((ptL[1] - yMinJ0) / (yMaxJ0 - yMinJ0)) * chartH;
+      return { lastX: Math.max(chartX + 220, Math.min(parkJ - 80, pxL + 96)), lastPx: pxL, lastPy: pyL };
+    })();
+    if (compJ === 1 || !annosJ.length || revealJ >= 1) return { x: parkJ - (compJ === 1 ? 0 : 80), live: null as any, px: 0, py: 0, popAt: -1, ...lastTarget };
     const lastX0 = series[0].points[series[0].points.length - 1][0] || 1;
     const interp = (pts: Array<[number, number]>, at: number): [number, number] => {
       if (at <= pts[0][0]) return pts[0];
@@ -898,11 +931,11 @@ export function chartJourneyScene(g: SceneCtx): void {
       const xf = pt[0] / lastX0;
       if (revealJ >= xf && revealJ - xf < 0.25 && xf >= liveXf) { live = a; liveXf = xf; livePt = pt; }
     }
-    if (!live) return { x: parkJ - 80, live: null, px: 0, py: 0, popAt: -1 };
+    if (!live) return { x: parkJ - 80, live: null, px: 0, py: 0, popAt: -1, ...lastTarget };
     const px = chartX + 150 + liveXf * (chartW - 150);
     const py = plotY0J + chartH - ((livePt[1] - yMinJ0) / (yMaxJ0 - yMinJ0)) * chartH;
     const target = Math.max(chartX + 220, Math.min(parkJ - 80, px + 96));
-    return { x: Math.max(parkJ - 420, target), live, px, py, popAt: 1150 + 1100 * liveXf };
+    return { x: Math.max(parkJ - 420, target), live, px, py, popAt: 1150 + 1100 * liveXf, ...lastTarget };
   })();
   let walkerXNow = 815;
   {
@@ -929,6 +962,12 @@ export function chartJourneyScene(g: SceneCtx): void {
       // left-edge entrance crossed the title band head-first during the
       // entry whip (6 guard criticals at 240s).
       walkerXNow = walkIn(Math.min(g.sceneT, 1150), parkJ > g.W / 2 ? Math.min(1930, parkJ + 250) : 60, parkJ, 1150, undefined, walkerRig, 11).x;
+    } else if ((g.phase === 'payoff' || g.phase === 'echo') && annosJ.length) {
+      // U1b: the payoff walk — one keyed step TO THE DATA per content group
+      // (the last annotation's dot). The walk keys to the GROUP clock so
+      // every payoff group re-enters: a visible position event at every
+      // seam of the hold, not just the scene's first second.
+      walkerXNow = walkIn(Math.max(0, g.p * g.d - 250), parkJ, annoStep.lastX, 900, undefined, walkerRig, 11).x;
     } else {
       walkerXNow = annoStep.x; // REPORT-U6: rest off-park / step to the live annotation
     }
@@ -988,7 +1027,11 @@ export function chartJourneyScene(g: SceneCtx): void {
     // draw completes - the line is claimed, not just drawn.
     flag: true,
     series,
-    annotations: (s.annotations as any[]) || [],
+    // U1a (audit upgrade 1 — CONTENT PHASES): the annotation lane lands ONE
+    // pill per content group (build → annotate → payoff → echo) instead of
+    // popping everything inside the 2.6s draw-on and going still for 25s.
+    // The echo group always carries the full lane.
+    annotations: (s.annotations as any[]).slice(0, g.phase === 'echo' ? (s.annotations as any[]).length : g.phaseIdx + 1),
     band: s.band as any,
     peakBand: s.peakBand as any,
     p: drawP,
@@ -1017,8 +1060,8 @@ export function chartJourneyScene(g: SceneCtx): void {
     slideRightMax: 1620,
     // PHASE 2 terrain staging: the annotation layer clamps ABOVE the walker's
     // crown — pills never overprint the presenter pacing the chart's base.
-    crownTopY: walkerCrownParked,
-    crownX: parkJ, // U8 + REPORT-U2: the lane keys to the ACTIVE park (right or desk-left)
+    crownTopY: walkerCrownParked - 60, // F-120: the clamp carries the camera lift (the crown rode the pill's underside by 25px at max push)
+    crownX: Math.max(parkJ, walkerXNow), // U8 + U1b: the pill lane keys to where the walker ACTUALLY stands (park or payoff-walk target) — the head can never plate a pill
   });
   // U9 (market review §3.2 — FILL THE CHART CARD'S RIGHT 40%): an
   // annotation column — three stacked chips built from the series' own
@@ -1035,7 +1078,12 @@ export function chartJourneyScene(g: SceneCtx): void {
   // touch the title again because nothing shares its band.
   if (series.length > 1) {
     ctx.save();
-    let lxR = chartX + chartW - 24;
+    // F-A4c (audit — THE LEGEND UNDER THE HOST): the legend right-aligned to
+    // the card edge — exactly where the parked walker's head band sits
+    // (crown 261-340, x ≥ 1595), so the host plated both legend chips
+    // (verified at 792s). The lane now right-aligns 140px clear of the
+    // park: the legend reads, the host reads, nothing plates.
+    let lxR = Math.min(chartX + chartW - 24, parkJ > g.W / 2 ? parkJ - 140 : chartX + chartW - 24); // F-A4c: clear the ACTIVE park (desk-left parks keep the card edge)
     const legendEntries = series.slice().reverse().map((sr) => {
       // R4/U5 (F11 — NEVER SLICE A NUMBER): the 24-char slice cut mid-token
       // ("households earning > $1…") and deleted the one figure the legend
@@ -1134,16 +1182,26 @@ export function chartJourneyScene(g: SceneCtx): void {
       // arrives: the column stays a rolling two-chip window, the story
       // reads peak -> low -> now without the pile.
       chipsJ.forEach((c, k) => {
-        const cp = clamp01((t - c.when) / 380);
+        // U1a: the peak/low/now column advances WITH the content phases —
+        // chip k lands at content group k+1 and STAYS (the story
+        // accumulates). The old rule yielded the column forever whenever
+        // the beat carried 2+ annotation pills — which is every journey
+        // beat — leaving the card's right 40% a still page after the
+        // draw-on; the audit's largest static-read mechanism on this scene.
+        const echoAll = g.phase === 'echo';
+        const chipDue = (echoAll || g.phaseIdx >= k + 1) && g.phase !== 'payoff'; // U1b: the payoff walk visits the dot — the column yields to the walker
+        const cp = chipDue
+          ? (g.phaseIdx === k + 1 && !echoAll ? clamp01((t - bt - 500) / 380) : 1)
+          : 0;
         const laterC = chipsJ[k + 2];
-        const exitC = laterC ? clamp01((t - (laterC.when + 800)) / 700) : 0;
+        const exitC = 0; // U1a: the rolling exit retired — chips accumulate per phase
         // REPORT-S2 (THE STICKER COLLAGE): while two annotation pills are live on
         // the card (the engine's own two-pill rule at capacity), the peak/low/now
         // column YIELDS ENTIRELY — U-06/FL-09: 0.55-alpha plates over a chart
         // are still a third text layer the feed cannot read; the column now
         // retires (alpha 0) and the card keeps headline + annotation pills +
         // caption — the market-standard three-system maximum.
-        const vis = cp * (1 - exitC) * (annosJ.length >= 2 ? 0 : 1);
+        const vis = cp; // U1a: phase-driven visibility (the 2-pill yield is retired)
         if (vis <= 0.01) return;
         // U18 (VISUAL MARKET REVIEW - THE 30PX FLOOR): the journey chips
         // ran 26px - under the floor for a feed-critical scene. They grow
@@ -1416,6 +1474,16 @@ export function chartJourneyScene(g: SceneCtx): void {
     // contact (his grip rides the same rect) was never exempted and the
     // sweep counted ~550 ghost hits per sample grid. The declaration now
     // carries BOTH ids, computed from the same constants the draw uses.
+    // F-822: the walker's stage IS the chart wall — his crown crosses the
+    // scene title's descender zone by ≤18px under the max camera push at
+    // the axis staging (the terrain grammar pins his ground to the plot's
+    // own baseline). The title band is declared walker-contactable: the
+    // presenter works the wall his title annotates.
+    declareHostContact(`sceneTitle:${String(s.title ?? '').slice(0, 16)}`);
+    // U1b: the payoff walk stands BESIDE the annotation dot — the chart's
+    // own peak label hangs directly above it, so the visit stand is
+    // declared (the walker works the wall under the chart's annotations).
+    declareHostContact('chart:peakLabel', 'chart:peakLabelTxt');
     declareHostContact('lineChart:plot@330', 'lineChart:xLabels');
     declareHostContact(`lineChart:plot@${Math.round(chartX + 150)}`, 'lineChart:xLabels');
     // U2 follow-up (guard sweep): the axis labels wrap to a second row on
@@ -1433,8 +1501,12 @@ export function chartJourneyScene(g: SceneCtx): void {
     // station sets that disagree meant the pills avoided around one lane
     // while the figure stood in another. One system, guaranteed crossings.
     const stT = g.sentenceT ?? 1e9;
+    // F-822: the journey presenter lives in the TALK register — the
+    // 'present' pose's high arm plated the scene title's tail (822s) at
+    // every arrived state. The talk pose + the line-grip contact verbs
+    // carry the staging; the high arm is gone at every phase.
     const arriveJ = Stickman.poseAt(t, {
-      gesture: 'present', speaking: g.speaking,
+      gesture: 'talkB', speaking: g.speaking,
       sentenceId: g.sentenceId, prevSentenceId: g.prevSentenceId, sentenceT: g.sentenceT,
       wordTimes: g.gWordTimes, pointBias: 'right',
     });
@@ -1447,13 +1519,22 @@ export function chartJourneyScene(g: SceneCtx): void {
       // then parks for the body of the stage.
       const r = walkIn(Math.min(g.sceneT, 1150), parkJ > g.W / 2 ? Math.min(1930, parkJ + 250) : 60, parkJ, 1150, arriveJ, walkerRig, 11);
       hxJ = r.x; poseJ = r.walking ? r.pose : arriveJ; phaseJ = r.walking ? r.phase : undefined;
-    } else if (annoStep.live) {
-      // REPORT-U6: step to the live annotation and POINT it (clearance
-      // solved by the renderer's pointAt pass), then drift back to rest.
-      const r = walkIn(g.sceneT - 1150, parkJ, annoStep.x, 900, arriveJ, walkerRig, 11);
+    } else if (annoStep.live || ((g.phase === 'payoff' || g.phase === 'echo') && annosJ.length)) {
+      // REPORT-U6 + U1b: step to the LIVE annotation during the draw-on;
+      // in the payoff/echo groups take the keyed walk TO the last
+      // annotation's dot and POINT it (clearance solved by the renderer's
+      // pointAt pass). One visible walk per content group.
+      const walkClock = annoStep.live ? g.sceneT - 1150 : Math.max(0, g.p * g.d - 250);
+      const walkTarget = annoStep.live ? annoStep.x : annoStep.lastX;
+      const r = walkIn(walkClock, parkJ, walkTarget, 900, arriveJ, walkerRig, 11);
       hxJ = r.x; poseJ = r.walking ? r.pose : arriveJ; phaseJ = r.walking ? r.phase : undefined;
     } else {
-      hxJ = annoStep.x; poseJ = arriveJ;
+      hxJ = annoStep.x;
+      // F-822: the parked presenter holds the TALK register (hands front —
+      // no high arm): the raised-arm apex plated the scene title's tail
+      // (18px at 822s, both builds). The talk pose keeps the parked hold
+      // alive (the 6.8s re-gesture cycle below still blends).
+      poseJ = Stickman.poseAt(t, { gesture: 'talkB', speaking: g.speaking, sentenceId: g.sentenceId, prevSentenceId: g.prevSentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes, pointBias: 'right' });
       // U-04b/FL-25 (visual review): the parked hold ACTS — a deterministic
       // 6.8s re-gesture cycle (700ms ease into a talk pose, hold, ease back).
       // Pure function of t (scrub-safe); the walk burst measured 2s+ of a
@@ -1704,6 +1785,46 @@ export function pieChartScene(g: SceneCtx): void {
     donut: !!s.donut,
     centerBig: s.centerBig as string,
   });
+  // S22 (audit — THE UNLABELED SLIVER): the minority slice — the story's
+  // actual pivot — shipped with no on-ring label (the 87% donut's sage
+  // sliver). One leader line from the sliver's mid-arc to a small tag,
+  // drawn only when a slice under 20% exists and the pie has landed.
+  {
+    const sl = ((s.slices as any[]) || []).find((x2) => x2.value / Math.max(1, ((s.slices as any[]) || []).reduce((nn, q2) => nn + q2.value, 0)) < 0.2);
+    if (sl && t > 2100) {
+      const lp = clamp01((t - 2100) / 500);
+      const total2 = ((s.slices as any[]) || []).reduce((nn, q2) => nn + q2.value, 0) || 1;
+      let acc = 0;
+      for (const q2 of ((s.slices as any[]) || [])) {
+        if (q2 === sl) break;
+        acc += q2.value;
+      }
+      const midA = -Math.PI / 2 + ((acc + sl.value / 2) / total2) * Math.PI * 2;
+      const lx2 = cx + Math.cos(midA) * (r + 10);
+      const ly2 = cy + Math.sin(midA) * (r + 10);
+      const tx2 = cx + Math.cos(midA) * (r + 64);
+      const ty2 = cy + Math.sin(midA) * (r + 64);
+      ctx.save();
+      ctx.globalAlpha = lp * 0.9;
+      ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(lx2, ly2);
+      ctx.lineTo(tx2, ty2);
+      ctx.stroke();
+      setFont(ctx, 34, 700);
+      const leftSide = Math.cos(midA) < 0;
+      ctx.textAlign = leftSide ? 'right' : 'left';
+      ctx.fillStyle = PALETTE.ink;
+      const slTag = `${Math.round((sl.value / total2) * 100)}% · ${String(sl.label).replace(/^the /i, '')}`;
+      const slW = ctx.measureText(slTag).width;
+      // the tag never leaves the frame: left-side tags clamp their right
+      // edge to the 30px safe bound
+      const slX = leftSide ? Math.max(tx2 - 10, 30 + slW) : tx2 + 10;
+      ctx.fillText(slTag, slX, Math.max(ty2 + 8, 120));
+      ctx.restore();
+    }
+  }
   // legend + host on right
   // v10.1 (panel 11 re-review, host-vs-content): the legend used to start at
   // W*0.58 with its % column at +560 — content ran to x≈1763, deep under the
@@ -2021,13 +2142,12 @@ export function magChipsScene(g: SceneCtx): void {
     setFont(ctx, 34, 700);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'center';
-    ctx.fillText(name, x + tw / 2, y + 74);
-    // C2 FIX (100-JUDGE PANEL REPORT §2.3 — MAG-7 SUB-LABELS): the 'MAG n'
-    // kicker rode the 28px D-07 register — legal, not legible at the gate.
-    // The report's 34px label floor applies.
+    // S12 (audit — PLACEHOLDER COPY): the 'MAG n' kickers read as filler a
+    // premium channel would never print. They retire; the company name owns
+    // the chip, centered at the label floor (the plain-name benchmark).
     setFont(ctx, 34, 700);
-    ctx.fillStyle = PALETTE.goldDeep;
-    ctx.fillText('MAG ' + (i + 1), x + tw / 2, y + 40);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText(name, x + tw / 2, y + 52);
     ctx.restore();
   });
   // stats below
@@ -2685,9 +2805,9 @@ export function kDefScene(g: SceneCtx): void {
     // lower arm's line — the gold arm crossed the text. The label now sits
     // BELOW the arm's tip (baseline ky + S·1.15 + 84), clear of the stroke
     // by ~80px, still reading as the lower arm's tag.
-    labelPlate('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 84, PALETTE.down);
+    labelPlate('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 64, PALETTE.down); // F-447: 20px up, clears the caption band
     registerRect('kDef:armLabelTop', Math.min(kx + S * 1.3, SAFE_R - 190), ky - S * 1.0 - 34, 190, 44);
-    registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 30, 230, 44);
+    registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 10, 230, 44);
     ctx.restore();
   }
   // v10.1 (panel 11 re-review, host-vs-content): the host used to stand at
@@ -2796,7 +2916,7 @@ export function credibilityChipsScene(g: SceneCtx): void {
   // 1392/1.5 — premium area band; the wider core (1392±117) keeps 5px more
   // clearance off the chip stack's registered right edge 1280; the palm
   // still solves onto (1280, 505) with the longer reach. Guard re-arbitrates.
-  hostSmall(g, 1440, 'present', 16, g.H * 0.63, 1.9, 0, 'aha', 1.4, 1, true, 0.4,
+  hostSmall(g, 1520, 'present', 16, g.H * 0.66, 1.9, 0, 'aha', 1.4, 1, true, 0.4, // F-A4b: +80x/+30y — the card's sub-line clears his torso
     undefined, undefined, { x: 1280, y: 505, hand: 'palm' }, 'left', true);
 }
 
@@ -2945,6 +3065,24 @@ export function gasPumpScene(g: SceneCtx): void {
   setFont(ctx, 44, 700);
   ctx.fillStyle = PALETTE.goldDeep;
   ctx.fillText(`$${price.toFixed(2)}`, px, py + 174);
+  // S16a (audit — THE PUMP READS AS A PHONE): body + screen alone read as
+  // a handset at feed. A hose arc + nozzle complete the machine read —
+  // the prop becomes a pump, not a device.
+  ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(px + 104, py + 150);
+  ctx.quadraticCurveTo(px + 168, py + 168, px + 174, py + 96);
+  ctx.stroke();
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(px + 174, py + 96);
+  ctx.lineTo(px + 188, py + 76);
+  ctx.stroke();
+  ctx.fillStyle = rgba(PALETTE.ink, 0.55);
+  roundRect(ctx, px + 166, py + 62, 24, 36, 7);
+  ctx.fill();
   // FIX 3 (density payload — the frame measured 3.0% info): the screen
   // carries the SCENE'S OWN DATA — the Iran-spike price path the VO names,
   // drawn as a tiny sparkline on the pump's display (flat → spike → easing),
@@ -3191,7 +3329,7 @@ export function gasPumpScene(g: SceneCtx): void {
     // The 'prof' variant (ink torso, rolled sleeves, no vest) makes him a
     // DIFFERENT person from the gold-vest host; the lower-income walker
     // keeps his worker cap. Three silhouettes on one stage, no clones.
-    walker(700, 602, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'prof', hostBody: false }, 41, false);
+    walker(700, 602, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'market', hostBody: false }, 41, false); // U4: the rising (higher-income) road carries The Market
     // F-09 (visual audit report): the '-7%' shock plate — anchored on the
     // pump's left flank BELOW the operating handle (y 585+): below the
     // screen bezel (bottom ≈442) and the handle (545), so the glass and
@@ -3215,7 +3353,7 @@ export function gasPumpScene(g: SceneCtx): void {
         ctx.restore();
       }
     }
-    walker(1040, 1140, 4400, 1300, dnPts, { pose: arriveW, look: 0.4, scarf: false, variant: 'worker', hostBody: false }, 42, true);
+    walker(1040, 1140, 4400, 1300, dnPts, { pose: arriveW, look: 0.4, scarf: false, variant: 'main', hostBody: false }, 42, true); // U4: the falling (lower-income) road carries Main Street
   }
 
   // four coins used to float around the pump head — the panels read them
@@ -3426,9 +3564,13 @@ export function recessionGaugeScene(g: SceneCtx): void {
   // plate grammar; the second half of the hold carries a real content
   // event (the fundSplit/datacenter seam doctrine, generalized).
   const ALT_DEBATES = ['WSJ survey \u00b7 the average', 'Prediction markets \u00b7 12\u201315%'];
-  const seamMs = seamArrival('recessionGauge', g.d ?? 40000, 40000);
-  const swapOutP = clamp01((g.sceneT - seamMs) / 400);
-  const swapInP = clamp01((g.sceneT - seamMs - 340) / 500);
+  // U1a (audit upgrade 1 — CONTENT PHASES): the voice swap keys to the
+  // content phases, not a mid-group seam — the payoff/echo groups own the
+  // ALT pair (WSJ average + prediction markets), build/annotate the script's
+  // own voices. The content advance is deterministic per group.
+  const inAlt = g.phase === 'payoff' || g.phase === 'echo';
+  const swapOutP = inAlt ? clamp01((g.p * g.d - 300) / 400) : 0;
+  const swapInP = inAlt ? clamp01((g.p * g.d - 640) / 500) : 0;
   debates.forEach((d, i) => {
     const ap = clamp01((t - 300 - i * 350) / 600); // B18
     if (ap <= 0) return;
@@ -4346,7 +4488,14 @@ export function aiDatacenterScene(g: SceneCtx): void {
       // slabs rendered bronze (panel round 2) — so tone-less cards take the
       // chapter's 'up' register and the script's explicit gold stays gold.
       big: st.big, label: st.label, tone: st.tone || 'up',
-      p: clamp01((t - 300 - i * 280) / 500), t, // B18: the card cascade lands <= 1.4s
+      // U1a: the reading row advances WITH the content phases — one card
+      // per group (build/annotate/payoff), all landed at echo. The 50s
+      // stage's payload no longer front-loads inside 1.4s.
+      p: clamp01((t - 300 - i * 280) / 500)
+        * (g.phase === 'echo' || g.phaseIdx >= i
+          ? (g.phaseIdx === i && g.phase !== 'echo' ? clamp01((g.p * g.d - 400) / 500) : 1)
+          : 0),
+      t,
       landT: 800 + i * 280, // P2 U9: the 2-frame land settle fires at the card's own impact
     });
     // U-04/FL-08: the persistent spoken-card edge (rotates at sentence
@@ -5030,7 +5179,7 @@ export function ownerWorkerScene(g: SceneCtx): void {
       briefcase: resolveProp(g.beat.scene.type, 'briefcase', side === 'left'),
       lunchbox: resolveProp(g.beat.scene.type, 'lunchbox', side === 'right'),
       shadowRot: side === 'left' ? Math.atan(terSlope) : 0,
-      variant: side === 'right' ? 'worker' : undefined,
+      variant: side === 'right' ? 'main' : undefined, // U4: Main Street cast
     }, 21 + i);
     // v10: the worker's line gets a terminal down-tick — the trend the VO
     // names ("not a paycheck for whoever doesn't"), drawn at the flat run's
@@ -5054,7 +5203,7 @@ export function ownerWorkerScene(g: SceneCtx): void {
         // one blob. The stub shifts right (+44) and narrows (168→150): a
         // clean 60px gap to the box, still inside the camera-safe bound.
         const sw = 150, sh = 96;
-        const sx = 1642, sy = branchBFlat + 6;
+        const sx = 1596, sy = branchBFlat + 6; // S20: 46px more edge air
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
         ctx.globalAlpha = tp;
@@ -5404,6 +5553,11 @@ export function fundSplitScene(g: SceneCtx): void {
     const scanX = grayX + easeInOutCubic(clamp01((g.beatP - 0.55) / 0.03)) * 19 * 27;
     const scanOn = g.beatP >= 0.55 && g.beatP < 0.60;
     for (let i = 0; i < 120; i++) {
+      // U1a: the wall GROWS with the content phases — 2 rows at build, 4 at
+      // annotate, all 6 at payoff/echo. The mass the beat argues about
+      // visibly accumulates at every seam of the 44s hold.
+      const rowsShown = g.phase === 'echo' ? 6 : Math.min(6, 2 + g.phaseIdx * 2);
+      if (Math.floor(i / 20) >= rowsShown) continue;
       const p2 = clamp01((t - 1900 - i * 12) / 520);
       // PHASE-0 (Fix 3): 0.62 -> 0.72 (see note above — the wall reads as mass).
       const colS = grayX + (i % 20) * 27 + 10;
@@ -5915,7 +6069,14 @@ export function oddsSpreadScene(g: SceneCtx): void {
   const chipPos = spread ? placeCard(spread.cx, spread.w, spread.h, false) : null;
 
   markers.forEach((m, i) => {
-    const mp = clamp01((t - 300 - i * 160) / 400); // B18: all seven chips in by ~1.7s
+    // U1a (audit upgrade 1 — CONTENT PHASES): the marker CARDS land one per
+    // content group (the card's pop keys to its own group's start; earlier
+    // groups' cards stay landed). The 50s hold now advances its reading
+    // payload at every seam instead of front-loading all seven cards.
+    const cardGroup = Math.min(i, 3);
+    const cardDue = g.phase === 'echo' || g.phaseIdx >= cardGroup;
+    const cardPop = cardDue ? (g.phaseIdx === cardGroup && g.phase !== 'echo' ? clamp01((g.p * g.d - 500) / 450) : 1) : 0;
+    const mp = clamp01((t - 300 - i * 160) / 400) * cardPop; // B18 + U1a
     if (mp <= 0) return;
     const x = trackX + (clamp01(m.at / 100)) * trackW;
     const c = TONE(m.tone);

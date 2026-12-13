@@ -18,7 +18,10 @@
  * Kaggle (one notebook cell):
  *   !git clone https://github.com/Manoj46-boos/K-SHAPPED-ECONOMY
  *   %cd K-SHAPPED-ECONOMY
- *   !npm install --no-save canvas typescript@5.6.3 ffmpeg-static
+ *   !npm install --no-save canvas@3.2.0 typescript@5.6.3 ffmpeg-static
+ *   [U9: canvas is PINNED to 3.2.0 — verified: canvas@2.11.2 silently renders
+ *   PURE BLACK frames on current Node runtimes (getImageData returns zeros)
+ *   with a clean exit code. Never ship an unpinned canvas install.]
  *   !node tools/render_kaggle.cjs --out /kaggle/working/k-shaped-economy.mp4
  *   !pip -q install huggingface_hub && python tools/upload_hf.py \
  *        /kaggle/working/k-shaped-economy.mp4 YOUR_USER/k-shaped-economy
@@ -113,6 +116,36 @@ const OPTS = {
 const out = arg('out', '/kaggle/working/k-shaped-economy.mp4');
 const start = Number(arg('start', 0));
 const end = Math.min(Number(arg('end', tl.durationMs)), tl.durationMs);
+
+// U9 (audit — THE BLACK-FRAME GATE): canvas rasterization can silently die
+// (canvas@2.11.2 on current Node: getImageData all zeros, clean exit code) —
+// a 20-minute black film with a green build. Before encoding, 10 sampled
+// frames across the span are drawn, downsampled to the 320px feed gate, and
+// asserted against the healthy luminance band measured on the shipped film
+// (168-192; band 150-215). A failed gate exits 2 BEFORE any encode.
+{
+  console.log('U9 luminance gate: sampling 10 frames…');
+  const gateCanvas = createCanvas(320, 180);
+  const gctx = gateCanvas.getContext('2d');
+  let fails = 0;
+  for (let i = 0; i < 10; i++) {
+    const tG = start + ((end - start) * (i + 0.5)) / 10;
+    drawFrame(ctx, tl, tG, OPTS);
+    gctx.drawImage(canvas, 0, 0, 320, 180);
+    const d = gctx.getImageData(0, 0, 320, 180).data;
+    let sum = 0;
+    for (let px = 0; px < d.length; px += 4) sum += 0.2126 * d[px] + 0.7152 * d[px + 1] + 0.0722 * d[px + 2];
+    const mean = sum / (d.length / 4);
+    const ok = mean >= 150 && mean <= 215;
+    if (!ok) fails++;
+    console.log(`  frame ${i + 1}/10 t=${(tG / 1000).toFixed(1)}s mean=${mean.toFixed(1)} ${ok ? 'OK' : 'FAIL'}`);
+  }
+  if (fails > 0) {
+    console.error(`U9 GATE FAILED: ${fails}/10 frames outside the 150-215 luminance band — the rasterizer is dead or a scene renders blank. Aborting before encode.`);
+    process.exit(2);
+  }
+  console.log('U9 luminance gate: PASS');
+}
 
 // 3) audio mix (skip for span previews unless --audio)
 let audioFile = null;

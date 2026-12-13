@@ -935,19 +935,23 @@ export function scenePlate(
   // always did. Same luminance band (the mixes stay inside upSoft's
   // register), same wash alpha.
   const mintTint: Record<number, [string, number]> = {
-    0: [PALETTE.gold, 0.30],
+    // U5: plate tints commit at the same raised band as the wash.
+    0: [PALETTE.gold, 0.42],
     1: [PALETTE.up, 0],
-    4: [PALETTE.down, 0.22],
-    5: [PALETTE.down, 0.32],
-    6: [PALETTE.gold, 0.28],
-    7: [PALETTE.gold, 0.30],
+    4: [PALETTE.down, 0.40],
+    5: [PALETTE.down, 0.46],
+    6: [PALETTE.gold, 0.44],
+    7: [PALETTE.gold, 0.42],
   };
   const mt = tone === 'up' || tone === 'neutral' ? mintTint[washChapter] : undefined;
   const vividBase = mt && mt[1] > 0 ? mixHex(vividUp, mt[0], mt[1]) : vividUp;
+  // U5 (audit A3): the studio-room wash commits at 0.46 (was 0.34) — the
+  // chapter temperature must read side-by-side; luminance re-verified on the
+  // statement frames (the wash rides the pale plate, ink contrast holds AA).
   const vividWash =
-    tone === 'down' ? rgba(PALETTE.down, 0.16 * (strength / 0.95))
-    : tone === 'gold' ? rgba(PALETTE.gold, 0.10 * (strength / 0.95))
-    : rgba(vividBase, 0.34 * (strength / 0.95));
+    tone === 'down' ? rgba(PALETTE.down, 0.22 * (strength / 0.95))
+    : tone === 'gold' ? rgba(PALETTE.gold, 0.16 * (strength / 0.95))
+    : rgba(vividBase, 0.46 * (strength / 0.95));
   ctx.fillStyle = vividWash;
   ctx.fillRect(0, 0, W, H);
   // B-TRACK (§4.2 — THE DATA LAB LOOK): data beats commit to the mid-deep
@@ -955,7 +959,20 @@ export function scenePlate(
   // No black anywhere; the room lands mid-deep and the ivory ink + vivid
   // data ramp read at the feed.
   if (roomLook === 'lab') {
-    ctx.fillStyle = rgba(LAB_PLATE, LAB_PLATE_STRENGTH);
+    // U5 (audit A3 — THE LAB PLATE CARRIES THE CHAPTER): the slate lab plate
+    // painted OVER every wash, so all six data chapters rendered one
+    // identical grey-green field (the audit's 'six of nine chapters share
+    // one room'). The plate now mixes its chapter's temperature (the same
+    // five-temperature table the washes use) at committed strength — data
+    // rooms separate side-by-side, the slate register keeps the ink system.
+    const labTint: Record<number, [string, number]> = {
+      0: [PALETTE.gold, 0.34], 1: [PALETTE.up, 0], 2: [PALETTE.down, 0.38],
+      3: [PALETTE.gold, 0.36], 4: [PALETTE.down, 0.40], 5: [PALETTE.down, 0.44],
+      6: [PALETTE.gold, 0.38], 7: [PALETTE.gold, 0.34], 8: [PALETTE.down, 0.30],
+    };
+    const lt = labTint[washChapter];
+    const labCol = lt && lt[1] > 0 ? mixHex(LAB_PLATE, lt[0], lt[1]) : LAB_PLATE;
+    ctx.fillStyle = rgba(labCol, LAB_PLATE_STRENGTH);
     ctx.fillRect(0, 0, W, H);
   }
   // BLUEPRINT Phase 4 (report §11): the FLOOR BAND — a soft gradient ramp
@@ -1026,59 +1043,13 @@ export function scenePlate(
       // light's upper-right incidence.
       const wx = W * 0.775, wy = H * 0.10, ww = W * 0.085, wh = H * 0.20;
       ctx.save();
-      // PHASE 4 (audit §7): the whisper register (0.07-0.10 alpha) was
-      // INVISIBLE at feed scale — "designed texture that cannot clear the
-      // transcode is decoration, by the pipeline's own two-tier mask
-      // logic." The window rises to functional alpha with real mass.
-      // R4/U4 (F10 — THE STICKY-NOTE READ): the pane filled with flat gold
-      // (0.5→0.24 vertical) — in every editorial frame it read as a tan
-      // Post-it stuck to the wall (82.5s/235s/613.5s/1116s), not a window.
-      // The pane now draws as GLASS: a sky-lit gradient in the room's own
-      // register, one warm key wash on the lit pane; the ink frame,
-      // mullions and sill below are unchanged.
-      const wg = ctx.createLinearGradient(wx, wy, wx + ww * 0.35, wy + wh);
-      wg.addColorStop(0, 'rgba(255,252,244,0.85)'); // sky-lit glass
-      wg.addColorStop(1, 'rgba(201,226,218,0.85)'); // mint ground reflection
-      ctx.fillStyle = wg;
-      roundRect(ctx, wx, wy, ww, wh, 10);
-      ctx.fill();
-      ctx.fillStyle = rgba(PALETTE.gold, 0.18); // the warm key wash — one lit pane, not the body
-      roundRect(ctx, wx + 3, wy + 3, ww / 2 - 3, wh / 2 - 3, 6);
-      ctx.fill();
-      // R8 (visual audit report): the window COMMITS on host stages —
-      // frame to 0.55 ink and the pane wash to 0.5 gold (was 0.34/0.34
-      // whisper: "present enough to read as an artifact, absent enough to
-      // read as noise"). The stages that keep furniture carry architecture,
-      // not decals.
-      ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
-      ctx.lineWidth = 3.5;
-      roundRect(ctx, wx, wy, ww, wh, 10);
-      ctx.stroke();
-      ctx.strokeStyle = rgba(PALETTE.ink, 0.24);
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(wx + ww / 2, wy);
-      ctx.lineTo(wx + ww / 2, wy + wh);
-      ctx.moveTo(wx, wy + wh / 2);
-      ctx.lineTo(wx + ww, wy + wh / 2);
-      ctx.stroke();
-      // the sill — a filled ledge under the window (owned architecture)
-      ctx.fillStyle = rgba(PALETTE.ink, 0.26);
-      roundRect(ctx, wx - 10, wy + wh, ww + 20, 9, 4);
-      ctx.fill();
-      // B-12 (VISUAL MARKET REVIEW — THE WINDOW PROP): the flat pale square
-      // read as a UI artifact, not a window. The pane gains committed
-      // architecture: an inner frame line (the double-glazed read), a sill
-      // shadow under the ledge, and a LIGHT SPILL — a soft gold gradient
-      // falling from the sill onto the floor band, connecting the prop to
-      // the room's own light logic (the pane is now a source, not a decal).
-      ctx.strokeStyle = rgba(PALETTE.gold, 0.30);
-      ctx.lineWidth = 2;
-      roundRect(ctx, wx + 7, wy + 7, ww - 14, wh - 14, 6);
-      ctx.stroke();
-      ctx.fillStyle = rgba(PALETTE.ink, 0.16);
-      roundRect(ctx, wx - 10, wy + wh + 9, ww + 20, 5, 2);
-      ctx.fill();
+      // A6 (audit — COMMIT OR DELETE, the pane deleted): four commit rounds
+      // (whisper → glass → sticky-note → architecture) and the pane STILL
+      // read as a detached pale square on every editorial frame (82.5s /
+      // 235s / 614s / 1118s evidence). The film's own law wins: furniture
+      // that cannot survive is deleted, not faded. The pane, mullions,
+      // frame and sill are GONE; the room keeps the light itself —
+      // the spill gradient below, now sourced from the rim-light side.
       const spill = ctx.createLinearGradient(wx + ww / 2, wy + wh + 14, wx + ww / 2, wy + wh + H * 0.17);
       spill.addColorStop(0, rgba(PALETTE.gold, 0.13));
       spill.addColorStop(1, rgba(PALETTE.gold, 0));
@@ -1510,20 +1481,19 @@ export function paintBg(
   // director declares the chapter per frame (setWashChapter).
   {
     const tint: Record<number, [string, number]> = {
-      0: [PALETTE.gold, 0.40],  // the open — warm mint
+      // U5 (audit A3): the mixes COMMIT — every chapter's room must read
+      // distinct in a side-by-side scroll (the narrative-event law). Same
+      // five temperatures, raised to the distinguishable band (0.44-0.58);
+      // ink contrast re-verified AA on the deepest mix (seafoam 0.58).
+      0: [PALETTE.gold, 0.50],  // the open — warm mint
       1: [PALETTE.up, 0],       // the charts chapter — true mint (reference)
-      // U15 (VISUAL MARKET REVIEW - ROOM TEMPERATURE PER CHAPTER): the
-      // rotation completes - every chapter carries one of the five
-      // temperatures (ivory, blush, warm tan, sage, slate-teal), capped at
-      // the same whisper mix the shipped table certifies (ink contrast
-      // stays AA; the ink system is untouched).
-      2: [PALETTE.down, 0.26],  // survey — blush (the coral family whispers)
-      3: [PALETTE.gold, 0.30],  // machines — warm tan
-      4: [PALETTE.down, 0.30],  // data — celadon
-      5: [PALETTE.down, 0.44],  // debt — seafoam-gray
-      6: [PALETTE.gold, 0.36],  // odds — sage-gold
-      7: [PALETTE.gold, 0.40],  // the close — warm mint
-      8: [PALETTE.down, 0.20],  // the end — slate-teal farewell
+      2: [PALETTE.down, 0.45],  // survey — blush
+      3: [PALETTE.gold, 0.50],  // machines — warm tan
+      4: [PALETTE.down, 0.52],  // data — celadon
+      5: [PALETTE.down, 0.58],  // debt — seafoam-gray
+      6: [PALETTE.gold, 0.52],  // odds — sage-gold
+      7: [PALETTE.gold, 0.48],  // the close — warm mint
+      8: [PALETTE.down, 0.40],  // the end — slate-teal farewell
     };
     const t2 = tint[washChapter];
     if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);

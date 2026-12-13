@@ -781,8 +781,17 @@ export function drawWatermark(
 ): void {
   ctx.save();
   ctx.globalAlpha = alpha;
+  // REPORT-U2d (audit A5 — CHROME SCALE CONTRACT): chrome drew at fixed px
+  // in SCREEN space while every scene draws on the 1920×1080 design grid
+  // (scaled by the contain-fit). At any canvas below 1080p the lockup is
+  // proportionally oversized — the chapter label pill reached the
+  // watermark and printed over it (720p harness evidence). Chrome now
+  // scales by the same W/1920 factor, so the top band composes
+  // identically at every render size.
+  const cs = W / 1920;
+  ctx.translate(58 * cs, 52 * cs);
+  ctx.scale(cs, cs);
   // small gold K mark
-  ctx.translate(58, 52);
   ctx.strokeStyle = PALETTE.gold;
   ctx.lineWidth = 5;
   ctx.lineCap = 'round';
@@ -819,9 +828,9 @@ export function drawWatermark(
   // empty rect past the drawn text end (82+tw). The trailing phantom edge
   // plated the 2.65 figure's dome apex on two walk beats (11 sweep
   // violations while the drawn head cleared the glyphs). The band now ends
-  // at the drawn ink: 42 + tw.
-  registerFixed('watermark', 40, 30, textYield ? 44 : Math.max(240, 42 + tw), 46);
-  void W;
+  // at the drawn ink: 42 + tw. (U2d: band tracks the chrome scale.)
+  const bandW = (textYield ? 44 : Math.max(240, 42 + tw)) * cs;
+  registerFixed('watermark', 40 * cs, 30 * cs, bandW, 46 * cs);
 }
 
 /** Chapter label (top-right, first seconds of each chapter). */
@@ -837,21 +846,32 @@ export function drawChapterLabel(
   const aOut = 1 - clamp01((t - (showFor - 500)) / 500);
   const a = aIn * aOut;
   if (a <= 0) return;
+  // U2d companion: the pill scales with the same chrome factor as the
+  // watermark lockup (see drawWatermark) — the label never grows into the
+  // brand band at sub-1080p render sizes.
+  const cs = W / 1920;
   ctx.save();
   ctx.globalAlpha = a * 0.9;
   setFont(ctx, TYPE_FLOOR, 600); // v9 (D-07): TYPE_FLOOR 24→28
   const tw = ctx.measureText(label).width;
-  const x = W - 96 - tw - 40;
+  const x = W - 96 * cs - tw * cs - 40 * cs;
+  const pw = (tw + 44) * cs;
+  const ph = 44 * cs;
+  const py = 44 * cs;
   ctx.fillStyle = rgba(PALETTE.white, 0.9);
-  roundRect(ctx, x, 44, tw + 44, 44, 22);
+  roundRect(ctx, x, py, pw, ph, ph / 2);
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = rgba(PALETTE.grid, 0.55);
-  roundRect(ctx, x, 44, tw + 44, 44, 22);
+  roundRect(ctx, x, py, pw, ph, ph / 2);
   ctx.stroke();
   ctx.fillStyle = PALETTE.inkSoft;
   ctx.textAlign = 'left';
-  ctx.fillText(label, x + 22, 73);
+  ctx.save();
+  ctx.translate(x, py);
+  ctx.scale(cs, cs);
+  ctx.fillText(label, 22, 29);
+  ctx.restore();
   ctx.restore();
 }
 
