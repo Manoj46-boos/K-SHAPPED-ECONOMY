@@ -252,9 +252,27 @@ export function registerText(id: string, x: number, y: number, w: number, h: num
   g.texts.push(entry);
 }
 
-/** Register the caption pill's rect (called by drawCaptions itself). */
-export function registerPill(x: number, y: number, w: number, h: number): void {
+/** U2 (visual-audit upgrade 2 — THE MEASURED REFEREE): the frame's registered
+ *  content bounds in DESIGN-grid space (content + reading text, untransformed
+ *  — the same space the camera clamp's static envelopes use). The director's
+ *  measure pass unions these per sceneKey so the camera clamp arbitrates
+ *  against what the layout actually drew, not only the hand-maintained
+ *  table. Returns null when nothing registered (guard off / empty frame). */
+export function registeredBounds(): { minX: number; maxX: number; minY: number; maxY: number } | null {
   const g = collisionGuard;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, any = false;
+  for (const r of g.content) {
+    any = true;
+    if (r.x < minX) minX = r.x;
+    if (r.x + r.w > maxX) maxX = r.x + r.w;
+    if (r.y < minY) minY = r.y;
+    if (r.y + r.h > maxY) maxY = r.y + r.h;
+  }
+  return any ? { minX, maxX, minY, maxY } : null;
+}
+
+/** Register the caption pill's rect (called by drawCaptions itself). */
+export function registerPill(x: number, y: number, w: number, h: number): void {  const g = collisionGuard;
   // P9 (GUARD FIX): between caption lines the pill computes to a degenerate
   // 0×0 rect — a host band grazing x=0 then flagged a phantom 17px "pill
   // overlap" (sweep evidence: barsCompare @840s, depth 17 vs w:0,h:0).

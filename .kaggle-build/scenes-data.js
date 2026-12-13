@@ -31,6 +31,7 @@ const effects_1 = require("./effects");
 Object.defineProperty(exports, "drawK", { enumerable: true, get: function () { return effects_1.drawK; } });
 Object.defineProperty(exports, "drawK3D", { enumerable: true, get: function () { return effects_1.drawK3D; } });
 const script_data_1 = require("./script-data"); // U4: the gauge rung ladder reads the script's own beat list
+const stats_1 = require("./stats"); // F1/F2: the dial's label and rungs come from the single source of truth
 const scene_context_1 = require("./scene-context");
 const pivots_1 = require("./pivots");
 const charts_1 = require("./charts");
@@ -862,7 +863,7 @@ function chartJourneyScene(g) {
     // transiently crosses during the entrance walk (the search ran under the
     // entrance camera and the parked walker's grip hand then plated the
     // '−45 · May' pill by 39-59px — the arbitration sweep's kind:hand hits).
-    const X_PARK_J = 1680; // V3b: +20px — the parked body's satchel no longer grazes the card's right border (1580) // U-04 (VISUAL MARKET REVIEW — THE CONTACT LAW): the park moves OUTSIDE the card's right edge (1580) — the figure stands on the room floor beside the plate and his fist REACHES IN to grip the line's endpoint; the body no longer overlaps the card's border line
+    const X_PARK_J = 1745; // F4 (visual-audit U2): the endpoint value badge ('peak 33,450') prints right of the endpoint dot to ~1740 — the park at 1680 plated it under the torso. +65px clears the badge; the fist's reach-in to the endpoint still solves (reach at 1.2 ≈ 181px vs ~175px solved). Guard re-arbitrates the edge pass.
     // REPORT-U2 (THE STAGING DIRECTOR — REAL FRAMINGS): composition B (desk)
     // parks the presenter on the LEFT stage (he stands behind the desk,
     // pointing the run's peak from the far side) — the A/B/C rotation now
@@ -2529,33 +2530,30 @@ function barsCompareScene(g) {
         if (ap > 0) {
             ctx.save();
             ctx.globalAlpha = ap;
-            // B11 FIX follow-up: the card moves right with the restaged column —
-            // the 1.9 host's hip band (110-270) grazed the card's left edge at
-            // 269 (the guard convicted the walk-in transient 13-70px deep).
-            // U-06/FL-30 (visual review — quadrant balance): the card sat at
-            // W*0.20 while the frame's bottom-RIGHT third was empty (the host +
-            // tag chips own the left). The card slides to W*0.44 — the counter
-            // reads in the open quadrant and the bottom-left declutters.
+            // F5 (visual-audit U2): the card sat at H*0.60 — its top edge plated
+            // the third bar's under-bar tag chip ('a bigger share than both',
+            // band 645-682). The card now sits BELOW the whole bar stack:
+            // top 700 (18px clear of the tag chip), bottom 796 (inside the
+            // caption-zone rule at 800), and the counter restructures to a
+            // two-row compact plate (48px numeral + label on row 1, the gold
+            // tag on row 2) so the ownership stat keeps its hero read.
             const fx = W * 0.44;
-            // PANEL-9 R7k (flip counter plated by the caption pill): was H*0.7
-            // (756..886) — its label/tag baselines (814/848) sat behind the
-            // two-row pill (top ≈796). H*0.60 keeps the whole card (648..778)
-            // above CAPTION_ZONE_TOP, 9px under the last bar row.
-            const fy = H * 0.6;
-            (0, theme_1.card)(ctx, fx, fy, 640, 130, { r: 26 });
-            (0, theme_1.setFont)(ctx, 62, 700);
+            const fy = H * 0.6483;
+            (0, theme_1.card)(ctx, fx, fy, 640, 96, { r: 26 });
+            (0, collision_1.registerRect)('barsCompare:flipCounter', fx, fy, 640, 96);
+            (0, theme_1.setFont)(ctx, 48, 700);
             ctx.fillStyle = theme_1.PALETTE.down;
             ctx.textAlign = 'left';
             const from = fc.from;
             const to = fc.to;
             const v = (0, easing_1.lerp)(from, to, (0, easing_1.easeInOutCubic)(ap));
-            ctx.fillText(`${v.toFixed(0)}%`, fx + 40, fy + 82);
+            ctx.fillText(`${v.toFixed(0)}%`, fx + 40, fy + 56);
             (0, theme_1.setFont)(ctx, 34, 600);
             ctx.fillStyle = theme_1.PALETTE.inkSoft;
-            ctx.fillText(fc.label, fx + 210, fy + 58);
+            ctx.fillText(fc.label, fx + 168, fy + 52);
             (0, theme_1.setFont)(ctx, theme_1.TYPE_FLOOR, 600); // v9 (D-07): 24→28 floor (flip-counter tag)
             ctx.fillStyle = theme_1.PALETTE.goldDeep;
-            ctx.fillText(fc.tag, fx + 210, fy + 92);
+            ctx.fillText(fc.tag, fx + 168, fy + 84);
             ctx.restore();
         }
     }
@@ -2696,25 +2694,39 @@ function barsCompareScene(g) {
     // figure holds 37% of frame height — far above the subject floor.
     // U4: the settled rig joins the 1.7 side-host law tier (was 1.55); the
     // body core ends ~327, still clear of the row-label column at 364.
-    hostSmall(g, 232, 'present', 13, H * 0.66, heroRig(t, 1.9, 4800, 1.7), 0, 'aha', 1.4, 1, true, 0.4, undefined, undefined, { x: 366, y: 458, hand: 'fist' }, 'right');
+    // BUG-edge fix (audit harness): the guard convicted 'host@27px' — the
+    // presenter's hip band plated the barRow label register (x 340) by 27px,
+    // and my first +36px nudge made it worse (40px). The stage moves LEFT to
+    // 196: the hip band ends ~331, 9px clear of the labels; the fist still
+    // solves onto the bar cap (366 is 170px out, inside the 174px reach).
+    hostSmall(g, 196, 'present', 13, H * 0.66, heroRig(t, 1.9, 4800, 1.7), 0, 'aha', 1.4, 1, true, 0.4, undefined, undefined, { x: 366, y: 458, hand: 'fist' }, 'right');
 }
 // ── trioConverge scene ─────────────────────────────────────────────────────
 function trioConvergeScene(g) {
     const { ctx, W, H, t, s } = g;
     bg(g, 121);
-    (0, charts_1.sceneTitle)(ctx, 'Three surveys. One shape.', 180, 220, (0, easing_1.clamp01)(t / 600));
-    const names = ['Gallup', 'Univ. of Michigan', 'Conference Board'];
-    const arcs = [
-        { tone: 'down', pts: [[0, 60], [3, 55], [6, 40], [9, 22], [10, 14], [12, 26], [14, 34], [15, 32]] },
-        { tone: 'down', pts: [[0, 60], [3, 54], [6, 42], [9, 26], [10, 18], [12, 30], [14, 38], [15, 36]] },
-        { tone: 'down', pts: [[0, 60], [3, 56], [6, 44], [9, 28], [10, 20], [12, 32], [14, 39], [15, 37]] },
-    ];
+    // F12 (visual-audit U4): the trio now accepts a beats-supplied survey set
+    // (c7-anxiety's three readings) and title — the c4 defaults stay as the
+    // fallback so the original staging is untouched.
+    (0, charts_1.sceneTitle)(ctx, s.title ?? 'Three surveys. One shape.', 180, 220, (0, easing_1.clamp01)(t / 600));
+    const surveys = s.surveys || null;
+    const names = surveys ? surveys.map((x) => String(x.name)) : ['Gallup', 'Univ. of Michigan', 'Conference Board'];
+    const arcs = surveys
+        ? surveys.map((x) => ({ tone: String(x.tone ?? 'down'), pts: x.pts }))
+        : [
+            { tone: 'down', pts: [[0, 60], [3, 55], [6, 40], [9, 22], [10, 14], [12, 26], [14, 34], [15, 32]] },
+            { tone: 'down', pts: [[0, 60], [3, 54], [6, 42], [9, 26], [10, 18], [12, 30], [14, 38], [15, 36]] },
+            { tone: 'down', pts: [[0, 60], [3, 56], [6, 44], [9, 28], [10, 20], [12, 32], [14, 39], [15, 37]] },
+        ];
     // v9 (report P0-6): the trio asserted "same shape" without showing a
     // single value — the panel read the minis as decorative squiggles. Each
     // card now carries its survey's REAL first→latest reading (the same
     // numbers the full charts showed earlier in the chapter): Gallup −45→−33,
     // UMich 52.2→60.1, Conference Board 88.2→92.3.
-    const realValues = ['−45 → −33', '52.2 → 60.1', '88.2 → 92.3'];
+    const realValues = surveys ? surveys.map((x) => String(x.vals)) : ['−45 → −33', '52.2 → 60.1', '88.2 → 92.3'];
+    const subLabels = surveys
+        ? surveys.map((x) => String(x.sub ?? 'index · low → latest'))
+        : ['index · low → latest', 'index · low → latest', 'index · low → latest'];
     arcs.forEach((a, i) => {
         const ap = (0, easing_1.clamp01)((t - 300 - i * 320) / 700);
         if (ap <= 0)
@@ -2743,7 +2755,7 @@ function trioConvergeScene(g) {
         ctx.globalAlpha = ap;
         (0, theme_1.setFont)(ctx, theme_1.LABEL_FLOOR, 600); // B5 (market review): the caption joins the label floor — 28 was sub-floor where trust lives
         ctx.fillStyle = theme_1.PALETTE.inkSoft;
-        ctx.fillText('index · low → latest', x + w / 2, y + h + 34);
+        ctx.fillText(subLabels[i], x + w / 2, y + h + 34);
         (0, collision_1.registerRect)(`trio:${names[i]}`, x, y, w, h + 40);
         ctx.restore();
         (0, charts_1.lineChart)(ctx, {
@@ -3565,17 +3577,23 @@ function gasPumpScene(g) {
             if (mp > 0) {
                 ctx.save();
                 ctx.globalAlpha = mp;
-                (0, collision_1.registerRect)('gasPump:shockPlate', 1210, 648, 176, 64);
-                (0, theme_1.card)(ctx, 1210, 648, 176, 64, { r: 16 });
+                // F6 (visual-audit U2): the plate's old anchor (648-712) sat INSIDE
+                // the scene caption's registered band (672-724) — the caption's tail
+                // printed through the plate. It rises onto the free shelf between
+                // the lower-income card (bottom 511) and the detour road (~655):
+                // still right of the worker's settle point, still ON the road it
+                // names, clear of the caption band by construction.
+                (0, collision_1.registerRect)('gasPump:shockPlate', 1210, 560, 176, 64);
+                (0, theme_1.card)(ctx, 1210, 560, 176, 64, { r: 16 });
                 (0, theme_1.setFont)(ctx, 34, 700);
                 ctx.fillStyle = theme_1.PALETTE.down;
                 ctx.textAlign = 'left';
-                ctx.fillText('-7%', 1230, 686);
+                ctx.fillText('-7%', 1230, 598);
                 // F-20 (visual audit report): sub-floor requests are gone — the
                 // glance rides the LABEL floor and the plate widens to hold it.
                 (0, theme_1.setFont)(ctx, theme_1.LABEL_FLOOR, 600);
                 ctx.fillStyle = theme_1.PALETTE.inkSoft;
-                ctx.fillText('driving', 1230 + ctx.measureText('-7%').width + 14, 686);
+                ctx.fillText('driving', 1230 + ctx.measureText('-7%').width + 14, 598);
                 ctx.restore();
             }
         }
@@ -3865,8 +3883,19 @@ function recessionGaugeScene(g) {
     const gIdx = GAUGE_RUN.indexOf(g.beat);
     const gTo = s.gaugeTo || 48;
     const gFrom = gIdx > 0 ? (GAUGE_RUN[gIdx - 1].scene.gaugeTo || gTo) : gTo;
-    const gSpring = (0, easing_1.springTo)(0, 1, Math.min(Math.max(t - 1200, 0), 900), 60, 7.5);
+    // F1 (visual-audit U1): the spring was frozen at 900ms — a closed form
+    // that evaluates to 0.9705 forever, so the dial printed 24% for the
+    // narrated 25% and ~46% for the 48% reveal. Let the spring run to 3000ms:
+    // it lands within ±0.2% of 1.0, rounding-safe for every rung (25/38/48).
+    const gSpring = (0, easing_1.springTo)(0, 1, Math.min(Math.max(t - 1200, 0), 3000), 60, 7.5);
     const gValue = gFrom + (gTo - gFrom) * (0, easing_1.clamp01)(gSpring);
+    // F2 (visual-audit U1): the dial's name follows the RUNG — the old
+    // hardcoded 'Zandi's model' misattributed the WSJ-survey beats (the 25%
+    // readings belong to the Journal's average, not Zandi's model). The dial
+    // label draws at the 40px type floor inside a 320px bowl, so the WSJ
+    // rung uses the compact true form; the full 'the Journal's survey
+    // average' wording lives on the odds-spread marker card.
+    const gLabel = gTo <= stats_1.STATS.wsjOdds.avgPct ? 'WSJ average' : 'Zandi\u2019s model';
     (0, charts_1.gauge)(ctx, {
         // PHASE-0 VISUAL AUDIT (frame evidence BEFORE_fix4): the dial sat at
         // W*0.74 and the presenter at x 1770 — the "100%" end label (centered
@@ -3882,7 +3911,7 @@ function recessionGaugeScene(g) {
         endLabelInside: true, // U4 round 2: the 100% label tucks inside the face — the operator lane plates nothing
         p: 1, // U4: the dial's own spring is retired — the rung spring above owns the motion
         t,
-        label: 'Zandi\u2019s model', // PHASE 2: short dial name — the qualifier lives in the VO
+        label: gLabel, // F2: the dial names the rung's own source (see above)
     });
     // v8: the mid-roll engagement chip — asks for the viewer's guess WHILE
     // the gauge is still sweeping toward 48%. Comments during the video (not
@@ -4917,8 +4946,14 @@ function statCardsScene(g) {
     // pick the hero: the largest-magnitude stat (the trillion/all-time-high
     // carries it by default — the biggest number the beat owns)
     const heroIdx = cards.findIndex((c) => /\$[\d.]+T/.test(String(c.big)));
-    const hero = cards[heroIdx >= 0 ? heroIdx : cards.length - 1] ?? { big: '', label: '', tag: '', tone: 'gold' };
-    const chips = cards.filter((_, i) => i !== heroIdx);
+    // F12 fix (audit harness): with no $-trillion hero (the c4-gallup
+    // conversion's 16% / ~½ / −33 set), heroIdx was −1 and the chip filter
+    // kept ALL THREE cards — the hero card's own data duplicated as a third
+    // chip UNDER the presenter's hip band (guard: host 57px). The hero index
+    // resolves to the last card in that case, exactly like the hero pick.
+    const heroIdxResolved = heroIdx >= 0 ? heroIdx : cards.length - 1;
+    const hero = cards[heroIdxResolved] ?? { big: '', label: '', tag: '', tone: 'gold' };
+    const chips = cards.filter((_, i) => i !== heroIdxResolved);
     const tone = (0, theme_1.TONE)(hero.tone || 'gold');
     // 100-JUDGE PANEL / Phase 3 item 5 — PER-OBJECT DEPTH FACTORS (report
     // §6 Phase 3: "Extend the parallax differential to the K, hero racks,
@@ -6212,17 +6247,30 @@ function oddsSpreadScene(g) {
     const CARD_W = 350;
     const ROW_GUTTER = 40;
     const bandsY = {
-        above: (h) => trackY - 100 - h, // bottom rail at trackY-100
+        // F16: above rail -80 (was -100) — a card's top now clears the scene
+        // title's glyph band (≤226) instead of grazing it.
+        above: (h) => trackY - 74 - h, // F16: tops clear the scene title's glyph band (≤230) even for 3-line cards
         below1: (h) => trackY + 66, // top rail under the % ticks
-        below2: (h) => trackY + 176, // R2v2 (review round 2): second rail below the freed kicker band
+        // F16: rail 176 → 150 — a 2-line card (112 tall) now clears the closer's
+        // reserved band (603.6+112 = 715.6 < 724); at 176 the below2 row only
+        // accepted ≤94px cards, which starved the packer and amputated the
+        // spread's right half.
+        below2: (h) => trackY + 150,
     };
     const BAND_ORDER_ABOVE = ['above', 'below1', 'below2'];
     const BAND_ORDER_BELOW = ['below1', 'below2', 'above'];
     const placedSpans = [];
-    const HOST_RESERVE = [1430, 1810]; // the stage host's envelope
+    // F16 (visual-audit fix): the reserve tracks the host's ACTUAL stage —
+    // x 1496 at rig 1.85 (body core ±104). The old hand-listed [1430, 1810]
+    // was wider than the figure on its left side and narrower than the raised
+    // arm on its right; reserving the true envelope frees the above-band
+    // slot the 80% card needs (it previously exhausted every band and never
+    // drew — the spread's right end was amputated).
+    const HOST_X = 1496;
+    const HOST_RESERVE = [HOST_X - 118, HOST_X + 144];
     const CX_MIN = 340;
     const CX_MAX = 1600;
-    const placeCard = (pinX, w, h, preferBelow) => {
+    const placeCard = (pinX, w, h, preferBelow, forceBand, label) => {
         // B1 (market review — HEIGHT-AWARE BANDS): the packer parked every card
         // at its band RAIL regardless of the card's own height — a two-line
         // below-band card ran ~30px past the closer's top (the coral "all
@@ -6233,24 +6281,34 @@ function oddsSpreadScene(g) {
         // band flips to the next band like every other conflict.
         // R2v2 (review round 2): the second rail's 1-line cards end at 719.6 —
         // the closer's reserved top moves with them (its own glyphs start ~754).
+        // F16 GUARANTEE (independent review): a card that exhausts every band
+        // used to VANISH (the shipped 40% frame lost the 25%/48% cards and the
+        // spread's right end was amputated). The packer now SHRINKS instead:
+        // wrap tightens in steps, the slide re-runs — a marker card always
+        // draws. Deterministic; the caller draws the meta the packer returned.
         const CLOSER_TOP = 724;
-        const order = preferBelow ? BAND_ORDER_BELOW : BAND_ORDER_ABOVE;
-        for (const band of order) {
-            for (let s2 = 0; s2 <= 560; s2 += 40) { // R2v2 (review round 2): the slide widens
-                for (const dir of s2 === 0 ? [1] : [1, -1]) {
-                    const cx = Math.min(CX_MAX, Math.max(CX_MIN, pinX + dir * s2));
-                    const x0 = cx - w / 2;
-                    const x1 = cx + w / 2;
-                    const top = band === 'above' ? trackY - 100 - h : bandsY[band](0);
-                    const bottom = top + h;
-                    // R2v2 (review round 2): the 6px tolerance let two rails touch
-                    // exactly 6px apart and print edge-through-edge — exact rects, 2px.
-                    const hits = placedSpans.some((p) => x1 > p.x0 + 2 && p.x1 > x0 + 2 && bottom > p.top + 2 && p.bottom > top + 2);
-                    const hitsHost = x1 > HOST_RESERVE[0] && x0 < HOST_RESERVE[1]; // R4/U1b: the reserve governs EVERY band — the 'above' exemption let the highest-forecast card plate the presenter's head (975-1002s)
-                    const hitsCloser = band !== 'above' && bottom > CLOSER_TOP;
-                    if (!hits && !hitsHost && !hitsCloser) {
-                        placedSpans.push({ band, x0, x1, top, bottom });
-                        return { band, cx, top };
+        const order = forceBand ? [forceBand] : (preferBelow ? [...BAND_ORDER_BELOW] : [...BAND_ORDER_ABOVE]);
+        const widths = [w, w - 40, w - 80, 320].filter((x) => x >= 280);
+        for (const wTry of widths) {
+            const linesT = label ? (0, charts_1.wrapText)(ctx, label, wTry - 56, 34, 600) : null;
+            const hT = linesT ? 30 + linesT.length * 32 + 18 : h;
+            for (const band of order) {
+                for (let s2 = 0; s2 <= 720; s2 += 40) { // F16: the slide widens 560 → 720 — the measured packer must reach the free above band (851-1378) from the left pins; conflict checks govern every step
+                    for (const dir of s2 === 0 ? [1] : [1, -1]) {
+                        const cx = Math.min(CX_MAX, Math.max(CX_MIN, pinX + dir * s2));
+                        const x0 = cx - wTry / 2;
+                        const x1 = cx + wTry / 2;
+                        const top = band === 'above' ? trackY - 80 - hT : bandsY[band](0);
+                        const bottom = top + hT;
+                        // R2v2 (review round 2): the 6px tolerance let two rails touch
+                        // exactly 6px apart and print edge-through-edge — exact rects, 2px.
+                        const hits = placedSpans.some((p) => x1 > p.x0 + 2 && p.x1 > x0 + 2 && bottom > p.top + 2 && p.bottom > top + 2);
+                        const hitsHost = x1 > HOST_RESERVE[0] && x0 < HOST_RESERVE[1]; // R4/U1b: the reserve governs EVERY band — the 'above' exemption let the highest-forecast card plate the presenter's head (975-1002s)
+                        const hitsCloser = band !== 'above' && bottom > CLOSER_TOP;
+                        if (!hits && !hitsHost && !hitsCloser) {
+                            placedSpans.push({ band, x0, x1, top, bottom });
+                            return { band, cx, top, w: wTry, h: hT, lines: linesT ?? [] };
+                        }
                     }
                 }
             }
@@ -6264,8 +6322,22 @@ function oddsSpreadScene(g) {
         // 24px but drew at the stale 34px font, ~40% wider than the wrap box,
         // printing past the card edge (the text-through-text the panel kept
         // catching on this beat).
-        const lines = (0, charts_1.wrapText)(ctx, m.label, 330, 34, 600);
-        return { lines, h: 30 + lines.length * 32 + 18 };
+        // F16 (visual-audit fix): widen a card ONLY when the extra width
+        // reduces its line count (the coral card's long label: 4 cramped lines
+        // at 350 → 2 balanced lines at 430). Cards whose wrap doesn't improve
+        // keep the 350 row width — uniform widening starves the below rows.
+        const full = ctx.measureText(m.label).width;
+        let w = CARD_W;
+        let lines = (0, charts_1.wrapText)(ctx, m.label, w - 56, 34, 600);
+        if (lines.length > 2 && full + 64 > w) {
+            const wWide = Math.min(500, full + 64); // 500: wrap 444 — the coral label's true two-line break ('48% · Zandi's model, at its' / 'most alarmed') // 460: the coral label's two-line break point (the packer's shrink cascade guarantees placement either way)
+            const linesWide = (0, charts_1.wrapText)(ctx, m.label, wWide - 56, 34, 600);
+            if (linesWide.length < lines.length) {
+                w = wWide;
+                lines = linesWide;
+            }
+        }
+        return { lines, w, h: 30 + lines.length * 32 + 18 };
     });
     // R2 (upgrade pack — THE KICKER JOINS THE MEASURED PACKER): the fixed
     // H*0.585 slot sat inside the below-row card bands (a 2-line below-1
@@ -6280,7 +6352,7 @@ function oddsSpreadScene(g) {
         (0, theme_1.setFont)(ctx, 40, 700);
         const kw = ctx.measureText(kickerTxt).width + 56;
         (0, theme_1.setFont)(ctx, 34, 600);
-        kickerPos = placeCard(W / 2, kw, 54, false);
+        kickerPos = placeCard(W * 0.3, kw, 54, false); // F16: the kicker packs left-of-centre — its centre span reserved the whole above band and starved the 80% card's slot
     }
     // the spread chip measures into the same system (rope midpoint)
     const spread = markers.length >= 5 ? {
@@ -6291,6 +6363,11 @@ function oddsSpreadScene(g) {
     } : null;
     if (spread)
         spread.cx = trackX + (((0, easing_1.clamp01)(markers[0].at / 100) + (0, easing_1.clamp01)(markers[markers.length - 1].at / 100)) / 2) * trackW;
+    // F16: the spread chip packs FIRST, FORCED to the below2 band — as rope
+    // furniture it must never take a below1 data slot (the debug run showed
+    // the 12–15% card then exhausting every band). The cards resolve around
+    // it.
+    const chipPos = spread ? placeCard(spread.cx, spread.w, spread.h, true, 'below2') : null;
     // place marker cards in pin order (deterministic)
     const cardPos = [];
     markers.forEach((m, i) => {
@@ -6298,10 +6375,8 @@ function oddsSpreadScene(g) {
         // R2v3 (review round 3): the 25% card joins the below rows — its above
         // slot was stolen by the kicker's wide reserved span.
         const belowRow = i >= 1; // pins clear the % ticks below
-        cardPos.push(placeCard(x, CARD_W, cardMetas[i].h, belowRow));
+        cardPos.push(placeCard(x, cardMetas[i].w, cardMetas[i].h, belowRow, undefined, String(m.label ?? '')));
     });
-    // the chip packs LAST — it yields the rows to the data cards
-    const chipPos = spread ? placeCard(spread.cx, spread.w, spread.h, false) : null;
     markers.forEach((m, i) => {
         // U1a (audit upgrade 1 — CONTENT PHASES): the marker CARDS land one per
         // content group (the card's pop keys to its own group's start; earlier
@@ -6361,8 +6436,8 @@ function oddsSpreadScene(g) {
         const pos = cardPos[i];
         const m2 = cardMetas[i];
         if (pos) {
-            const cw2 = CARD_W;
-            const chh2 = m2.h;
+            const cw2 = pos.w; // F16: the card draws at the meta the packer placed (post shrink-cascade)
+            const chh2 = pos.h;
             const cy2 = (pos.band === 'above' ? trackY - 100 - chh2 : bandsY[pos.band](0)) + drop * (pos.band === 'above' ? 1 : 0.5);
             const cx2 = pos.cx;
             // the stem — pin → band rail, then an elbow to the card's span
@@ -6372,7 +6447,7 @@ function oddsSpreadScene(g) {
             if (pos.band === 'above') {
                 ctx.moveTo(x, trackY - 12);
                 ctx.lineTo(x, trackY - 90 + drop);
-                if (Math.abs(x - cx2) > CARD_W / 2 - 24) {
+                if (Math.abs(x - cx2) > cw2 / 2 - 24) {
                     ctx.moveTo(x, trackY - 90 + drop);
                     ctx.lineTo(cx2, trackY - 90 + drop);
                 }
@@ -6380,7 +6455,7 @@ function oddsSpreadScene(g) {
             else {
                 ctx.moveTo(x, trackY + 12);
                 ctx.lineTo(x, cy2 - 8);
-                if (Math.abs(x - cx2) > CARD_W / 2 - 24) {
+                if (Math.abs(x - cx2) > cw2 / 2 - 24) {
                     ctx.moveTo(x, cy2 - 8);
                     ctx.lineTo(cx2, cy2 - 8);
                 }
@@ -6404,7 +6479,7 @@ function oddsSpreadScene(g) {
             // R2v3 (review round 3): the draw font is PINNED to the wrap size —
             // a stale font between measure and draw was the whole defect.
             (0, theme_1.setFont)(ctx, 34, 600);
-            m2.lines.forEach((ln, j) => ctx.fillText(ln, cx2, cy2 + 42 + j * 32));
+            pos.lines.forEach((ln, j) => ctx.fillText(ln, cx2, cy2 + 42 + j * 32));
         }
         ctx.restore();
     });
@@ -6571,10 +6646,11 @@ function oddsSpreadScene(g) {
     {
         const chipP = (0, easing_1.clamp01)((g.beatP - 0.565) / 0.015);
         if (chipP > 0 && markers.length >= 5 && chipPos && spread) {
-            const cw = spread.w;
+            const cw = chipPos.w; // F16: the packer's own meta (the shrink cascade may narrow it)
+            const chh = chipPos.h;
             const chx = chipPos.cx - cw / 2;
-            const chy = chipPos.band === 'above' ? trackY - 100 - spread.h : bandsY[chipPos.band](0);
-            (0, collision_1.registerRect)('oddsSpread:spreadChip', chx, chy, cw, spread.h);
+            const chy = chipPos.top;
+            (0, collision_1.registerRect)('oddsSpread:spreadChip', chx, chy, cw, chh);
             // R3 (U3): each further sentence re-rings the chip's gold edge once —
             // the honest-range plate keeps re-acknowledging the voice instead of
             // sitting as furniture for the beat's last ~40 s (the pins keep
@@ -6588,11 +6664,11 @@ function oddsSpreadScene(g) {
             ctx.globalAlpha = Math.min(1, chipP * 1.3);
             ctx.translate(0, (1 - (0, easing_1.easeOutCubic)(chipP)) * -26);
             ctx.fillStyle = theme_1.PALETTE.goldWash;
-            (0, theme_1.roundRect)(ctx, chx, chy, cw, spread.h, 27);
+            (0, theme_1.roundRect)(ctx, chx, chy, cw, chh, 27);
             ctx.fill();
             ctx.lineWidth = 2.5;
             ctx.strokeStyle = theme_1.PALETTE.gold;
-            (0, theme_1.roundRect)(ctx, chx, chy, cw, spread.h, 27);
+            (0, theme_1.roundRect)(ctx, chx, chy, cw, chh, 27);
             ctx.stroke();
             ctx.fillStyle = theme_1.PALETTE.goldDeep;
             ctx.textAlign = 'left';

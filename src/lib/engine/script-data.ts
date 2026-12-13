@@ -380,20 +380,20 @@ export const SCRIPT: ChapterSpec[] = [
         vo:
           'What crashed it in the first place was a spike in gas and oil prices tied to the conflict with Iran; what\u2019s driven the partial recovery is those same prices easing as tensions cooled. But “clawed back some ground” and “fine” are not the same thing. Negative 33 is still worse than nearly every other reading of the last four years. This is a real rebound sitting inside a still-bad number, not a return to normal.',
         pauseAfter: 650,
-        scene: P('chartJourney', 'c4-gallup', {
+        // F12 (visual-audit U4 — DE-MONOTONY): this was the THIRD
+        // consecutive chartJourney staging of the c4-gallup run (the repo's
+        // own anchor lint convicts 3+ same-type runs). The beat converts to
+        // the film's statCards grammar carrying the SAME numbers the
+        // journey held (16% / ~½ / −33, all from the VO and the previous
+        // beats' annotations); the VO and duration are untouched.
+        scene: P('statCards', 'c4-gallup', {
           title: 'A real rebound — inside a still-bad number',
           source: 'Gallup',
-          yFormat: 'eci',
-          phase: 'zoom',
-          points: [
-            [0, -18], [2, -22], [4, -28], [6, -34], [8, -39], [10, -43],
-            [11, -45], [12, -44], [13, -41], [14, -37], [15, -33], [16, -35],
+          cards: [
+            { big: '16%', label: 'rated the economy “excellent” or “good”', tag: 'one in six', tone: 'up' },
+            { big: '~½', label: 'called it “poor”', tag: 'the same poll, the same month', tone: 'down' },
+            { big: '−33', label: 'still worse than nearly every other reading of the last four years', tag: 'a real rebound, inside a still-bad number', tone: 'gold' },
           ],
-          annotations: [
-            { at: 15, label: '−33 · still near 4-year lows', tone: 'gold', dy: 52 },
-          ],
-          band: { from: -40, to: -20, label: 'typical range · last four years' },
-          chips: ['crashed by: gas & oil price spike · Iran conflict', 'recovered by: same prices easing'],
         }),
       },
       {
@@ -752,29 +752,21 @@ export const SCRIPT: ChapterSpec[] = [
         vo:
           'University of Michigan data shows job-security confidence among the highest-earning third of Americans sitting at its lowest levels since the 2008–2009 financial crisis. It\u2019s not that blue-collar workers are suddenly thriving across the board — degree-holders still have meaningfully lower unemployment on average — but for the first time in a long time, the direction of travel on hiring anxiety has shifted toward the desk job, not away from it.',
         pauseAfter: 650,
-        scene: P('chartJourney', 'c7-anxiety', {
+        // F12 (visual-audit U4 — DE-MONOTONY): this was the third beat of the
+        // ch7 chartJourney run (c7-debtk → c7-collar → c7-anxiety, 78s of one
+        // grammar). The beat converts to the trioConverge strip — the same
+        // de-monotony move the film already applied to c4-cb — carrying the
+        // chapter's own three readings (Gallup −45→−33, UMich sentiment
+        // 52.2→60.1, UMich job-security 96→80: the series the journey drew,
+        // per-survey sub-labels kept honest). VO and duration untouched.
+        scene: P('trioConverge', 'c7-anxiety', {
           title: 'Job-security confidence · highest-earning third',
-          source: 'University of Michigan',
-          yFormat: 'index',
-          // v3 (panel P1-6): `invert: true` shipped dead (no scene read it).
-          // Resolved honestly: a FALLING confidence line already tells this
-          // story — what was wrong was the default teal "up" tone on a
-          // bad-news metric. Explicit down-tone series instead.
-          series: [{ name: '', tone: 'down', points: [
-            [0, 96], [3, 93], [6, 90], [9, 88], [12, 86], [15, 84.5],
-            [18, 83], [21, 82], [24, 81.2], [27, 80.6], [30, 80.1],
-          ] }],
-          annotations: [
-            { at: 30, label: 'lowest since the 2008–09 financial crisis', tone: 'down', dy: 48 },
-          ],
-          chips: [
-            // 100-JUDGE REPORT (fix D21 + guard receipt): the full-sentence
-            // chips measured ~900px each — side by side they crossed the
-            // frame edge under the hero camera (175px deep). These are
-            // glance teasers (the full sentences ride the VO); the trimmed
-            // forms keep the meaning and fit the camera-safe 1590px row.
-            'degree-holders: still meaningfully lower unemployment',
-            'direction of travel: flipped toward the desk job',
+          motto: 'the direction of travel — flipped toward the desk job',
+          sub: 'lowest job-security confidence since the 2008–09 financial crisis',
+          surveys: [
+            { name: 'Gallup', vals: '−45 → −33', tone: 'down', pts: [[0, 60], [3, 52], [6, 38], [9, 22], [10, 14], [12, 26], [14, 34], [15, 32]] },
+            { name: 'Univ. of Michigan', vals: '52.2 → 60.1', tone: 'down', pts: [[0, 60], [3, 54], [6, 44], [9, 28], [10, 20], [12, 32], [14, 39], [15, 37]] },
+            { name: 'UMich · job security', vals: '96 → 80', sub: 'index · high → latest', tone: 'down', pts: [[0, 58], [3, 50], [6, 44], [9, 40], [10, 38], [12, 36], [14, 34], [15, 33]] },
           ],
         }),
       },

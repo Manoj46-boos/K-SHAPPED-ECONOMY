@@ -10,6 +10,7 @@ import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, accentSquash
 import { camState } from './effects';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { HERO } from './perception';
+import { STATS } from './stats'; // F3 (visual-audit U3): the recap's sentiment panel reads the single source of truth
 import { SceneCtx, declareOnScreenHeadline } from './scene-context';
 import { pivotTakeStart, stageMoves, stageRestIdx, stageStartIdx } from './pivots';
 import { CARD_TEXT_PAD_BOTTOM } from './collision';
@@ -954,6 +955,16 @@ export function hostSceneV2(g: SceneCtx): void {
   // consumes it before this block.)
   const voSentences = (g.beat.vo || '').match(/[^.!?]+[.!?]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
   const mkPull = (txt: string): { head: string; rest: string } => {
+    // F8 (visual-audit U10-adjacent — BREAK AT THE CLAUSE): the old packer
+    // filled three 26-char lines then dumped the remainder, splitting the
+    // first VO sentence MID-CLAUSE across two registers ("...actually gets
+    // more" / "interesting than one scary number."). The break now lands on
+    // the last clause boundary (em-dash / colon / semicolon / comma) whose
+    // head fits the three-line budget AND leaves a real sub (>= 24 chars);
+    // with no such boundary the whole sentence packs into the headline and
+    // the pull falls through to the next VO sentence (the existing sub
+    // fallback). Premium editorial pulls never split a clause across
+    // registers.
     const words = txt.replace(/\s+/g, ' ').split(' ').filter(Boolean);
     const hLines: string[] = [];
     let i = 0;
@@ -962,7 +973,31 @@ export function hostSceneV2(g: SceneCtx): void {
       while (i < words.length && (line + ' ' + words[i]).length <= 26) line += ' ' + words[i++];
       hLines.push(line);
     }
-    return { head: hLines.join('\n'), rest: words.slice(i).join(' ') };
+    const naiveEnd = words.slice(0, i).join(' ').length;
+    // last clause separator inside the naive pack, with a real remainder
+    let cut = -1;
+    const m = txt.slice(0, naiveEnd).match(/.*(?=[\u2014\u2013;:,]\s)/s);
+    if (m) {
+      const at = m[0].length;
+      const rest = txt.slice(at).replace(/^[\u2014\u2013;:,]+\s*/, '');
+      if (at >= 18 && rest.length >= 24) cut = at;
+    }
+    if (cut >= 0) {
+      return { head: splitTitleLinesLocal(txt.slice(0, cut)).join('\n'), rest: txt.slice(cut).replace(/^[\u2014\u2013;:,]+\s*/, '') };
+    }
+    return { head: hLines.join('\n'), rest: '' };
+  };
+  // word-wrap helper for the clause break (mirrors the 26-char pack width)
+  const splitTitleLinesLocal = (chunk: string): string[] => {
+    const wds = chunk.replace(/\s+/g, ' ').split(' ').filter(Boolean);
+    const lines: string[] = [];
+    let j = 0;
+    while (j < wds.length && lines.length < 3) {
+      let line = wds[j++];
+      while (j < wds.length && (line + ' ' + wds[j]).length <= 26) line += ' ' + wds[j++];
+      lines.push(line);
+    }
+    return lines;
   };
   const pull = voSentences[0] ? mkPull(voSentences[0]) : { head: 'Two numbers\nthat don’t add up.', rest: '' };
   const head = (g.s.headline as string) ?? pull.head;
@@ -1091,7 +1126,21 @@ export function hostSceneV2(g: SceneCtx): void {
   // falling — the K itself, in the formation's own arm colors, as the
   // editorial figure the host presents. The lower band carries
   // information; the phone gate reads a composed frame.
-  const fp = clamp01((t - 1100) / 500);
+  // F11/U6b (visual-audit upgrade 6): the K-fig panel reveals AT THE BEAT'S
+  // FIRST SENTENCE BOUNDARY — the old fixed 1.1s clock popped the panel
+  // before the twist's opening line finished. The boundary comes from the
+  // beat's own word clock (the first sentence's last word onset + duration,
+  // +120ms breath); beats without word times keep the old clock. Pure
+  // function of the timeline — scrub-safe.
+  const firstSentWords = ((g.beat.vo || '').match(/[^.!?]+[.!?]*/g)?.[0] ?? '')
+    .trim().split(/\s+/).filter(Boolean).length;
+  // the boundary = the first word onset of the BEAT'S SECOND sentence
+  // (gWordTimes are plain onsets, group-local = beat-local on host beats),
+  // minus an 80ms lead; single-sentence beats keep the old clock.
+  const boundaryAt = firstSentWords > 0 && g.gWordTimes && g.gWordTimes.length > firstSentWords
+    ? Math.max(600, g.gWordTimes[firstSentWords] - 80)
+    : 1100;
+  const fp = clamp01((t - boundaryAt) / 500);
   if (fp > 0 && stage !== 'chartstand') {
     ctx.save();
     ctx.globalAlpha = fp;
@@ -1158,7 +1207,10 @@ export function hostSceneV2(g: SceneCtx): void {
     ctx.fill();
     // the beat's own values at the tips — the panel reads as the beat's
     // data, not a static brand mark
-    setFont(ctx, 28, 700);
+    // F15 (visual-audit U7): the tags rode a 28px sub-floor request — the
+    // clamp re-rendered at 34 but SUBFLOOR_HITS fired on every render. The
+    // request now matches the floor.
+    setFont(ctx, 34, 700);
     ctx.textAlign = 'right';
     ctx.fillStyle = PALETTE.up;
     ctx.fillText(String(kfigP.upTag ?? ''), tipX + 6, tipUpY - 12);
@@ -1284,6 +1336,40 @@ export function hostSceneV2(g: SceneCtx): void {
   if (g.s.twistChip) {
     const chipT = g.s.twistChip as { label?: string };
     drawTwistChip(ctx, W, t, chipT.label ?? 'THE TWIST', 300, 6500);
+  }
+  // U6b (visual-audit upgrade 6): the fundSplit TEASE — at the group's 55%
+  // seam the twist beat announces where the payoff lives ('the twist is
+  // INSIDE the index →'), a real content event in the beat's long tail,
+  // arriving as the NOW chip's 6.5s life expires in the same kicker-row
+  // slot. Seam-keyed via the engine's own seamArrival — scrub-safe.
+  if (g.s.sceneKey === 'c8-twist') {
+    const teaseAt = seamArrival('c8-twist', g.d, 8000);
+    const tap = clamp01((t - teaseAt) / 500) * (1 - clamp01((t - teaseAt - 5200) / 500));
+    if (tap > 0) {
+      ctx.save();
+      setFont(ctx, 34, 700);
+      const teaseTxt = 'the twist is INSIDE the index \u2192';
+      const tw2 = ctx.measureText(teaseTxt).width;
+      const cx2 = W * 0.05;
+      // F11 round 2 (independent review): the kicker-row slot plated the
+      // close-up host's head (the reaction push carries the figure into the
+      // top-left band). The tease drops to the twist lane the NOW chip just
+      // vacated (bottom-left, above the caption zone) — clear of the
+      // figure at every camera and continuous with the chip it follows.
+      const cy2 = CAPTION_ZONE_TOP - 116 + Math.sin(t / 1400 * Math.PI * 2) * 3;
+      ctx.globalAlpha = tap;
+      ctx.fillStyle = PALETTE.goldWash;
+      roundRect(ctx, cx2, cy2, tw2 + 56, 54, 27);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = PALETTE.gold;
+      roundRect(ctx, cx2, cy2, tw2 + 56, 54, 27);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.goldDeep;
+      ctx.textAlign = 'left';
+      ctx.fillText(teaseTxt, cx2 + 28, cy2 + 35);
+      ctx.restore();
+    }
   }
 }
 
@@ -1753,8 +1839,8 @@ function drawNumberPanel(
     // panel plate NEVER renders as a bare white card, at any beat state,
     // at any group re-split seam. Scrub-safe: still a pure function of t.
     const sa = Math.max(
-      ap > 0.45 ? 0.35 : 0,
-      clamp01((t - delay - 120 - i * 140) / 320)
+      ap > 0.12 ? 0.35 : 0, // F10 (visual-audit U6): the 0.35 floor engages as soon as the plate is visibly present — the old 0.45 gate let the first ~300ms of every stat beat render a bare card (the 12.5s sample)
+      clamp01((t - delay - 100 - i * 110) / 320)
     );
     if (sa <= 0) return;
     const sy = y + ROW_TOP + i * rowGap;
@@ -1818,7 +1904,13 @@ function drawTwistChip(ctx: CanvasRenderingContext2D, W: number, t: number, txt:
   const tw = ctx.measureText(txt).width;
   const cx = W * 0.05; // bottom-left anchor: centered, it plated the presenting host's feet at the 2.5x scale
   const bob = Math.sin(t / 1400 * Math.PI * 2) * 3;
-  const cy = CAPTION_ZONE_TOP - 116 + bob;
+  // F11/U6b (visual-audit upgrade 6): the chip moves to the KICKER ROW
+  // (y 168) — the band the eye already reads for headers — instead of
+  // floating at shin height bottom-left (CAPTION_ZONE_TOP-116), where it
+  // read as orphaned chrome beside the presenter's feet. Same pill, same
+  // pulse; both call sites (the cold open's timestamp chip and the twist
+  // beat's NOW chip) ride this constant.
+  const cy = 168 + bob;
   glowBlob(ctx, cx + (tw + 56) / 2, cy + 27, (tw + 56) * 0.62, PALETTE.gold,
     (0.08 + 0.08 * (0.5 + 0.5 * Math.sin(t / 900 * Math.PI * 2))) * ap);
   ctx.globalAlpha = ap;
@@ -2006,7 +2098,13 @@ export function divergeKScene(g: SceneCtx): void {
     // "SAME COUNTRY. / SAME YEAR." serif read as a third competing layer
     // under the two numerals (the 0.4s hook frame); the numerals keep
     // their 0.55 floor and the labels their 0.95.
-    const dim = Math.max(0.45, 1 - 0.88 * shIn);
+    // F7 (visual-audit U6a — THE HOOK'S DATA AT FULL INK): the numerals'
+    // 0.45 dim floor washed the film's central conflict to smudges at the
+    // 320px feed — the least committed ink on its own hook frame. The
+    // floor rises to 0.9: the conflict numbers own the right half at
+    // committed ink while the close-up owns the left (the feed thumb-stop
+    // benchmark — first-frame data reads on a phone).
+    const dim = Math.max(0.9, 1 - 0.88 * shIn);
     const aP = clamp01((t - 120) / 300);           // left number slams
     const bP = clamp01((t - 480) / 300);           // right number slams
     // REPORT-U6 (audit S1a — THE PRE-FILM IMPACT): the collision hit, its
@@ -2735,6 +2833,22 @@ export function channelIntroScene(g: SceneCtx): void {
 }
 
 // ── recapSplit (used at ch5 open and ch10 open) ─────────────────────────────
+// F3 (visual-audit U3): the recap's Conference Board arc, derived from
+// STATS.confBoard so the badge can never contradict the trio card again.
+// The mid-curve points are unprinted chart geometry (the shape the film
+// narrates: a spring low, a small tick up since); the ONLY numbers that
+// print are STATS.confBoard.low / .high in the badge.
+function confBoardArc(): [number, number][] {
+  const lo = parseFloat(STATS.confBoard.low);
+  const hi = parseFloat(STATS.confBoard.high);
+  const dip = lo + (hi - lo) * 2.4; // the curve's shoulder sits one register above the low — interpolated, never printed
+  return [
+    [0, hi], [2, hi - (hi - lo) * 0.35], [4, dip - (dip - lo) * 0.3], [6, lo + (dip - lo) * 0.35],
+    [8, lo + (hi - lo) * 0.35], [10, lo], [11, lo], [12, lo + (hi - lo) * 0.28],
+    [13, lo + (hi - lo) * 0.52], [14, lo + (hi - lo) * 0.76], [15, hi],
+  ];
+}
+
 export function recapSplitScene(g: SceneCtx): void {
   const { ctx, W, H, t } = g;
   paintBg(ctx, W, H, t, g.chapterTone);
@@ -2802,11 +2916,13 @@ export function recapSplitScene(g: SceneCtx): void {
   // right mini panel: sentiment (U1 round 2: 0.555W + 0.26W — the host's
   // column and palm stay right of the panel's narrowed label band)
   miniPanel(g, W * 0.555, py, pw, ph, 'SENTIMENT', PALETTE.down, 260, {
-    series: [
-      [0, 104], [2, 101], [4, 97], [6, 93], [8, 90.5], [10, 89],
-      [11, 88.2], [12, 88.9], [13, 90.4], [14, 91.6], [15, 92.3],
-    ],
-    badge: '104 → 92',
+    // F3 (visual-audit U3): the panel's arc and badge now DERIVE from
+    // STATS.confBoard (88.2 → 92.3) — the hardcoded '104 → 92' contradicted
+    // the trio card's Conference Board reading twenty minutes earlier. The
+    // intermediate curve points are unprinted geometry; only the badge
+    // prints, and it is the film's own stated pair.
+    series: confBoardArc(),
+    badge: `${STATS.confBoard.low} \u2192 ${STATS.confBoard.high}`,
     endLabel: 'still weak',
     lowLabel: 'spring low',
     src: 'The Conference Board',

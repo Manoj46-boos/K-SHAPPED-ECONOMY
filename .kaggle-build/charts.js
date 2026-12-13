@@ -1694,7 +1694,13 @@ function gauge(ctx, opts) {
     // during the settle they disagreed by up to ~5 points and the audit frame
     // caught the mismatch. Lockstep: displayed = value*wob, and the NEEDLE
     // angle = lerp(a0, a1, displayed/100). One instrument, one reading.
-    const wob = (0, easing_1.springTo)(0, 1, (0, easing_1.clamp01)(p / 0.8) * 900, 60, 7.5);
+    // U1 (visual-audit upgrade 1): damping 60/12 — near-critically damped so
+    // value*wob settles to 1.000 and the printed number rounds TRUE. The old
+    // 60/7.5 frozen at 0.9705: the dial permanently printed 24% for the
+    // narrated 25% and ~46% for the chip's 48% — the hero instrument
+    // contradicting the narration in the same frame. Lockstep kept: the
+    // needle rides the same term.
+    const wob = (0, easing_1.springTo)(0, 1, (0, easing_1.clamp01)(p / 0.8) * 900, 60, 12);
     const displayed = Math.max(0, Math.min(118, value * wob));
     const frac = (0, easing_1.clamp01)(displayed / 100) * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(p / 0.8));
     // U12: the grab wobble - the needle RESISTS the host's hand: a damped

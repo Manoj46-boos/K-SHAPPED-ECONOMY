@@ -10,6 +10,7 @@ exports.sceneRenderErrors = exports.SCENES = void 0;
 exports.runIndexFor = runIndexFor;
 exports.runCountFor = runCountFor;
 exports.phaseFor = phaseFor;
+exports.measureEnvelopes = measureEnvelopes;
 exports.drawFrame = drawFrame;
 exports.drawIdleFrame = drawIdleFrame;
 exports.anchorRotationViolations = anchorRotationViolations;
@@ -449,7 +450,20 @@ const ENVELOPE_BY_KEY = {
 };
 /** Clamp the composed camera so the content envelope stays inside MARGIN. */
 function clampCameraToContent(sceneType, sceneKey, camX, camY, camScale) {
-    const env = ENVELOPE_BY_KEY[sceneKey] ?? ENVELOPE_BY_TYPE[sceneType];
+    // U2 (visual-audit upgrade 2 — THE MEASURED REFEREE): the static table is
+    // widened by the MEASURED envelope for this sceneKey (unioned across a
+    // deterministic pre-pass, see measureEnvelopes) whenever the layout drew
+    // wider than the hand-maintained constants — the clamp arbitrates against
+    // what the frame actually contains, so a layout that outgrows its table
+    // can no longer ship its content past the frame edge.
+    let env = ENVELOPE_BY_KEY[sceneKey] ?? ENVELOPE_BY_TYPE[sceneType];
+    const measured = MEASURED_ENVELOPES[sceneKey];
+    if (env && measured) {
+        env = { minX: Math.min(env.minX, measured.minX), maxX: Math.max(env.maxX, measured.maxX) };
+    }
+    else if (!env && measured) {
+        env = { minX: measured.minX, maxX: measured.maxX };
+    }
     if (!env)
         return { camX, camY, camScale };
     const W = 1920;
@@ -468,6 +482,51 @@ function clampCameraToContent(sceneType, sceneKey, camX, camY, camScale) {
     if (sx0 < CLAMP_MARGIN)
         x += CLAMP_MARGIN - sx0;
     return { camX: x, camY, camScale: s };
+}
+/**
+ * U2 (visual-audit upgrade 2) — the MEASURED envelope pre-pass. Deterministic
+ * and run-once per render: for every sceneKey, three representative frames
+ * (20% / 50% / 80% through the group) are drawn offscreen with the guard
+ * enabled and their registeredBounds() unioned into MEASURED_ENVELOPES.
+ * The main render then clamps against max(static, measured) — same values
+ * every run (the pre-pass renders the same frames at the same times), so
+ * scrub-determinism is preserved. Canvas factory is injected so the same
+ * code serves the node harness (node-canvas) and the browser studio
+ * (OffscreenCanvas); harnesses that skip the pass fall back to the static
+ * tables, which remain valid.
+ */
+const MEASURED_ENVELOPES = {};
+function measureEnvelopes(tl, opts, makeCanvas) {
+    const byKey = new Map();
+    for (const b of tl.beats) {
+        const key = b.beat.scene.sceneKey;
+        if (!byKey.has(key))
+            byKey.set(key, []);
+        byKey.get(key).push(b);
+    }
+    const prevGuard = collision_1.collisionGuard.enabled;
+    collision_1.collisionGuard.enabled = true;
+    const c = makeCanvas(1920, 1080);
+    for (const [key, beats] of byKey) {
+        let minX = Infinity, maxX = -Infinity;
+        for (const frac of [0.2, 0.5, 0.8]) {
+            const b = beats[Math.min(beats.length - 1, Math.floor(beats.length * frac))];
+            const t = b.startMs + (b.endMs - b.startMs) * frac;
+            try {
+                drawFrame(c, tl, Math.round(t), opts);
+                const rb = (0, collision_1.registeredBounds)();
+                if (rb) {
+                    minX = Math.min(minX, rb.minX);
+                    maxX = Math.max(maxX, rb.maxX);
+                }
+            }
+            catch { /* a throwing scene keeps its static envelope */ }
+        }
+        if (minX < maxX)
+            MEASURED_ENVELOPES[key] = { minX, maxX };
+    }
+    collision_1.collisionGuard.enabled = prevGuard;
+    console.log(`U2 measured envelopes: ${Object.keys(MEASURED_ENVELOPES).length} sceneKeys`);
 }
 /**
  * Camera v3 (v8 panel). v2 fixed the wobble and added parallax, but the
@@ -1066,6 +1125,22 @@ function drawFrame(ctx, tl, tMs, opts) {
     const sceneProps = groupFirstBeat && groupFirstBeat !== beat
         ? { ...groupFirstBeat.beat.scene, ...beat.beat.scene }
         : beat.beat.scene;
+    // BUG fix (visual-audit script-data note): the cold-open chip's timestamp
+    // was hardcoded ('THE TWIST · 15:08') — an on-screen promise that
+    // silently desyncs when the voice pace changes. It is now DERIVED from
+    // the timeline (the twist beat's own start) at draw time; the hardcoded
+    // value remains only as the fallback when no twist beat exists.
+    const scenePropsFinal = (() => {
+        const chip = sceneProps.twistChip;
+        if (!chip || !String(chip.label ?? '').includes('15:08'))
+            return sceneProps;
+        const tw = tl.beats.find((b) => b.beat.scene.sceneKey === 'c8-twist');
+        if (!tw)
+            return sceneProps;
+        const mm = Math.floor(tw.startMs / 60000);
+        const ss = Math.floor((tw.startMs % 60000) / 1000);
+        return { ...sceneProps, twistChip: { ...chip, label: `THE TWIST \u00b7 ${mm}:${String(ss).padStart(2, '0')}` } };
+    })();
     const g = {
         ctx,
         // U1 FIX (audit Part 2, flaw 20 — THE DESIGN-GRID CONTRACT, CRITICAL):
@@ -1094,7 +1169,7 @@ function drawFrame(ctx, tl, tMs, opts) {
         d: groupDur,
         p: (0, easing_1.clamp01)(gt / groupDur),
         beatP: (0, easing_1.clamp01)(bt / beatDur),
-        s: sceneProps,
+        s: scenePropsFinal,
         beat: beat.beat,
         beatIdx: tl.beats.indexOf(beat),
         speaking,

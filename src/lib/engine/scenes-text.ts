@@ -1835,13 +1835,17 @@ export function endScreenScene(g: SceneCtx): void {
       // room (the 19:44 frame). The promise now sets as TWO 28px rows
       // (TYPE_FLOOR), both measured inside the plate: no overflow, no
       // chrome-on-chrome in the film's final frame.
-      setFont(ctx, 28, 600);
+      // F15 (visual-audit U7): the two sourcing rows rode a 28px sub-floor
+      // request (SUBFLOOR_HITS fired on every render). The rows are short
+      // ("every source," / "linked below") — both fit the plate at the 34px
+      // floor with the baseline pitch widened to match.
+      setFont(ctx, 34, 600);
       ctx.fillStyle = rgba(PALETTE.ink, 0.62);
       ctx.textAlign = 'left';
       const srcY = by + 132;
-      registerText('endScreen:sourcing', bx + 92, srcY - 58, 300, 78);
-      ctx.fillText('every source,', bx + 92, srcY - 24);
-      ctx.fillText('linked below', bx + 92, srcY + 2);
+      registerText('endScreen:sourcing', bx + 92, srcY - 62, 300, 84);
+      ctx.fillText('every source,', bx + 92, srcY - 28);
+      ctx.fillText('linked below', bx + 92, srcY + 10);
       ctx.restore();
     }
   }

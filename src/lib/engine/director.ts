@@ -13,7 +13,7 @@ import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawW
 import { Timeline, beatAt } from './timeline';
 import { SCRIPT } from './script-data';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, activeReaction, resetHeadlineDedup } from './scene-context';
-import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction } from './collision';
+import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction, registeredBounds } from './collision';
 import { AMP, HERO } from './perception';
 import { setBeatTone } from './stickman';
 import { toneOf } from './beat-tone';
@@ -487,7 +487,19 @@ function clampCameraToContent(
   camY: number,
   camScale: number
 ): { camX: number; camY: number; camScale: number } {
-  const env = ENVELOPE_BY_KEY[sceneKey] ?? ENVELOPE_BY_TYPE[sceneType];
+  // U2 (visual-audit upgrade 2 — THE MEASURED REFEREE): the static table is
+  // widened by the MEASURED envelope for this sceneKey (unioned across a
+  // deterministic pre-pass, see measureEnvelopes) whenever the layout drew
+  // wider than the hand-maintained constants — the clamp arbitrates against
+  // what the frame actually contains, so a layout that outgrows its table
+  // can no longer ship its content past the frame edge.
+  let env = ENVELOPE_BY_KEY[sceneKey] ?? ENVELOPE_BY_TYPE[sceneType];
+  const measured = MEASURED_ENVELOPES[sceneKey];
+  if (env && measured) {
+    env = { minX: Math.min(env.minX, measured.minX), maxX: Math.max(env.maxX, measured.maxX) };
+  } else if (!env && measured) {
+    env = { minX: measured.minX, maxX: measured.maxX };
+  }
   if (!env) return { camX, camY, camScale };
   const W = 1920;
   const width = Math.max(1, env.maxX - env.minX);
@@ -503,6 +515,53 @@ function clampCameraToContent(
   const sx0 = 960 + x + s * (env.minX - 960);
   if (sx0 < CLAMP_MARGIN) x += CLAMP_MARGIN - sx0;
   return { camX: x, camY, camScale: s };
+}
+
+/**
+ * U2 (visual-audit upgrade 2) — the MEASURED envelope pre-pass. Deterministic
+ * and run-once per render: for every sceneKey, three representative frames
+ * (20% / 50% / 80% through the group) are drawn offscreen with the guard
+ * enabled and their registeredBounds() unioned into MEASURED_ENVELOPES.
+ * The main render then clamps against max(static, measured) — same values
+ * every run (the pre-pass renders the same frames at the same times), so
+ * scrub-determinism is preserved. Canvas factory is injected so the same
+ * code serves the node harness (node-canvas) and the browser studio
+ * (OffscreenCanvas); harnesses that skip the pass fall back to the static
+ * tables, which remain valid.
+ */
+const MEASURED_ENVELOPES: Record<string, { minX: number; maxX: number }> = {};
+export function measureEnvelopes(
+  tl: Timeline,
+  opts: RenderOptions,
+  makeCanvas: (w: number, h: number) => CanvasRenderingContext2D
+): void {
+  const byKey = new Map<string, typeof tl.beats>();
+  for (const b of tl.beats) {
+    const key = b.beat.scene.sceneKey;
+    if (!byKey.has(key)) byKey.set(key, []);
+    (byKey.get(key) as typeof tl.beats).push(b);
+  }
+  const prevGuard = collisionGuard.enabled;
+  collisionGuard.enabled = true;
+  const c = makeCanvas(1920, 1080);
+  for (const [key, beats] of byKey) {
+    let minX = Infinity, maxX = -Infinity;
+    for (const frac of [0.2, 0.5, 0.8]) {
+      const b = beats[Math.min(beats.length - 1, Math.floor(beats.length * frac))];
+      const t = b.startMs + (b.endMs - b.startMs) * frac;
+      try {
+        drawFrame(c, tl, Math.round(t), opts);
+        const rb = registeredBounds();
+        if (rb) {
+          minX = Math.min(minX, rb.minX);
+          maxX = Math.max(maxX, rb.maxX);
+        }
+      } catch { /* a throwing scene keeps its static envelope */ }
+    }
+    if (minX < maxX) MEASURED_ENVELOPES[key] = { minX, maxX };
+  }
+  collisionGuard.enabled = prevGuard;
+  console.log(`U2 measured envelopes: ${Object.keys(MEASURED_ENVELOPES).length} sceneKeys`);
 }
 
 /**
@@ -1106,6 +1165,20 @@ export function drawFrame(
     groupFirstBeat && groupFirstBeat !== beat
       ? { ...groupFirstBeat.beat.scene, ...beat.beat.scene }
       : beat.beat.scene;
+  // BUG fix (visual-audit script-data note): the cold-open chip's timestamp
+  // was hardcoded ('THE TWIST · 15:08') — an on-screen promise that
+  // silently desyncs when the voice pace changes. It is now DERIVED from
+  // the timeline (the twist beat's own start) at draw time; the hardcoded
+  // value remains only as the fallback when no twist beat exists.
+  const scenePropsFinal: Record<string, any> = (() => {
+    const chip = sceneProps.twistChip as { label?: string } | undefined;
+    if (!chip || !String(chip.label ?? '').includes('15:08')) return sceneProps;
+    const tw = tl.beats.find((b) => b.beat.scene.sceneKey === 'c8-twist');
+    if (!tw) return sceneProps;
+    const mm = Math.floor(tw.startMs / 60000);
+    const ss = Math.floor((tw.startMs % 60000) / 1000);
+    return { ...sceneProps, twistChip: { ...chip, label: `THE TWIST \u00b7 ${mm}:${String(ss).padStart(2, '0')}` } };
+  })();
   const g: SceneCtx = {
     ctx,
     // U1 FIX (audit Part 2, flaw 20 — THE DESIGN-GRID CONTRACT, CRITICAL):
@@ -1134,7 +1207,7 @@ export function drawFrame(
     d: groupDur,
     p: clamp01(gt / groupDur),
     beatP: clamp01(bt / beatDur),
-    s: sceneProps,
+    s: scenePropsFinal,
     beat: beat.beat,
     beatIdx: tl.beats.indexOf(beat),
     speaking,

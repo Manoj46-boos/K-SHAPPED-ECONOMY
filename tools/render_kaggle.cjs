@@ -87,7 +87,7 @@ globalThis.document = { createElement: () => createCanvas(192, 192) };
 globalThis.OffscreenCanvas = class { constructor(w, h) { return createCanvas(w, h); } };
 
 const { buildTimeline } = req('timeline');
-const { drawFrame } = req('director');
+const { drawFrame, anchorRotationViolations, measureEnvelopes } = req('director');
 const { SCRIPT } = req('script-data');
 const { splitSentences } = req('easing');
 const { manifestFromScript } = require(path.join(REPO, 'tools', 'real_manifest.cjs'));
@@ -102,6 +102,43 @@ const FPS = 30;
 const tl = buildTimeline(loadRealManifest(), FPS);
 console.log(`A8/U-01 timeline (REAL TTS): ${(tl.durationMs / 60000).toFixed(2)} min · ${tl.beats.length} beats`);
 
+// ── U9 preflight (visual-audit upgrade 9): fail BEFORE the multi-hour render
+// on a missing encoder — the notebook's most expensive failure mode.
+const FF_BIN = process.env.FFMPEG_PATH || 'ffmpeg';
+try {
+  const ver = execSync(`${JSON.stringify(FF_BIN)} -version`, { stdio: ['ignore', 'pipe', 'pipe'] }).toString().split('\n')[0];
+  console.log(`preflight: encoder OK — ${ver}`);
+} catch {
+  console.error(`preflight FAILED: encoder "${FF_BIN}" not found — install ffmpeg-static (npm i --no-save ffmpeg-static) or set FFMPEG_PATH. Aborting before frame 1.`);
+  process.exit(1);
+}
+
+// ── U4 gate (visual-audit upgrade 4): the anchor-rotation lint becomes a
+// GATE — a run of 3+ consecutive stagings of the same drawer type is the
+// retention defect class the audit convicted (two 80s chartJourney walls).
+// Failing here costs seconds; shipping it costs the middle of the film.
+// ── U4 gate (visual-audit upgrade 4): the anchor-rotation lint becomes a
+// GATE for the class the audit convicted — 3+ consecutive stagings of the
+// SAME DRAWER TYPE re-rendering one grammar under caption churn (F12's two
+// 80s chartJourney walls). The c9 takeaways progression is exempt by
+// design: its four stagings are a numbered progression (intro → card 1 →
+// card 2 → card 3), each changing the focal card, the rail and the accent —
+// a designed sequence, not a re-render (the audit's own walkthrough). The
+// CLASS-level (character-vs-data) runs print as warnings: the report
+// flagged the same-type walls, not every data-heavy chapter.
+{
+  const av = anchorRotationViolations(tl);
+  const patternHits = av.filter((v) => v.kind === 'pattern' && !String(v.sceneKey).startsWith('c9-'));
+  const warns = av.filter((v) => !patternHits.includes(v));
+  for (const v of warns) console.warn(`U4 anchor lint (warning): ${v.kind} run of ${v.runLen} ${v.sceneType} (${v.sceneKey})`);
+  if (patternHits.length) {
+    for (const v of patternHits) console.error(`U4 ANCHOR GATE: ${v.kind} run of ${v.runLen} ${v.sceneType} (${v.sceneKey})`);
+    console.error('U4 ANCHOR GATE FAILED: convert or rotate one staging of each 3+ same-type run before rendering (see script-data de-monotony notes). Aborting.');
+    process.exit(3);
+  }
+  console.log(`U4 anchor gate: clean — no 3+ same-type staging runs (${warns.length} class-level warnings printed)`);
+}
+
 const H = Number(arg('height', 1080));
 const W = Math.round((H * 1920) / 1080);
 const canvas = createCanvas(W, H);
@@ -112,6 +149,12 @@ const OPTS = {
   nextVideoTitle: 'The 7 Companies That ARE the Market',
   watermark: true, progressBar: true,
 };
+
+// ── U2 measured envelopes (visual-audit upgrade 2): the deterministic
+// pre-pass unions each sceneKey's registeredBounds into the camera clamp,
+// so a layout that outgrows its hand-maintained envelope can no longer
+// ship its content past the frame edge. ~170 offscreen frames, run once.
+measureEnvelopes(tl, OPTS, (w, h) => createCanvas(w, h).getContext('2d'));
 
 const out = arg('out', '/kaggle/working/k-shaped-economy.mp4');
 const start = Number(arg('start', 0));
@@ -214,5 +257,24 @@ const inTransit = () => {
   } else {
     console.log('RENDER GATE: clean — 0 critical violations');
   }
+  // ── U9 post-audit (visual-audit upgrade 9): the numeric-trust gate runs
+  // on the fresh build right after the render, and BOTH summaries land
+  // beside the MP4 so the upload decision reads two gates, not one.
+  const summaryLines = [
+    `render: ${n} frames → ${out}`,
+    `collision gate: ${criticalCount === 0 ? 'clean' : criticalCount + ' critical violations (RENDER-GATE-FAILED written)'}`,
+  ];
+  try {
+    const semOut = out + '.semantic.json';
+    execSync(`node ${JSON.stringify(path.join(REPO, 'tools/semantic-gate.cjs'))} --build ${JSON.stringify(BUILD)} --out ${JSON.stringify(semOut)}`,
+      { stdio: 'inherit', cwd: REPO });
+    summaryLines.push(`semantic gate: PASS (${semOut})`);
+  } catch {
+    fs.writeFileSync(path.join(path.dirname(out), 'SEMANTIC-GATE-FAILED'), 'entity-number trust violations — see the JSON beside the MP4');
+    summaryLines.push('semantic gate: FAIL (SEMANTIC-GATE-FAILED written — fix the printed violations before upload)');
+  }
+  summaryLines.push('novelty audit: run `node tools/novelty-audit.mjs` for the 1s-grid dead-window report (repo tool).');
+  fs.writeFileSync(path.join(path.dirname(out), 'RENDER-SUMMARY.txt'), summaryLines.join('\n') + '\n');
+  console.log('RENDER-SUMMARY.txt written beside the MP4');
   console.log(`done ${n} frames → ${out}${audioFile ? ' (with voice + music)' : ' (silent preview span)'}`);
 })();

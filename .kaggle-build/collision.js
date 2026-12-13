@@ -41,6 +41,7 @@ exports.setGuardCamera = setGuardCamera;
 exports.setGuardOverlay = setGuardOverlay;
 exports.registerRect = registerRect;
 exports.registerText = registerText;
+exports.registeredBounds = registeredBounds;
 exports.registerPill = registerPill;
 exports.registerFixed = registerFixed;
 exports.guardCamera = guardCamera;
@@ -180,6 +181,28 @@ function registerText(id, x, y, w, h, screen = false) {
     if (!screen)
         g.content.push({ id, x, y, w, h });
     g.texts.push(entry);
+}
+/** U2 (visual-audit upgrade 2 — THE MEASURED REFEREE): the frame's registered
+ *  content bounds in DESIGN-grid space (content + reading text, untransformed
+ *  — the same space the camera clamp's static envelopes use). The director's
+ *  measure pass unions these per sceneKey so the camera clamp arbitrates
+ *  against what the layout actually drew, not only the hand-maintained
+ *  table. Returns null when nothing registered (guard off / empty frame). */
+function registeredBounds() {
+    const g = exports.collisionGuard;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, any = false;
+    for (const r of g.content) {
+        any = true;
+        if (r.x < minX)
+            minX = r.x;
+        if (r.x + r.w > maxX)
+            maxX = r.x + r.w;
+        if (r.y < minY)
+            minY = r.y;
+        if (r.y + r.h > maxY)
+            maxY = r.y + r.h;
+    }
+    return any ? { minX, maxX, minY, maxY } : null;
 }
 /** Register the caption pill's rect (called by drawCaptions itself). */
 function registerPill(x, y, w, h) {

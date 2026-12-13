@@ -584,7 +584,12 @@ promise = '') {
         // slid UNDER the signpost's arrow (rendered evidence, ch03 card).
         const plines = (0, charts_1.wrapText)(ctx, promise, W - 900, 34, 600).slice(0, 2);
         plines.forEach((ln, i) => {
-            const py = H * (0.615 + i * 0.042);
+            // F9 (visual-audit U2): the promise band rises 0.615H → 0.585H and the
+            // signpost walker drops 0.78H → 0.82H — the old second-line baseline
+            // (~709px) printed into the walker's head/signpost band (~660-700px)
+            // on long promises (the finale card). The two elements now own
+            // separate bands by construction.
+            const py = H * (0.585 + i * 0.042);
             ctx.fillText(ln, W / 2, py);
             (0, collision_1.registerText)('chapterCard:promise' + i, W / 2 - ctx.measureText(ln).width / 2, py - 34, ctx.measureText(ln).width + 8, 44);
         });
@@ -654,7 +659,9 @@ promise = '') {
     // chapter number and an arrow chevron aimed at the title; the pole
     // plants as the walk reaches it.
     {
-        const sy = H * 0.78;
+        // F9 (visual-audit U2): the walker drops with the promise's rise —
+        // 0.78H → 0.82H keeps the signpost + figure clear of the promise band.
+        const sy = H * 0.82;
         ctx.save();
         ctx.globalAlpha = a;
         // signpost: pole + tilted board with the chapter number + chevron
