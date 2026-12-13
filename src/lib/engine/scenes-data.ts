@@ -1037,12 +1037,16 @@ export function chartJourneyScene(g: SceneCtx): void {
     ctx.save();
     let lxR = chartX + chartW - 24;
     const legendEntries = series.slice().reverse().map((sr) => {
-      let short = String(sr.name).split(' \u00b7 ')[0];
-      if (short.length > 24) short = short.slice(0, 23).trimEnd() + '\u2026';
+      // R4/U5 (F11 — NEVER SLICE A NUMBER): the 24-char slice cut mid-token
+      // ("households earning > $1…") and deleted the one figure the legend
+      // exists to carry. The full segment now always draws — labels over
+      // the whole segment draws at the 34px floor (band height and
+      // clamps unchanged; the lane fits the two long c5-nyfed labels).
+      const short = String(sr.name).split(' \u00b7 ')[0];
       setFont(ctx, 34, 600);
-      return { sr, short, w: 40 + 14 + ctx.measureText(short).width };
+      return { sr, short, fs: 34 as const, w: 40 + 14 + ctx.measureText(short).width };
     });
-    legendEntries.forEach(({ sr, short, w }) => {
+    legendEntries.forEach(({ sr, short, fs, w }) => {
       const ap = clamp01((t - 300) / 500);
       if (ap <= 0) return;
       const lx = lxR - w;
@@ -1051,7 +1055,7 @@ export function chartJourneyScene(g: SceneCtx): void {
       ctx.fillStyle = TONE(sr.tone).main;
       roundRect(ctx, lx, 272, 40, 11, 5.5);
       ctx.fill();
-      setFont(ctx, 34, 600);
+      setFont(ctx, fs, 600);
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.textAlign = 'left';
       registerRect(`journey:legend${sr.name.slice(0, 12)}`, lx, 264, w, 36);
@@ -1104,6 +1108,12 @@ export function chartJourneyScene(g: SceneCtx): void {
       const chipsJ = chipsAll.filter((c) => {
         if (c.txt.startsWith('now') && (fmt(last[1]) === fmt(peak[1]) || fmt(last[1]) === fmt(low[1]))) return false;
         if (c.txt.startsWith('peak') && fmt(peak[1]) === fmt(low[1])) return false;
+        // R4/U5 (F12 — NEVER PRINT A MEANINGLESS LOW): the story series'
+        // low can BE the base level (c5-nyfed's teal series bottoms at 100
+        // → "low 0% vs base" under "peak +18% vs base" — a broken counter
+        // on a channel whose brand is numeric trust). The low chip only
+        // matters when it differs from the series' own starting base.
+        if (c.txt.startsWith('low') && low[1] === pts0[0][1]) return false;
         return true;
       });
       // U7 (market review Table 5 — ONE PLACEMENT SYSTEM): the peak/low/now
@@ -1309,7 +1319,7 @@ export function chartJourneyScene(g: SceneCtx): void {
           const labelW = ctx.measureText(label).width;
           const plateW = Math.min(Math.max(380 + labelW + 28, 480), 1086);
           const innerW = plateW - 110 - 24;
-          let lines = labelW > innerW ? wrapText(ctx, label, innerW, 28, 600) : [label];
+          let lines = labelW > innerW ? wrapText(ctx, label, innerW, 34, 600) : [label];
           if (lines.length > 2) lines = [lines[0], lines[1] + '\u2026'];
           return { ...m2, w: plateW, h: lines.length > 1 ? 92 : 60, lines };
         }
@@ -1814,13 +1824,14 @@ export function dotGridScene(g: SceneCtx): void {
   // translucent highlight BAND (grouping without text), and the count-up
   // moved INTO the caption line at the bottom — the ratio is stated in the
   // one place nothing can collide with.
-  const gridY = H * 0.235;
+  const gridY = H * 0.26; // R4/U1d: was 0.235 — row-0 gold dots (r≈25px) plucked up into the title's underline (236) and glyphs; the field now starts 18px below the underline
   // U6 (audit flaw 9 — THE CAPTION LANE): the field ran to H*0.235+0.46H =
   // 751 while the caption row sits at CAPTION_ZONE_TOP-46 = 754 with ~38px
   // glyph ascent — the payoff line printed straight through the last two
   // dot rows. The field yields the caption lane (bottom 702, 52px clear
-  // of the caption's glyph top).
-  const gridH = H * 0.415;
+  // of the caption's glyph top). R4: the lower gridY keeps the same floor
+  // (702) — the height shortens to hold it.
+  const gridH = 702 - gridY;
   // PLAYBOOK D3 (follow-up): the grid narrows (W-660 → W-720) so the
   // W*0.82 host's full-body envelope keeps clear of the registered field
   // through every exit-window camera state (the 0.86→0.82 move re-ran
@@ -1856,7 +1867,7 @@ export function dotGridScene(g: SceneCtx): void {
         ? easeOutBack(clamp01((t - 3400 - (i % hiD) * 140) / 480))
         : 0;
       const cxD = 190 + col * cwD + cwD / 2;
-      const cyD = gridY + row * chhD + chhD / 2 - 12 * pluckP;
+      const cyD = gridY + row * chhD + chhD / 2 - (isHi ? 4 : 0) * pluckP; // R4/U1d: the pluck lift halves for the highlight row — gold tops never enter the title band (U1d)
       const rD = dotRD * (isHi ? 2.2 : 1) * appear;
       ctx.beginPath();
       ctx.arc(cxD, cyD, rD, 0, Math.PI * 2);
@@ -2240,6 +2251,55 @@ export function barsCompareScene(g: SceneCtx): void {
     }
   }
   sourceTag(ctx, W, s.source as string, H - 60);
+  // R4/U6 (F14 — THE HOLD RE-COMPOSES AT THE SEAM): the run held ONE
+  // staging for 40.5s (the 200s vs 225s frames sampled near-identical) —
+  // the per-sentence cap rings were 700ms transients, not a re-stage. At
+  // the group's 55% seam the scene lands a RANKED LADDER in the right
+  // margin (x 1608-1866 — clear of every bar row and tag chip, which end
+  // ≈1590): the same facts re-stated as an ordered second composition
+  // (the chartJourney A/B/C rotation's grammar) — a real content event
+  // under the voice's back half. Rise+scale pop, 30px labels, registered.
+  // Pure fn of beatP — scrub-safe.
+  {
+    const seamL = clamp01((g.beatP - 0.55) / 0.02);
+    if (seamL > 0 && bars.length >= 2) {
+      // R4/U6 round 2 (reviewer): the 84px rows at H*0.27 overlapped the
+      // bars' own value tags (which reach ~1630) and ran to 17px of the
+      // frame edge. The ladder re-stages COMPACT in the empty top-right
+      // corner (y 120-288, x 1640-1860 — above the bar band, clear of the
+      // title's ~700px reach): numeral + value rows, the full labels stay
+      // on the bars themselves.
+      const rows = [...bars].sort((a, b) => b.value - a.value).slice(0, 3);
+      rows.forEach((b, i) => {
+        const rp = clamp01((seamL - i * 0.22) / 0.35);
+        if (rp <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = rp * 0.96;
+        const y = 120 + i * 62 + (1 - easeOutCubic(rp)) * 22;
+        const sc = 0.94 + 0.06 * easeOutCubic(rp);
+        ctx.translate(1750, y + 24);
+        ctx.scale(sc, sc);
+        ctx.translate(-1750, -(y + 24));
+        const gold = b.tone === 'gold' || i === 0;
+        ctx.fillStyle = gold ? PALETTE.goldWash : rgba(PALETTE.track, 0.28);
+        roundRect(ctx, 1640, y, 220, 50, 25);
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = gold ? PALETTE.gold : PALETTE.grid;
+        roundRect(ctx, 1640, y, 220, 50, 25);
+        ctx.stroke();
+        setFont(ctx, 34, 700, FONT_DISPLAY);
+        ctx.fillStyle = gold ? PALETTE.goldDeep : PALETTE.inkSoft;
+        ctx.fillText(`#${i + 1}`, 1664, y + 34);
+        setFont(ctx, 34, 700);
+        ctx.fillStyle = gold ? PALETTE.goldDeep : PALETTE.up;
+        ctx.fillText(`${b.value > 0 ? '+' : ''}${b.value}%`, 1724, y + 34);
+        ctx.restore();
+        registerRect(`barsCompare:seamLadder${i}`, 1640, 120 + i * 62, 220, 50);
+        registerText(`barsCompare:seamLadderTxt${i}`, 1640, 120 + i * 62, 220, 50);
+      });
+    }
+  }
   // v10.1 (panel 11 re-review, host-vs-content): the biggest bar's tag
   // chip ("a bigger share…", ends ≈x1598+) ran 34px under the W*0.9 side
   // host's envelope (guard-caught @528-541s). Same answer as chartTwin:
@@ -2571,7 +2631,7 @@ export function kDefScene(g: SceneCtx): void {
     ctx.fillText('THE RICHMOND FED, PLAINLY', dx + 40, dy + 58);
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, `“${s.definition as string}”`, 540, 33, 600).forEach((ln, i) => {
+    wrapText(ctx, `“${s.definition as string}”`, 540, 34, 600).forEach((ln, i) => {
       ctx.fillText(ln, dx + 40, dy + 116 + i * 46);
     });
     setFont(ctx, 34, 600);
@@ -2603,13 +2663,29 @@ export function kDefScene(g: SceneCtx): void {
       return Math.min(x, SAFE_R - tw);
     };
     ctx.fillStyle = PALETTE.up;
-    ctx.fillText('top: better', labelSafe('top: better', kx + S * 1.3, ky - S * 1.0), ky - S * 1.0);
-    ctx.fillStyle = PALETTE.down;
+    // R4/U9 (F16 — THE LABELS CLEAR THE STROKES): both tags rode the arm
+    // lines ('top: better' ON the upper arm's stroke, 'bottom: worse'
+    // grazing the lower tip). Each label now sits beyond its arm's END
+    // along the arm axis, on its own wash plate so the letter can never
+    // print through the text again.
+    const labelPlate = (txt: string, x: number, y: number, tone: string): void => {
+      const tw = ctx.measureText(txt).width;
+      ctx.fillStyle = PALETTE.goldWash;
+      roundRect(ctx, x - 14, y - 30, tw + 28, 42, 21);
+      ctx.fill();
+      ctx.strokeStyle = tone;
+      ctx.lineWidth = 2;
+      roundRect(ctx, x - 14, y - 30, tw + 28, 42, 21);
+      ctx.stroke();
+      ctx.fillStyle = tone;
+      ctx.fillText(txt, x, y);
+    };
+    labelPlate('top: better', labelSafe('top: better', kx + S * 1.42, SAFE_R - 190), ky - S * 1.18, PALETTE.up);
     // U-06/FL-21 (visual review): the 'bottom: worse' label anchored ON the
     // lower arm's line — the gold arm crossed the text. The label now sits
-    // BELOW the arm's tip (baseline ky + S·1.15 + 64), clear of the stroke
-    // by ~60px, still reading as the lower arm's tag.
-    ctx.fillText('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3 - 40, ky + S * 1.15 + 64), ky + S * 1.15 + 64);
+    // BELOW the arm's tip (baseline ky + S·1.15 + 84), clear of the stroke
+    // by ~80px, still reading as the lower arm's tag.
+    labelPlate('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 84, PALETTE.down);
     registerRect('kDef:armLabelTop', Math.min(kx + S * 1.3, SAFE_R - 190), ky - S * 1.0 - 34, 190, 44);
     registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 30, 230, 44);
     ctx.restore();
@@ -5279,6 +5355,17 @@ export function fundSplitScene(g: SceneCtx): void {
       // tilt) — the beat's one prop arrival, so the hold carries a visible
       // event and the brace-on-the-wall contact verb gains an object.
       const pullP = i === 0 ? easeOutBack(clamp01((t - 7000) / 700)) : 0;
+      // R4/U9 (F23 — THE LIFTED SLAB NEEDS A GROUND): the pulled slab left
+      // a white notch on the axis baseline — it read as a BROKEN bar, not
+      // a prop arrival (928s full-res). A soft contact shadow fades in
+      // under the base as the slab lifts, anchoring the object to the
+      // floor it left.
+      if (pullP > 0) {
+        ctx.fillStyle = rgba(PALETTE.ink, 0.16 * pullP);
+        ctx.beginPath();
+        ctx.ellipse(gx + i * 78 + 28, gy + 306, 34 * (1 - 0.3 * pullP), 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.save();
       if (pullP > 0) {
         ctx.translate(gx, gy + 300);
@@ -5291,16 +5378,13 @@ export function fundSplitScene(g: SceneCtx): void {
       ctx.fill();
       ctx.restore();
     }
-    // Fix 5.9: the group caption starts as "7 stocks" and yields at the
-    // 55% seam to "the Magnificent Seven" (the seam block below owns the
-    // crossfade — this base draw fades out as the seam arrives).
+    // Fix 5.9 caption retired (R4 — U1a): "7 stocks" crossfaded to "the
+    // Magnificent Seven" at gy+356, where the gold callback chip printed
+    // straight over it (two captions stacked, 928s). The slot is now owned
+    // by the seven names themselves (the block below) — one label, always
+    // true, nothing to crossfade; the seam keeps its bracket + re-sort scan.
     const seamP = clamp01((g.beatP - 0.552) / 0.008);
-    setFont(ctx, 40, 700);
-    ctx.fillStyle = PALETTE.inkDeep; // V3b: goldDeep washed on the mint room — display ink
-    ctx.textAlign = 'left';
-    ctx.globalAlpha = 1 - seamP;
-    ctx.fillText('7 stocks', gx, gy + 356);
-    ctx.globalAlpha = 1;
+    void seamP;
     // gray mass — the 493 wall: 6 rows × 20 cols of 20px pillars, 27px
     // pitch — a real mass the eye can weigh against the seven
     // 100-JUDGE AUDIT (fix 5.9 — MEANINGFUL MASS, report: fundSplit
@@ -5430,33 +5514,29 @@ export function fundSplitScene(g: SceneCtx): void {
     // its WHO in the graphic at the exact seam the VO names them. Pure
     // function of (beatP, t) — scrub-safe.
     const SEVEN = ['Nvidia', 'Microsoft', 'Apple', 'Alphabet', 'Amazon', 'Meta', 'Tesla'];
-    // U-07/FL-17 (visual review): the names rode INSIDE the 56px bars
-    // rotated −90° — at the 320 twin they were vertical mush on gold. The
-    // names now render as a HORIZONTAL 28px callout row above the bars,
-    // staggered two rows (even bars / odd bars at 156px effective pitch so
-    // nothing overlaps), each name tick-aligned to its own bar with a thin
-    // gold hairline. Same left-to-right mapping, readable at feed scale.
+    // R4 (U1a — THE NAMES OWN THE CAPTION SLOT): the names ran as a 28px
+    // two-row stagger ABOVE the bars, where row 1 (baseline gy-66 = 236)
+    // printed straight through the serif scene title's tail ("MICROSO-
+    // ALPHABET", the film's worst typo-collision, 928-948s). The names now
+    // live in the caption slot UNDER the bars — one 34px wrapped system
+    // with the "7 stocks" count folded in — on the same grown-gate the
+    // stagger used, so a re-split seam's bar re-pop never leaves the label
+    // floating in air. Registered as reading text; band 624-716 clears
+    // the caption pill (760) and the wall caption lane. Pure fn of t.
     {
       const aN = clamp01((t - 1400 - 6 * 110 - 460) / 500);
       if (aN > 0.01) {
         ctx.save();
         ctx.globalAlpha = aN * 0.95;
-        setFont(ctx, 28, 700);
-        ctx.fillStyle = PALETTE.ink;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        registerRect('fundSplit:barNames', gx - 24, gy - 92, 6 * 78 + 104, 100);
-        SEVEN.forEach((nm, i) => {
-          const bx7 = gx + i * 78 + 28;
-          const rowY = i % 2 === 0 ? gy - 28 : gy - 66;
-          ctx.strokeStyle = rgba(PALETTE.gold, 0.8);
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(bx7, rowY + 10);
-          ctx.lineTo(bx7, gy + 2);
-          ctx.stroke();
-          ctx.fillText(nm.toUpperCase(), bx7, rowY);
-        });
+        setFont(ctx, 34, 700);
+        ctx.fillStyle = PALETTE.inkDeep;
+        ctx.textAlign = 'left';
+        registerRect('fundSplit:barNames', gx, gy + 322, 640, 96);
+        registerText('fundSplit:barNamesTxt', gx, gy + 322, 640, 96);
+        wrapText(ctx, SEVEN.join(' \u00b7 ') + ' \u00b7 7 stocks', 620, 34, 700)
+          .slice(0, 2).forEach((ln, j) => {
+            ctx.fillText(ln, gx, gy + 350 + j * 42);
+          });
         ctx.restore();
       }
     }
@@ -5479,12 +5559,9 @@ export function fundSplitScene(g: SceneCtx): void {
       ctx.lineTo(brX1, brY);
       ctx.lineTo(brX1, brY + 10);
       ctx.stroke();
-      // the caption rename: "7 stocks" has yielded (the base draw above);
-      // the group's proper name arrives with its bracket
-      setFont(ctx, 40, 700);
-      ctx.fillStyle = PALETTE.goldDeep;
-      ctx.textAlign = 'left';
-      ctx.fillText('the Magnificent Seven', gx, gy + 356);
+      // the caption rename retired with it (R4): the seven names below the
+      // bars carry the WHO permanently; the seam's second arrival is the
+      // bracket + the re-sort scan cursor.
       ctx.restore();
     }
   }
@@ -5535,12 +5612,23 @@ export function fundSplitScene(g: SceneCtx): void {
       // rides the data it annotates, one pillar column behind its plate,
       // clear of the stat chips (end x 593), the caption pill and the
       // presenter.
-      const chy = 642; // R2 arbitration: the taller fund box (bottom 611) — the chip keeps its clear band below it
-      // U6 round 2 (sweep + reviewer): the host's satchel/hip register
-      // reaches x~1300 at 1420 — the 1040 center grazed it. The shortened
-      // callback text centers at 930: clear of chip2 (ends 593), the
-      // satchel (1300) and the caption pill.
-      const chxC = 930;
+      // R4 (U1/F4 — THE CHIP LEAVES THE CAPTION LANE): the callback chip
+      // rode y 642-696 at x 662-1198 — exactly where the seven names now
+      // live (the "7 stocks" caption it overprinted is retired).
+      // R4 round 3 (pair render): y 70/x 620 cleared the title and slab
+      // but grazed the watermark's right edge (~460). Final anchor: TOP
+      // BAND CENTER-LEFT (y 70-124, centered x 780 → x 512-1048) — clear
+      // of the watermark (≤460), above the title glyphs (190+), above the
+      // slab (302+), left of the presenter (1422+).
+      // R4 round 4 (reviewer): the chip rides the beat's truck camera
+      // (measured ~-222px at 928s) while the watermark does NOT — x 780
+      // mapped onto the logo at the truck's extreme. The anchor budgets
+      // the full truck: design left >= 682 keeps worst-case screen left
+      // >= 460 (the logo's right edge). chxC = 980: chip 712-1248,
+      // worst-case screen 490-1026; the y band (70-124) clears the title
+      // (190+) and slab (302+) at any camera offset.
+      const chy = 70;
+      const chxC = 980;
       registerRect('fundSplit:callbackChip', chxC - tw / 2 - 28, chy, tw + 56, 54);
       ctx.fillStyle = PALETTE.goldWash;
       roundRect(ctx, chxC - tw / 2 - 28, chy, tw + 56, 54, 27);
@@ -5770,7 +5858,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
           // R2v2 (review round 2): the 6px tolerance let two rails touch
           // exactly 6px apart and print edge-through-edge — exact rects, 2px.
           const hits = placedSpans.some((p) => x1 > p.x0 + 2 && p.x1 > x0 + 2 && bottom > p.top + 2 && p.bottom > top + 2);
-          const hitsHost = band !== 'above' && x1 > HOST_RESERVE[0] && x0 < HOST_RESERVE[1];
+          const hitsHost = x1 > HOST_RESERVE[0] && x0 < HOST_RESERVE[1]; // R4/U1b: the reserve governs EVERY band — the 'above' exemption let the highest-forecast card plate the presenter's head (975-1002s)
           const hitsCloser = band !== 'above' && bottom > CLOSER_TOP;
           if (!hits && !hitsHost && !hitsCloser) {
             placedSpans.push({ band, x0, x1, top, bottom });
@@ -6018,6 +6106,55 @@ export function oddsSpreadScene(g: SceneCtx): void {
     // the 780 baseline keeps 80px of daylight to the pill).
     ctx.fillText(s.closer as string, W / 2, ((CAPTION_ZONE_TOP - 20) / 1080) * H);
     ctx.restore();
+  }
+  // R4/U6 (F14 — THE HOLD RE-COMPOSES AT THE SEAM): the 53s hold sampled
+  // near-identical frames 27s apart (975s vs 1002s). At the 55% seam the
+  // scene lands a CONSENSUS-DISTANCE STRIP in the empty top band (y 84-134,
+  // x 360-1500 — above the title line, clear of the watermark lane and the
+  // host's head band): the three forecasts ordered CLOSEST → FURTHEST from
+  // the Journal's 25% survey average — the honest-range beat's own point,
+  // restated as a second composition. Rise+scale pop per chip, 30px text,
+  // registered. Pure fn of beatP — scrub-safe.
+  {
+    const seamO = clamp01((g.beatP - 0.55) / 0.02);
+    const markersO = (s.markers as Array<{ at: number; label?: string }> | undefined) || [];
+    if (seamO > 0 && markersO.length >= 3) {
+      const cons = markersO.find((m) => m.at === 25)?.at ?? 25;
+      const ordered = markersO
+        .filter((m) => m.at !== cons)
+        .sort((a, b) => Math.abs(a.at - cons) - Math.abs(b.at - cons))
+        .slice(0, 3);
+      let ox = 360;
+      ordered.forEach((m, i) => {
+        const rp = clamp01((seamO - i * 0.18) / 0.3);
+        if (rp <= 0) return;
+        const head = String(m.label ?? '').split(' \u00b7 ')[0];
+        const txt = `\u0394${Math.round(Math.abs(m.at - cons))}% \u00b7 ${head}`;
+        setFont(ctx, 34, 700);
+        const tw = ctx.measureText(txt).width;
+        const x = ox, y = 84, w = tw + 44, h = 50;
+        ox = x + w + 22;
+        ctx.save();
+        ctx.globalAlpha = rp * 0.95;
+        const sc = 0.92 + 0.08 * easeOutCubic(rp);
+        ctx.translate(x + w / 2, y + h / 2);
+        ctx.scale(sc, sc);
+        ctx.translate(-(x + w / 2), -(y + h / 2));
+        ctx.fillStyle = rgba(PALETTE.track, 0.30);
+        roundRect(ctx, x, y, w, h, 25);
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = PALETTE.grid;
+        roundRect(ctx, x, y, w, h, 25);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = 'left';
+        ctx.fillText(txt, x + 22, y + 34);
+        ctx.restore();
+        registerRect(`oddsSpread:seamStrip${i}`, x, y, w, h);
+        registerText(`oddsSpread:seamStripTxt${i}`, x, y, w, h);
+      });
+    }
   }
   // ── 4.1 (continued) — the rope's LABEL: a '1–80% · 79-point spread' chip
   // packed by the B4 measured system (B4 FIX: it no longer hand-parks above

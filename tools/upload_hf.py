@@ -40,6 +40,22 @@ def main() -> None:
             f"violations ({gate}). Fix the staging defects and re-render; the "
             f"upload path stays sealed until the cut passes."
         )
+    # R4/U10 (F24 companion — THE FEED TWIN IS MANDATORY): a cut that passes
+    # at 1080p can still fail at the 320px feed, where most impressions
+    # happen. The pre-flight requires the feed contact sheet the repo's own
+    # tool generates (tools/feed320.mjs → <mp4>.feed320.png) and refuses to
+    # publish without it — the human-eye check of the feed twin is a gate,
+    # not a suggestion. (--allow-no-feed overrides for re-uploads.)
+    allow_no_feed = "--allow-no-feed" in sys.argv
+    if not allow_no_feed:
+        feed_sheet = os.path.join(mp4_dir, os.path.basename(mp4) + ".feed320.png")
+        if not os.path.exists(feed_sheet):
+            sys.exit(
+                "UPLOAD BLOCKED: no feed contact sheet next to the MP4 "
+                f"({feed_sheet}). Run: node tools/feed320.mjs --out "
+                f"{feed_sheet}  — then eyeball the 320px twin, and pass "
+                "--allow-no-feed only if this is a re-upload of a reviewed cut."
+            )
     token = os.environ.get("HF_TOKEN")
     if not token:
         sys.exit("set HF_TOKEN (create a write token at hf.co/settings/tokens)")

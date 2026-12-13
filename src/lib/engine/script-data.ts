@@ -337,6 +337,9 @@ export const SCRIPT: ChapterSpec[] = [
           title: 'Gallup Economic Confidence Index',
           source: 'Gallup',
           yFormat: 'eci',
+          series: [{ name: 'Gallup Economic Confidence', tone: 'down', points: [
+            [0, -18], [2, -22], [4, -28], [6, -34], [8, -39], [10, -43],
+            [11, -45], [12, -44], [13, -41], [14, -37], [15, -33], [16, -35], ] }],
           points: [
             [0, -18], [2, -22], [4, -28], [6, -34], [8, -39], [10, -43],
             [11, -45], [12, -44], [13, -41], [14, -37], [15, -33], [16, -35],
@@ -413,6 +416,9 @@ export const SCRIPT: ChapterSpec[] = [
           title: 'University of Michigan · Consumer Sentiment',
           source: 'University of Michigan',
           yFormat: 'index',
+          series: [{ name: 'Univ. of Michigan Sentiment', tone: 'down', points: [
+            [0, 61.5], [2, 60], [4, 58.5], [6, 56], [8, 54.5], [10, 53],
+            [11, 52.2], [12, 54], [13, 56.5], [14, 58.4], [15, 60.1], ] }],
           points: [
             [0, 61.5], [2, 60], [4, 58.5], [6, 56], [8, 54.5], [10, 53],
             [11, 52.2], [12, 54], [13, 56.5], [14, 58.4], [15, 60.1],

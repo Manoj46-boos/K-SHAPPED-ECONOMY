@@ -224,18 +224,26 @@ exports.INK = {
      *  U-01 (VISUAL MARKET REVIEW — THE SILHOUETTE LAW): 12/9.5/7.5 →
      *  15/11.5/9 — the sweep frames read the limbs as wires; the roots rise
      *  25-30% so limbs read as limbs at every rig while the taper keeps the
-     *  drawn-ink idiom. */
-    armNear: [15, 11.5, 9],
-    /** Far arm taper (B1: 17.7/14.2/10.6 → 8/6.5/5). U-01: → 10/8/6. */
-    armFar: [10, 8, 6],
+     *  drawn-ink idiom.
+     *  R4/U2 (F7 — THE STRAW READ): 15/11.5/9 → 19/14.5/11 — at the widened
+     *  hero torso (U2) the U-01 register again read as drinking straws on
+     *  the 1116s close-up; the roots rise to the working register's share of
+     *  limb length (root < 30%) so arms read as limbs, not wires, at every
+     *  hero staging. */
+    armNear: [19, 14.5, 11],
+    /** Far arm taper (B1: 17.7/14.2/10.6 → 8/6.5/5). U-01: → 10/8/6. R4/U2: → 12.5/10/7.5. */
+    armFar: [12.5, 10, 7.5],
     /** Near leg taper (B1: 29.5/22.4/16.5 → 13/10/7).
      *  U12: 13/10/7 → 16/12.5/9 — the near leg is the silhouette's spine.
      *  U-01: → 21/16/11 — with the legs shortened to 40/37 the width share
      *  of the limb rises to the caricature band without re-entering the
-     *  B1 "gorilla" register (the root stays under 30% of the limb length). */
-    legNear: [21, 16, 11],
-    /** Far leg taper (B1: 23.6/17.7/13 → 10.6/8.5/6.5). U-01: → 13/10.5/8. */
-    legFar: [13, 10.5, 8],
+     *  B1 "gorilla" register (the root stays under 30% of the limb length).
+     *  R4/U2 (F7): 21/16/11 → 24/18/13 — the legs ride the same widened
+     *  register as the arms so the figure's ink mass answers the wider
+     *  torso (the "sticks under a balloon" read at 1116s). */
+    legNear: [24, 18, 13],
+    /** Far leg taper (B1: 23.6/17.7/13 → 10.6/8.5/6.5). U-01: → 13/10.5/8. R4/U2: → 15/12/9. */
+    legFar: [15, 12, 9],
     /** Torso taper: hips → shoulders (B1: 19/30 → 21/32 — the torso, not the
      *  limbs, carries the figure's dark mass once the limbs are drawn ink). */
     torso: [21, 32],

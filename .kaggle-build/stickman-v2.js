@@ -948,8 +948,11 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         if (rigScale >= 1.0) {
             fingerNotches(ctx, x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1, a, s, col, [-0.32, -0.115, 0.09, 0.295], 0.05, 0.51);
         }
-        // the thumb bar across the fist — the closed-hand read
-        taper(ctx, x + Math.sin(a) * s * 0.06, y + Math.cos(a) * s * 0.06, x + Math.sin(a + 1.15) * s * 0.52, y + Math.cos(a + 1.15) * s * 0.52, s * 0.28, s * 0.15, col);
+        // the thumb bar — the closed-hand read. R4/U9 (F21): the bar crossed
+        // the fist's middle as a dark smear ("a worm on a white egg", 1116s).
+        // It now roots at the WRIST edge and sweeps 1.35 rad — along the palm
+        // edge, where a thumb actually wraps a fist.
+        taper(ctx, x + Math.sin(a) * s * 0.18, y + Math.cos(a) * s * 0.18, x + Math.sin(a + 1.35) * s * 0.44, y + Math.cos(a + 1.35) * s * 0.44, s * 0.24, s * 0.13, col);
         return;
     }
     // ── PHASE-1 — THE POINT GLYPH (100-judge report §11 Phase 1) ──
@@ -1036,7 +1039,7 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
         // the fingertip — the classic lecturer's pointer flag — so the verb
         // reads as pointing AT the data. Contact-verb touches ('palm') never
         // draw it; the flag is sized in screen space and rides the finger axis.
-        if (rigScale >= 1.6 && rawMode !== 'palm') {
+        if (rigScale >= 2.0 && rawMode !== 'palm') { // R4/U9 (F22): 1.6 → 2.0 — the pennant rode mid-rig contact verbs as a toy wand (928s); only hero lecture rigs earn it
             const px0 = tiX, py0 = tiY;
             const fw = Math.max(26, s * 0.62), fh = Math.max(18, s * 0.42);
             ctx.save();
@@ -2157,8 +2160,14 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // U-01 (SILHOUETTE LAW): with the torso rail 84 -> 96 the capsule widths
         // rise ~13% so the longer body reads STOCKIER, not lankier — the chest
         // stays nearly double the waist and the mass survives the feed.
-        const wH = prof ? 20.3 : worker ? 19.2 : 17.6, wW = prof ? 17.1 : worker ? 16.2 : 14.6;
-        const wC = (prof ? 31.7 : worker ? 30.2 : 29.2) * chestBreathe, wS = (prof ? 26.4 : worker ? 25.8 : 25.2) * chestBreathe;
+        // R4/U2 (F7 — THE LOLLIPOP READ): the hero torso was never re-widened
+        // when HEAD_SHRINK went 0.67 → 0.88 and the egg grew to 35×42 — head
+        // ≈2.7× the shoulder span at rig 2.65 (the 906s/1116s close-ups). The
+        // capsule register widens ~20% so the head lands ≈0.9× the shoulders,
+        // the caricature rule the rig math promised (benchmarked against the
+        // premium stick-figure close-up canon: head ≈ shoulder width).
+        const wH = prof ? 24.3 : worker ? 23.0 : 21.0, wW = prof ? 20.5 : worker ? 19.4 : 17.5;
+        const wC = (prof ? 38.0 : worker ? 36.2 : 34.8) * chestBreathe, wS = (prof ? 31.7 : worker ? 31.0 : 30.2) * chestBreathe;
         const rX = (h, w) => tdx * h + tnx * w;
         const rY = (h, w) => ty0 + tdy * h + tny * w;
         const lX = (h, w) => tdx * h - tnx * w;
@@ -2518,7 +2527,14 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // data with the FP0 fingertip and the 0.42 press shadow sealing it.
         const cl = pt.touch
             ? -(4 + (0, easing_1.hash01)(seed * 3.7 + 2.1) * 4)
-            : 40 + (0, easing_1.hash01)(seed * 7.31 + 1.7) * 20;
+            : pt.enforce
+                // R4/U9 (F19 — NO POINTING AT AIR): enforce-mode targets are the
+                // scene's own headline/panel bands — the 40-60px clearance band left
+                // the solved hand hovering ~100px short (1116s). Enforce text keeps
+                // a 24-36px read-clear band: near enough to read as aimed, never
+                // plating the letters.
+                ? 18 + (0, easing_1.hash01)(seed * 7.31 + 1.7) * 8
+                : 40 + (0, easing_1.hash01)(seed * 7.31 + 1.7) * 20;
         // the figure's shoulder in SCENE space (the same mapping the contact
         // block inverts — rig → scene with flip)
         const shSceneX = cx + flipP * shXp * scale;
@@ -3184,7 +3200,12 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // one step bigger inside the same egg silhouette; the screen-space
     // feature floors keep the feed safe and the head stays in the playbook's
     // 4.5-5.2-head caricature band (the drawn stack is ~4.7 heads now).
-    const HEAD_SHRINK = 0.88;
+    // R4/U2 (F7): 0.88 → 0.80 — the hero head had grown to ≈2.7× the
+    // shoulder span (the lollipop read at every editorial close-up). At
+    // 0.80 the head lands ≈0.9× the shoulders: the caricature band the
+    // premium stick-figure canon holds (head ≈ shoulder width), without
+    // re-entering the "pea-head" register the 0.67 tune drew.
+    const HEAD_SHRINK = 0.80;
     ctx.scale(faceS * HEAD_SHRINK * (1 - 0.12 * yawMag) * (1 + jawOpen * 0.04), faceS * HEAD_SHRINK * (1 - jawOpen * 0.04));
     // Panel round 2: the head outline yaws ±14° about the neck; the FACE
     // rotates an additional fraction of the same term about the head's own

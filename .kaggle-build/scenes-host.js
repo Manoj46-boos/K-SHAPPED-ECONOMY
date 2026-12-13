@@ -496,7 +496,7 @@ function drawHost(g, side) {
         // arm smear) now drives a 14% body squash about the ground contact —
         // the classical impact read on every gesture strike, capped well under
         // the walk's 22% plant squash. Walks keep walkStrike.
-        squash: walkPhase !== undefined ? walkStrike(walkPhase) : (g.speaking ? (0, stickman_1.accentPulse)(g.beatT, g.wordTimes, g.wordTexts) * 0.14 : 0),
+        squash: walkPhase !== undefined ? walkStrike(walkPhase) : (g.speaking ? (0, stickman_1.accentSquash)(g.beatT, g.wordTimes, g.wordTexts) * 0.14 : 0),
         parallax: true,
         // PANEL ACCEPTANCE (audit FIX 2 — THE TOP-EDGE RULE): the presenting
         // host registers its FULL-BODY envelope (cls 'host'). The feet-only
@@ -910,7 +910,7 @@ function hostSceneV2(g) {
     // U-06/FL-31: climb/descend stages draw the figure on the dropped
     // stage ground (same line the ramp plateau terminates on).
     ctx, hx, stageGround(H, stage), exports.HOST_SCALE, t, { pose, alpha: 0.85 + 0.15 * (0, easing_1.clamp01)(g.sceneT / 180), look: 0.8, scarf: true, nod: nodP, talk, smear: smr, walkPhase,
-        squash: walkPhase !== undefined ? walkStrike(walkPhase) : (g.speaking ? (0, stickman_1.accentPulse)(g.beatT, g.wordTimes, g.wordTexts) * 0.14 : 0), // C3: accent-strike squash on standing hosts
+        squash: walkPhase !== undefined ? walkStrike(walkPhase) : (g.speaking ? (0, stickman_1.accentSquash)(g.beatT, g.wordTimes, g.wordTexts) * 0.14 : 0), // R4/U9/B1: the standing squash rides the FULL 440ms accentEnv (wind-up stretch → strike → settle) — the 40-120ms accentPulse sampled as a 2-frame blink
         parallax: true, parallaxAmt: 0.55, // P2-4: hero moment — clear space, deep differential
         // C4 FIX (100-Judge report Track C — SIGNATURE GESTURE 2: THE
         // SCARF-GRAB ON SHOCK): through the shock window's first 600ms the
@@ -1400,15 +1400,22 @@ function splitNumbersScene(g) {
                 ctx.save();
                 ctx.globalAlpha = bandP * 0.85;
                 const byY = py + panelH + 44;
-                const cols = 25;
-                const pit = 30;
+                // R4 (F17 — THE SPARSE HALF): the band ran 50 dots at 0.55 alpha
+                // under the panel while the host floated right of it — the 14s/22s
+                // frames still read "card + speck + empty field" inside the first
+                // 60s. The band now runs 30 columns at 34px pitch (1020px wide —
+                // the host's feet stand ON the field, the grounded read the vs
+                // mode has always had) with the dot presence raised (0.78 ink,
+                // 8px radius) so it reads as counted mass, not whisper texture.
+                const cols = 30;
+                const pit = 34;
                 const startX = mode === 'left' ? lx : rx + panelW - cols * pit - 8;
-                for (let di = 0; di < 50; di++) {
+                for (let di = 0; di < 60; di++) {
                     const col = di % cols;
                     const row = Math.floor(di / cols);
-                    ctx.fillStyle = (0, theme_1.rgba)(halfTone, 0.55);
+                    ctx.fillStyle = (0, theme_1.rgba)(halfTone, 0.78);
                     ctx.beginPath();
-                    ctx.arc(startX + col * pit + 6, byY + row * 26 + 6, 6.5, 0, Math.PI * 2);
+                    ctx.arc(startX + col * pit + 6, byY + row * 26 + 6, 8, 0, Math.PI * 2);
                     ctx.fill();
                 }
                 // C2 FIX (100-JUDGE PANEL REPORT §2.3 — WHISPER CAPTIONS): the band
@@ -1755,8 +1762,15 @@ function divergeKScene(g) {
         // half empty. The committed ghost (0.30) now holds THROUGH the tear and
         // fades only as the real letter's face commits — the K is on screen
         // continuously from frame one of the beat.
+        // R4/U7 (F6 — FRAME-ZERO HYGIENE): with shockAtZero the 0.30 ghost's
+        // stem printed across the hook serif ("SAME COUNTRY.") in the film's
+        // first seconds — an unexplained gold smear on the copy. The ghost now
+        // YIELDS (×0.45 ≈ the old 0.13 whisper) while the hook copy owns the
+        // right half (t < 5040, up to the tear), then returns to full mass for
+        // the handoff. The brand letter stays on screen from frame one — it
+        // just stops plating the words.
         ? (t < 5490
-            ? Math.max(0.30 * (0, easing_1.clamp01)(t / 300), (0.13 + 0.10 * (0, easing_1.clamp01)((t - 3200) / 1600)) * (1 - (0, easing_1.clamp01)((t - 5300) / 190)))
+            ? Math.max(0.30 * (0, easing_1.clamp01)(t / 300), (0.13 + 0.10 * (0, easing_1.clamp01)((t - 3200) / 1600)) * (1 - (0, easing_1.clamp01)((t - 5300) / 190))) * (t < 5040 ? 0.45 : 1)
             : Math.max(0.30 * (1 - (0, easing_1.clamp01)((t - 6300) / 500)), 0))
         // V2 FIX (market review §2.2 — THE DEAD SECOND MINUTE): the naming
         // beat's ghost K was a 0.16 whisper gone by 900ms — the beat's first
@@ -1825,7 +1839,11 @@ function divergeKScene(g) {
         // A4/U-04: numerals dim to a 0.55 floor; their LABELS never dim below
         // 0.95 (the "HE MARKET" occlusion dies with the face at 1.35 + the
         // numbers' new right-half anchors below).
-        const dim = Math.max(0.55, 1 - 0.88 * shIn);
+        // R4/U7 (F6): the serif backdrop dims to a 0.45 floor — at 0.55 the
+        // "SAME COUNTRY. / SAME YEAR." serif read as a third competing layer
+        // under the two numerals (the 0.4s hook frame); the numerals keep
+        // their 0.55 floor and the labels their 0.95.
+        const dim = Math.max(0.45, 1 - 0.88 * shIn);
         const aP = (0, easing_1.clamp01)((t - 120) / 300); // left number slams
         const bP = (0, easing_1.clamp01)((t - 480) / 300); // right number slams
         const sh = (0, effects_1.microShake)(t, 1700); // the collision hit
@@ -2358,7 +2376,12 @@ function divergeKScene(g) {
             // A5/U-07 (visual review round 3): the companion grows to the 1.05
             // presence tier and gets a STOOL — a grounded second character, not
             // a floating dwarf.
-            const compRig = Math.max(1.05, (0, scale_law_1.hostScaleRig)('participant', g.H).min);
+            // R4/U9 (F20 — NO PARASITE ON THE LETTER): the 1.05-rig figure with
+            // a stool ON the K's lower arm still read as a dwarf perched on the
+            // brand stroke (stool legs crossing the letter's silhouette, 4-11s).
+            // The companion sits at 1.35, drawn 24px further past the arm tip
+            // (the draw site below), so the stool legs clear the letter.
+            const compRig = Math.max(1.35, (0, scale_law_1.hostScaleRig)('participant', g.H).min);
             // v10.1: +22 → +48 along the arm — the arm tip's glow blob crowded
             // his mug/arm region ("the small figure's mug/arm crowds the K's lower
             // arm tip and its red cap", vision-verified); 26px more clearance.
@@ -2370,7 +2393,7 @@ function divergeKScene(g) {
             // as cast, not copy-paste.
             // the stool — two legs + a seat under him (drawn first, he stands ON it)
             {
-                const stX = kx + S * 1.15 + 48;
+                const stX = kx + S * 1.15 + 72;
                 const stY = ky + S * 1.05 + 6 + bob;
                 ctx.save();
                 ctx.globalAlpha = sp2 * 0.9;
@@ -2397,7 +2420,7 @@ function divergeKScene(g) {
             const toastT = opening ? 5950 : 300;
             const toastP = (0, easing_1.clamp01)((t - toastT) / 320) * (1 - (0, easing_1.clamp01)((t - toastT - 1500) / 700));
             const poseToast = (0, stickman_1.blendPose)(poseF, { ...stickman_1.POSES.wave, smile: 0.6, browRaise: 0.5 }, Math.min(1, toastP * 1.2));
-            (0, stickman_v2_1.drawStickmanV2)(ctx, kx + S * 1.15 + 48, ky + S * 1.05 + 6 + bob, compRig, t, { pose: poseToast, alpha: sp2 * 0.96, flip: true, look: -0.7, scarf: false,
+            (0, stickman_v2_1.drawStickmanV2)(ctx, kx + S * 1.15 + 72, ky + S * 1.05 + 6 + bob, compRig, t, { pose: poseToast, alpha: sp2 * 0.96, flip: true, look: -0.7, scarf: false,
                 prop: 'coffee', propScale: 1.5, variant: 'prof' }, 9);
             // PHASE 1 SCALE LAW: the companion registers as a participant; his
             // contact verb is the tear-point (declared while the reaction is live).

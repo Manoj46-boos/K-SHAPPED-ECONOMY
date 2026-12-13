@@ -17,6 +17,7 @@ exports.riseIn = riseIn;
 exports.accentEnv = accentEnv;
 exports.accentFire = accentFire;
 exports.accentPulse = accentPulse;
+exports.accentSquash = accentSquash;
 exports.nodPulse = nodPulse;
 exports.launchPulse = launchPulse;
 exports.take = take;
@@ -67,7 +68,13 @@ exports.POSES = {
     // bearing (with pelvisTilt + it carries the weight), right leg easy,
     // head committing toward the content side. The figure now rests like
     // a person waits, not like a puppet hangs.
-    idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -6, lLL: -1, rLU: 16, rLL: 10, lAU: -16, lAL: -34, rAU: 12, rAL: 40 },
+    // R4/U2 (F9 — UNCROSS THE SHINS): the idle keys swung BOTH shins the
+    // same direction (lLL -1 / rLL +10) — at hero rigs the two shins
+    // intersected with the feet overlapping (the 928s/1116s tangle). The
+    // rest stance keeps the weight leg's shin under the body and the easy
+    // leg's shin swinging back (the base() knee rule): hips split, feet
+    // apart, no crossing at any rig.
+    idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -4, lLL: 3, rLU: 12, rLL: -8, lAU: -16, lAL: -34, rAU: 12, rAL: 40 },
     // B13 (Visual Quality Audit — THE CAMERA DOES ALL THE ACTING): the
     // sentence-spring poses are the body's own voice — their gesture
     // register rises ~28% so the BODY carries the energy the camera
@@ -1335,8 +1342,29 @@ function accentPulse(t, wordTimes, words) {
     }
     return p;
 }
+/**
+ * R4/U9 (B1 — THE SQUASH MUST SURVIVE 30FPS SAMPLING): the standing-host
+ * accent squash rode accentPulse's 40-120ms strike — ~2 frames at full
+ * amplitude, a per-word blink the repo's own walk-strike re-spec already
+ * diagnosed. The squash now rides the FULL accentEnv window (440ms):
+ * a stretch during the wind-up (negative register → +11% height),
+ * the strike's compression, then the velocity-tapered settle —
+ * the classical anticipate → land → settle read, sample-proof at any
+ * fps. Keys to the MOST RECENT gated content word so the sequence
+ * passes through its phases instead of max-collapsing them. Pure fn.
+ */
+function accentSquash(t, wordTimes, words) {
+    let last = -Infinity;
+    for (let i = 0; i < wordTimes.length; i++) {
+        const gated = words && words[i] ? accentFire(words[i]) : (0, easing_1.hash01)(i * 7.31 + 0.5) < 0.28;
+        if (gated && wordTimes[i] <= t + 80)
+            last = Math.max(last, wordTimes[i]);
+        if (wordTimes[i] > t + 300)
+            break;
+    }
+    return last === -Infinity ? 0 : accentEnv(t - last);
+}
 function nodPulse(t, wordTimes) {
-    // small head nod that decays after each word accent
     let p = 0;
     for (const wt of wordTimes) {
         if (t >= wt && t < wt + 300) {

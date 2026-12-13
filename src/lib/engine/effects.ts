@@ -967,7 +967,13 @@ export function drawK3D(
   // (#8F6E12). One material, one signature.
   const colLit = PALETTE.goldDisplay;
   const colShadow = PALETTE.goldDeep;
-  const W_K = 30;
+  // R4/U3 (F8 — ONE K, ONE WEIGHT): W_K was the constant 30 — at the thin
+  // sites (recapSplit 210, paradoxResolve 150, the finale recap) the brand
+  // letter drew as a pale wire sketch a fraction of the cold open's mass.
+  // The stroke width is now a scale law of the letter's own size: every
+  // site carries the same 0.16 stroke ratio, floored at 26 so no site
+  // drops under the ink-weight band.
+  const W_K = Math.max(26, Math.round(s * 0.16));
   // ── 100-JUDGE PANEL / PHASE 3 item 3.4 — FLAT-GOLD K (report §6 Phase 3:
   // "retire the specular extrusion for a painted two-tone face + one-light
   // depth wall in the film's own ink language; keep the 3D read only on
@@ -1036,32 +1042,12 @@ export function drawK3D(
     // R3 (F59): the painted lit zone rides its palette token.
     drawK(ctx, x, y, s, W_K, PALETTE.kLitZone, grow);
     ctx.restore();
-    // U-16 (THE K IS THE DATA): the divergence tint rides ON the painted
-    // face — after the lit zone so the arms own their color at rest.
-    // V3b PATCH (verified on the naming-beat render): the 0.55 blend read
-    // as two FULLY recolored arms — the brand letter stopped reading as
-    // ONE gold letter. 0.30 keeps the data semantics visible while the
-    // silhouette stays the brand's gold K.
-    if (diverge) {
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      if (upArm > 0) {
-        ctx.strokeStyle = hexLerp(PALETTE.goldDisplay, PALETTE.upVivid, 0.30);
-        ctx.lineWidth = W_K;
-        ctx.beginPath();
-        ctx.moveTo(x, y + s * 0.1);
-        ctx.lineTo(x + s * 1.15 * upArm, y - s * 1.05 * upArm);
-        ctx.stroke();
-      }
-      if (dnArm > 0) {
-        ctx.strokeStyle = hexLerp(PALETTE.goldDisplay, PALETTE.downVivid, 0.30);
-        ctx.lineWidth = W_K;
-        ctx.beginPath();
-        ctx.moveTo(x, y + s * 0.1);
-        ctx.lineTo(x + s * 1.15 * dnArm, y + s * 1.05 * dnArm);
-        ctx.stroke();
-      }
-    }
+    // U-16 (THE K IS THE DATA) — RETIRED (R4/U3, F8): the 0.30 arm re-stroke
+    // tinted the brand letter olive/rust at every diverge site — one mascot
+    // read as three art styles across the film. The letter stays GOLD
+    // everywhere; the divergence semantics live in the arm-end dots and the
+    // THE MARKET / THE MOOD labels the scenes already draw. (The parameter
+    // survives for call-site compatibility.)
     ctx.restore();
   }
   if (turnE > 0) {

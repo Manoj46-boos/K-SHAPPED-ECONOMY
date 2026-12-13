@@ -379,7 +379,7 @@ function setFont(ctx, size, weight = 400, family = exports.FONT_UI) {
     // plate hand-sized to a smaller string now carries larger type inside it.
     if (s !== size) {
         typeFloorWarn('setFont', size);
-        exports.SUBFLOOR_HITS.push({ site: 'setFont', size });
+        exports.SUBFLOOR_HITS.push({ site: 'setFont:' + (new Error().stack || '').split('\n')[2]?.trim().slice(0, 160), size });
     }
     ctx.font = `${weight} ${s}px ${family}`;
 }
@@ -814,13 +814,21 @@ opts = {}) {
                 // PHASE 4 (audit §7): the whisper register (0.07-0.10 alpha) was
                 // INVISIBLE at feed scale — "designed texture that cannot clear the
                 // transcode is decoration, by the pipeline's own two-tier mask
-                // logic." The window rises to functional alpha with real mass:
-                // warm pane fill, a 3.5px frame, a sill — architecture, not hairlines.
-                const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
-                wg.addColorStop(0, rgba(exports.PALETTE.gold, 0.5));
-                wg.addColorStop(1, rgba(exports.PALETTE.gold, 0.24)); // R8: committed pane
+                // logic." The window rises to functional alpha with real mass.
+                // R4/U4 (F10 — THE STICKY-NOTE READ): the pane filled with flat gold
+                // (0.5→0.24 vertical) — in every editorial frame it read as a tan
+                // Post-it stuck to the wall (82.5s/235s/613.5s/1116s), not a window.
+                // The pane now draws as GLASS: a sky-lit gradient in the room's own
+                // register, one warm key wash on the lit pane; the ink frame,
+                // mullions and sill below are unchanged.
+                const wg = ctx.createLinearGradient(wx, wy, wx + ww * 0.35, wy + wh);
+                wg.addColorStop(0, 'rgba(255,252,244,0.85)'); // sky-lit glass
+                wg.addColorStop(1, 'rgba(201,226,218,0.85)'); // mint ground reflection
                 ctx.fillStyle = wg;
                 roundRect(ctx, wx, wy, ww, wh, 10);
+                ctx.fill();
+                ctx.fillStyle = rgba(exports.PALETTE.gold, 0.18); // the warm key wash — one lit pane, not the body
+                roundRect(ctx, wx + 3, wy + 3, ww / 2 - 3, wh / 2 - 3, 6);
                 ctx.fill();
                 // R8 (visual audit report): the window COMMITS on host stages —
                 // frame to 0.55 ink and the pane wash to 0.5 gold (was 0.34/0.34

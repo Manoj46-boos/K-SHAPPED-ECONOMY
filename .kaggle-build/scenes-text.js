@@ -1010,6 +1010,13 @@ function takeawaysScene(g) {
         // (the soft cardCard convictions at 149-200px came from exactly this
         // overlap). The card's measured stack re-heights itself; the accent
         // rail owns the right column alone.
+        // R4/U1c: 0.50W STILL stacked — but narrowing the card (round 1) made
+        // the bullets re-wrap and dropped the data strip into the caption pill
+        // (pair-render finding). The card keeps its 0.50W; the ACCENT moves:
+        // its anchor is floored at 1528, so the plate (left edge 1512) clears
+        // the card's right edge (1498) by 14px + 30px plate air, and the
+        // plate's right edge (1824) stays inside the frame under the certified
+        // exit push (1857→1898 was the old worst case; 1824→1865).
         const cw = W * 0.5;
         const x = W * 0.28;
         // FIX 3 (density payload): the "n of 3" kicker chip above the card —
@@ -1069,7 +1076,7 @@ function takeawaysScene(g) {
             // C1 CARD DIET (100-JUDGE PANEL REPORT §2.3): the card carries ONE
             // data number — a full-width strip under the points (the card grows
             // to fit it, so the strip can never plate a point's tail).
-            (dn ? 104 : 0);
+            (dn ? 136 : 0); // R4/U1c round 2: the strip grows to hold a 2-row wrapped sub — the old 104 left "the honest range" spilling past the card's right edge (reviewer-measured ~60px)
         let ch = stackH(ptGap, lineStep);
         if (y + ch > 780 && ch > 220) {
             ptGap = 22;
@@ -1132,19 +1139,19 @@ function takeawaysScene(g) {
         });
         // C1 CARD DIET — the ONE number: the strip the stack height reserved.
         if (dn) {
-            const sy = y + ch - 92;
-            (0, collision_1.registerText)('takeaway:dataNumber', x + 40, sy, cw - 80, 68);
+            const sy = y + ch - 118;
+            (0, collision_1.registerText)('takeaway:dataNumber', x + 40, sy, cw - 80, 100);
             ctx.fillStyle = theme_1.PALETTE.goldWash;
-            (0, theme_1.roundRect)(ctx, x + 40, sy, cw - 80, 68, 16);
+            (0, theme_1.roundRect)(ctx, x + 40, sy, cw - 80, 100, 16);
             ctx.fill();
             ctx.lineWidth = 2.5;
             ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.gold, 0.7);
-            (0, theme_1.roundRect)(ctx, x + 40, sy, cw - 80, 68, 16);
+            (0, theme_1.roundRect)(ctx, x + 40, sy, cw - 80, 100, 16);
             ctx.stroke();
             ctx.textAlign = 'left';
             (0, theme_1.setFont)(ctx, 48, 700, theme_1.FONT_DISPLAY);
             ctx.fillStyle = theme_1.PALETTE.goldDeep;
-            ctx.fillText(dn.big, x + 72, sy + 50);
+            ctx.fillText(dn.big, x + 72, sy + 62);
             // U3 (F3): the sub-text column was a fixed x+268 — "12–48% avg"
             // measures wider than that and the two prints ran together
             // ("12–48% f…forecasts span 1–80%"). The column now starts after the
@@ -1152,7 +1159,12 @@ function takeawaysScene(g) {
             const dnW = ctx.measureText(dn.big).width;
             (0, theme_1.setFont)(ctx, 34, 600);
             ctx.fillStyle = theme_1.PALETTE.ink;
-            ctx.fillText(dn.sub, x + 72 + dnW + 28, sy + 44);
+            // R4/U1c round 2: the sub wraps INSIDE the plate (measured column),
+            // never past the card's right edge.
+            const subMax = Math.max(220, cw - 72 - dnW - 28 - 40);
+            (0, charts_1.wrapText)(ctx, dn.sub, subMax, 34, 600).slice(0, 2).forEach((wl, wi) => {
+                ctx.fillText(wl, x + 72 + dnW + 28, sy + 44 + wi * 38);
+            });
         }
         ctx.restore();
         // REPORT-U9/R6 (THE ACCENT OBJECT): a data vignette on the right rail —
@@ -1171,7 +1183,8 @@ function takeawaysScene(g) {
                 // clamped card 41px past the right edge (the 'takeaway-accent' criticals at
                 // 1075s). The camera-safe bound tightens to a 1735 design right edge.
                 const aw = 264, ah = 150;
-                const ax = Math.min(W * 0.805, 1735 - (aw + 32 + 16)), ay = H * 0.36; // REPORT-U9: rail shifted right of the card column's right edge
+                // R4/U1c: floored at 1528 — the card's right edge (1498) + 30px air.
+                const ax = Math.max(1528, Math.min(W * 0.805, 1735 - (aw + 32 + 16))), ay = H * 0.36; // REPORT-U9: rail shifted right of the card column's right edge
                 const popA = (0, easing_1.easeOutBack)((0, easing_1.clamp01)((t - 900) / 700));
                 (0, theme_1.card)(ctx, ax - 16, ay - 44, aw + 32, ah + 62, { r: 20 });
                 ctx.save();
@@ -1220,7 +1233,7 @@ function takeawaysScene(g) {
                     ctx.moveTo(ax, ay + 58);
                     ctx.lineTo(ax + aw, ay + 58);
                     ctx.stroke();
-                    for (const [fx, lab, col] of [[0.12, '12%', theme_1.PALETTE.up], [0.25, '25%', theme_1.PALETTE.inkSoft], [0.48, '48%', theme_1.PALETTE.down]]) {
+                    for (const [fx, lab, col] of [[0.08, '12%', theme_1.PALETTE.up], [0.42, '25%', theme_1.PALETTE.inkSoft], [0.80, '48%', theme_1.PALETTE.down]]) { // R4: spread — the old 0.12/0.25/0.48 garbled the three 34px tick labels into one mush
                         const tx = ax + aw * fx;
                         ctx.strokeStyle = col;
                         ctx.lineWidth = 5;
@@ -1625,8 +1638,11 @@ function endScreenScene(g) {
     ctx.fillText('NEXT WEEK', nx + 24, ny + 330);
     (0, theme_1.setFont)(ctx, 34, 600);
     ctx.fillStyle = theme_1.PALETTE.ink;
-    (0, charts_1.wrapText)(ctx, nextVideoTitle, 600, 29, 600).forEach((ln, i) => {
-        ctx.fillText(ln, nx + 24, ny + 366 + i * 38);
+    // R4/U8 (F15 — THE 34PX FLOOR IS THE LAW): the next-video title wrapped
+    // at 29px — the sub-floor draw the render log caught at 1182-1192s while
+    // SUBFLOOR_HITS went unchecked. It wraps at the floor now.
+    (0, charts_1.wrapText)(ctx, nextVideoTitle, 600, 34, 600).forEach((ln, i) => {
+        ctx.fillText(ln, nx + 24, ny + 366 + i * 40);
     });
     ctx.restore();
     // AUDIT-ROUND-2 (fix 24, panel round 2 — "OR NOTHING"): the big soft

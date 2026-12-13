@@ -273,3 +273,14 @@ if (criticalCount > 0) {
   console.log('WARNING: critical collision violations on the shipped cut — RENDER-GATE-FAILED written (upload sealed until the layout passes), exiting 3');
   process.exitCode = 3;
 }
+// R4/U8 (F15 — THE TYPE FLOOR IS THE LAW): SUBFLOOR_HITS is collected in
+// theme.setFont, but nothing read it — sub-floor text shipped silently in
+// the production render (the <28px>/<29px> warnings at 1166-1192s while
+// the repo's own law says 34px). The gate now fails the render: the mp4 is
+// complete (exit only flags it, same philosophy as the criticals gate).
+const _themeMod = _req(path.join(BUILD, 'theme.js'));
+if (Array.isArray(_themeMod.SUBFLOOR_HITS) && _themeMod.SUBFLOOR_HITS.length > 0) {
+  console.error(`TYPE FLOOR: ${_themeMod.SUBFLOOR_HITS.length} sub-floor text draws — fix before upload`);
+  fs.writeFileSync(path.join(path.dirname(path.resolve(out)), 'RENDER-GATE-FAILED'), `type-floor:${_themeMod.SUBFLOOR_HITS.length}`);
+  process.exitCode = 4;
+}

@@ -146,12 +146,17 @@ let criticalCount = 0;
 const gateFile = path.join(path.dirname(out), 'RENDER-GATE-FAILED');
 if (fs.existsSync(gateFile)) fs.unlinkSync(gateFile);
 // Certified-transit rule (the guard's own philosophy, collision.ts): during
-// the certified camera entrances/exits (|dx|>40 or scale>1.08) figure-class
-// overlaps are transit artifacts — hand and chip travel WITH the camera, so
-// their relative geometry is unchanged. Criticals count in RESTING framing.
+// the certified camera entrances/exits figure-class overlaps are transit
+// artifacts — hand and chip travel WITH the camera, so their relative
+// geometry is unchanged. Criticals count in RESTING framing.
+// R4/U8 (F18 — THE POROUS GATE): the old bounds (|dx|>40, scale>1.08) sat
+// INSIDE the ambient drift band (the drift alone reaches 52-78px) — the
+// figure pass was suppressed during a large share of ordinary frames. The
+// exemption tightens to the certified HERO-truck band only (|d|>90 or
+// scale>1.12): resting framing now gates, ambient drift gates.
 const inTransit = () => {
   const cam = collision.collisionGuard.camera || { dx: 0, dy: 0, scale: 1 };
-  return Math.abs(cam.dx) > 40 || Math.abs(cam.dy) > 40 || cam.scale > 1.08;
+  return Math.abs(cam.dx) > 90 || Math.abs(cam.dy) > 90 || cam.scale > 1.12;
 };
 (async () => {
   for (let t = start; t < end; t += 1000 / FPS) {

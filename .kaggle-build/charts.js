@@ -1394,12 +1394,20 @@ function pieChart(ctx, opts) {
         ctx.beginPath();
         ctx.arc(cx, cy, r * 0.60, 0, Math.PI * 2);
         ctx.fill();
-        (0, theme_1.setFont)(ctx, Math.round(r * 0.52), 700);
+        // R4/U8 (F15 — GROW OR STOP PRETENDING): the center numeral scaled to
+        // r*0.52 (=29px on the small c3 donut) and 'of the whole' to r*0.13
+        // (=7px) — both clamped by setFont and both flagged by the new gate.
+        // The numeral floors at 34; the sub-label draws only when the donut is
+        // large enough to hold it at the floor (r >= 110) — small donuts drop
+        // it, the numeral carries the meaning alone.
+        (0, theme_1.setFont)(ctx, Math.max(34, Math.round(r * 0.52)), 700);
         ctx.fillStyle = theme_1.PALETTE.ink;
         ctx.fillText(opts.centerBig, cx, cy - 6);
-        (0, theme_1.setFont)(ctx, Math.round(r * 0.13), 600);
-        ctx.fillStyle = theme_1.PALETTE.inkSoft;
-        ctx.fillText('of the whole', cx, cy + r * 0.26);
+        if (r >= 110) {
+            (0, theme_1.setFont)(ctx, 34, 600);
+            ctx.fillStyle = theme_1.PALETTE.inkSoft;
+            ctx.fillText('of the whole', cx, cy + r * 0.26);
+        }
         ctx.restore();
     }
     void t;
