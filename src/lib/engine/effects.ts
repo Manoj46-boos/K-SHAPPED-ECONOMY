@@ -959,7 +959,14 @@ export function drawK3D(
   // the mass event while every wall keeps its face/depth separation.
   // The turn is an EVENT (once per act); outside its window the axis is
   // exactly the resting 30°.
-  const axis = (K3D.axisDeg + (80 - K3D.axisDeg) * easeOutCubic(clamp01(turn))) * Math.PI / 180;
+  // UP-2 (visual-judgment report — THE BRAND-LETTER LAW): the sweep is
+  // CLAMPED to 12° of axis travel. The old full sweep dissolved the face
+  // into its depth walls — at kDef/paradoxResolve the brand letter shipped
+  // as an abstract gold shard its own caption had to name. A brand object
+  // must stay parseable through its own event: the axis now moves at most
+  // 30° → 42° (a mass hint on the walls), the face never leaves.
+  const K_TURN_MAX_DEG = 12;
+  const axis = (K3D.axisDeg + Math.min(K_TURN_MAX_DEG, (80 - K3D.axisDeg) * easeOutCubic(clamp01(turn)))) * Math.PI / 180;
   const dAll = { x: -Math.cos(axis) * depth, y: Math.sin(axis) * depth };
   const dArmUp = { x: dAll.x * 0.88, y: dAll.y * 0.88 }; // foreshortened
   // AUDIT-PHASE-4: SOLID GOLD material — the lit wall in the object's

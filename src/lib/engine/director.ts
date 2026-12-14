@@ -621,6 +621,13 @@ function cameraV2(
   const isStatement = sceneType === 'bigText' || sceneType === 'stampCard';
   const isJourney = sceneType === 'chartJourney' || sceneType === 'chartTwin';
   let camScale: number;
+  // UP-5 (visual-judgment report — RE-STAGE, NOT RE-CHIP): a stat room
+  // holding ≥ 9 s flips the FRAMING at the seam — odd groups run the PULL
+  // operator (bounded by the certified comparison envelope, −0.045) while
+  // even groups keep the hero push — and the drift truck's sign flips with
+  // the group parity, so the same instrument restages as a different shot
+  // instead of six ±55px shuffles of one framing.
+  const reStageFlip = isStat && groupDur >= 9000 && groupIdx % 2 === 1;
   if (isStat) {
     // TRIPOD: locked scale, ONE slow push to the hero number — the push
     // releases after the number lands (~1.6s), 0.06 of travel, held.
@@ -628,7 +635,7 @@ function cameraV2(
     // B29 FIX (VISUAL MARKET REVIEW - THE NEAR-STILL STAT ROOMS): the
     // tripod push 0.06 left the heaviest number holds near-still. The
     // push rises to the report's 0.10 - a real one-way move, still slow.
-    camScale = 1.0 + 0.10 * pushT;
+    camScale = reStageFlip ? 1.0 - 0.045 * pushT : 1.0 + 0.10 * pushT;
   } else if (isStatement) {
     // STATEMENT: dead still for 500ms, then the dolly releases into it.
     const rel = easeInOutSine(clamp01((gt - 500) / Math.max(1, groupDur - 500)));
@@ -687,6 +694,10 @@ function cameraV2(
   // the guaranteed walks, the mid-scene reframe and the scene events.
   let camX = Math.sin(gt / 6100) * 52 * driftK;
   let camY = Math.cos(gt / 7600) * 30 * driftK;
+  // UP-5: the re-stage's truck flip — the odd ≥9s stat groups travel the
+  // drift in the OPPOSITE direction, so side-by-side frames from the two
+  // framings read as two shots, not one shot nudged.
+  if (reStageFlip) camX = -camX;
   // AUDIT-2 / §10.3 (report Phase 2): THE WHIP-TRUCK — every scene-group
   // entry lands with a fast 300ms camera settle from a displaced start
   // (~40px horizontal + a 3px drop), direction alternating by group
@@ -867,6 +878,13 @@ function cameraV2(
     camY = camY * rs + (540 - spec.py) * (rs - 1);
     camScale *= rs;
   }
+  // F11 (visual-judgment report — THE FAREWELL CLOSE-UP'S CROWN AIR): the
+  // chapter-7 hero push (0.09) stacked onto the 2.65 farewell rig for a
+  // ~2.89 effective scale — the crown held ~27px of top air at the worst
+  // camera, one drift term from a crop. The film's last close-up caps its
+  // camera at 1.03: the crown air clears the sheet's 60px floor
+  // (CHARACTER_SHEET.crownAirFloor).
+  if (sceneKey === 'c9-close') camScale = Math.min(camScale, 1.03);
   // P1-2 + PANEL-12/P2-2 (report §14.2): scene EXIT — a 4-GRAMMAR
   // ROTATION, stable and ordered by group index (deterministic):
   //   0 — the ivory lift (the house style; kept)
@@ -1629,7 +1647,12 @@ export function drawFrame(
     // U5 (upgrade pack): when the beat's own staging carries a kicker chip,
     // the chapter label stands down — one brand voice in the top band.
     const beatHasKicker = Boolean((beat.beat.scene as Record<string, unknown>).kicker);
-    if (!inCard && chT < 5000 && chIdx > 0 && !beatHasKicker) {
+    // SYS-5 (visual-judgment report — HUD DENSITY ON STATEMENTS): a slam
+    // frame is typography + room tone; the chapter label over a 118px
+    // serif statement is chrome competing with the words. Statement beats
+    // yield the label (the chapter was already named by its K-wipe card).
+    const isStatementBeat = beat.beat.scene.type === 'bigText' || beat.beat.scene.type === 'stampCard';
+    if (!inCard && chT < 5000 && chIdx > 0 && !beatHasKicker && !isStatementBeat) {
       // C3 FIX: the chapter label rides the sparse-frame chrome fade.
       if (chromeA < 1) {
         ctx.save();
@@ -1716,9 +1739,15 @@ export function drawFrame(
   // has no visual effect.
   // C3 FIX: the watermark and progress bar ride the same sparse-frame fade
   // (half alpha below the 18% content floor).
+  // F43 (visual-judgment report — THREE K'S ON THE LAST FRAME): the end
+  // screen carried the watermark badge K + the subscribe avatar K + the
+  // teaser card K. The watermark badge yields entirely on the endScreen —
+  // the channel name still reads in the subscribe lockup, one K mark owns
+  // the brand on the frame.
   const wmTextYield = opts.watermark
     && beat.beat.scene.type === 'divergeK' && beat.beat.scene.opening === true; // U-fix (audit flaw 2): see below
-  if (opts.watermark) {
+  const wmOn = opts.watermark && beat.beat.scene.type !== 'endScreen';
+  if (wmOn) {
     if (chromeA < 1) {
       ctx.save();
       ctx.globalAlpha = chromeA;

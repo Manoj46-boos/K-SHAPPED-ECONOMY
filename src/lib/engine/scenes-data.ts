@@ -548,13 +548,18 @@ export function chartTwinScene(g: SceneCtx): void {
   //     the decoration read dies by geometry: the hand touches the data.
   // A1 FIX (Track A): the cards narrow 8% (W*0.35 -> W*0.322) to pay for
   // the presenter's premium tier raise — the report's own exchange rate.
-  const cw = W * 0.322;
-  const gap = W * 0.042;
+  const cw = W * 0.352; // F12: wider cards for wider plots (see GUTTER note)
+  const gap = W * 0.032;
   const x0 = W * 0.075;
   // the axis gutter: "+20%" measures 130px at 50px/600; plot starts at
   // card + 174 so the label column stays INSIDE the card (label left lands
   // at card + 26.5), plot width cw - 210 keeps a 1.40 aspect.
-  const GUTTER = 174;
+  // F12 (visual-judgment report — THE PLOTS READ SMALL): the 174px in-card
+  // axis gutter left ~250px plots — the "two charts" story shipped as two
+  // squiggles in tall gutters. The axis column narrows to 128 (the 50px
+  // axis labels still own it) and the cards widen 0.322W → 0.352W: each
+  // plot gains ~90px of data width, the chart reads as the card's hero.
+  const GUTTER = 128;
   // PANEL-9 R2c (bottom-band clearance): the v8 stack put the per-chart
   // badges at y≈816 and the extraBadge card at y 886-978 — INSIDE the
   // karaoke caption zone (opaque pill, top ≈ 796 for two rows), so the
@@ -869,7 +874,13 @@ export function chartJourneyScene(g: SceneCtx): void {
   // pointing the run's peak from the far side) — the A/B/C rotation now
   // varies PRESENTER SIDE + furniture + chart rail, not just offsets: a
   // visible reframe at every staging seam (the audit's >=25% pixel rule).
-  const parkJ = compJ === 1 ? 250 : X_PARK_J;
+  // UP-3 / F14 (visual-judgment report — THE PARK CLEARS THE PLOT): the
+  // comp-B left park sat at 250 — inside the chart card's own column
+  // (chartX 330 minus the parked body's half-width) — so the desk staging
+  // put the walker ON the plot's left column. The park moves to 210: the
+  // body's envelope stays left of the card edge and the desk reads as the
+  // bench he presents FROM, not a lane through the data.
+  const parkJ = compJ === 1 ? 210 : X_PARK_J;
   // AUDIT-F3/U-02 (THE PRESENTER NEVER STANDS ON THE AXIS TEXT): the
   // x-label intervals are claimed inside lineChart with measured widths and
   // inward clamps — the walker's rest/step targets must clear the SAME
@@ -1031,9 +1042,17 @@ export function chartJourneyScene(g: SceneCtx): void {
       // (the last annotation's dot). The walk keys to the GROUP clock so
       // every payoff group re-enters: a visible position event at every
       // seam of the hold, not just the scene's first second.
-      walkerXNow = walkIn(Math.max(0, g.p * g.d - 250), parkJ, annoStep.lastX, 900, undefined, walkerRig, 11).x;
+      // UP-3 / F14 (visual-judgment report — THE WALKER NEVER ENTERS THE
+      // PLOT): the step's target clamps to the plot's shoulder — he steps
+      // TOWARD the annotation and stops just outside the plot rect, the
+      // pointing verb carries the contact from there. The old target let
+      // the body straddle the flat series (verified on c7-debtk).
+      const stepTarget = Math.min(annoStep.lastX, chartX - 110);
+      walkerXNow = walkIn(Math.max(0, g.p * g.d - 250), parkJ, stepTarget, 900, undefined, walkerRig, 11).x;
     } else {
-      walkerXNow = annoStep.x; // REPORT-U6: rest off-park / step to the live annotation
+      // UP-3 / F14: the live-annotation rest also clamps to the plot's
+      // shoulder — no rest position inside the plot rect, ever.
+      walkerXNow = Math.min(annoStep.x, chartX - 110); // REPORT-U6: rest off-park / step to the live annotation
     }
   }
   // U8: the PARKED rig — the walker draws one step smaller once parked
@@ -1094,8 +1113,13 @@ export function chartJourneyScene(g: SceneCtx): void {
     // U1a (audit upgrade 1 — CONTENT PHASES): the annotation lane lands ONE
     // pill per content group (build → annotate → payoff → echo) instead of
     // popping everything inside the 2.6s draw-on and going still for 25s.
-    // The echo group always carries the full lane.
-    annotations: (s.annotations as any[]).slice(0, g.phase === 'echo' ? (s.annotations as any[]).length : g.phaseIdx + 1),
+    // The echo group always carried the full lane.
+    // UP-6 / F15 (visual-judgment report — THE ANNOTATION BUDGET): the
+    // c4-gallup recovery beat stacked 4 pills + 2 chips in one corner.
+    // The budget law: ONE chart frame carries ONE pill + ONE chip — the
+    // echo group caps at 2 pills, every phase at 2, and the peak/low/now
+    // column below shows only the LATEST chip (the rolling window returns).
+    annotations: (s.annotations as any[]).slice(0, Math.min(g.phase === 'echo' ? (s.annotations as any[]).length : g.phaseIdx + 1, 2)),
     band: s.band as any,
     peakBand: s.peakBand as any,
     p: drawP,
@@ -1283,10 +1307,16 @@ export function chartJourneyScene(g: SceneCtx): void {
         // the beat carried 2+ annotation pills — which is every journey
         // beat — leaving the card's right 40% a still page after the
         // draw-on; the audit's largest static-read mechanism on this scene.
+        // UP-6 / F15 (THE ONE-CHIP WINDOW): the accumulate rule is what
+        // piled 2-3 plates in the card's corner on the recovery beats. The
+        // column now shows the LATEST chip only — one chip + one pill on
+        // the card at any moment (the budget law); the group seam's cut
+        // punch masks the handoff.
         const echoAll = g.phase === 'echo';
-        const chipDue = (echoAll || g.phaseIdx >= k + 1) && g.phase !== 'payoff'; // U1b: the payoff walk visits the dot — the column yields to the walker
-        const cp = chipDue
-          ? (g.phaseIdx === k + 1 && !echoAll ? clamp01((t - bt - 500) / 380) : 1)
+        const showK = Math.min(Math.max(0, echoAll ? chipsJ.length - 1 : g.phaseIdx - 1), chipsJ.length - 1);
+        const chipDue = g.phase !== 'payoff' && showK >= 0 && (echoAll || g.phaseIdx >= k + 1);
+        const cp = chipDue && k === showK
+          ? (echoAll || g.phaseIdx > k + 1 ? 1 : clamp01((t - bt - 500) / 380))
           : 0;
         const laterC = chipsJ[k + 2];
         const exitC = 0; // U1a: the rolling exit retired — chips accumulate per phase
@@ -1381,9 +1411,12 @@ export function chartJourneyScene(g: SceneCtx): void {
       const qw = 560;
       const qx = 330;
       const qy = 588;
-      setFont(ctx, 30, 600);
-      const qLines = wrapText(ctx, quote, qw - 60, 30, 600).slice(0, 3);
-      const qh = 64 + qLines.length * 34;
+      // F8 / SYS-1 (visual-judgment report): the quote card set its type at
+      // 30px — a sub-floor request the upload gate records. The card reads
+      // at the 34px floor and the wrap width accounts for the larger face.
+      setFont(ctx, 34, 600);
+      const qLines = wrapText(ctx, quote, qw - 60, 34, 600).slice(0, 3);
+      const qh = 64 + qLines.length * 36;
       registerRect('journey:quoteCard', qx, qy, qw, qh);
       card(ctx, qx, qy, qw, qh, { r: 26 });
       ctx.fillStyle = PALETTE.gold;
@@ -1391,7 +1424,7 @@ export function chartJourneyScene(g: SceneCtx): void {
       ctx.fill();
       ctx.fillStyle = PALETTE.ink;
       qLines.forEach((ln, i) => {
-        ctx.fillText(ln, qx + 56, qy + 58 + i * 34);
+        ctx.fillText(ln, qx + 56, qy + 58 + i * 36);
       });
       ctx.restore();
     }
@@ -1544,10 +1577,13 @@ export function chartJourneyScene(g: SceneCtx): void {
         // measured label; the row height covers the wider row).
         const bigWJ = ctx.measureText(st.big).width;
         const labelXJ = px + 36 + bigWJ + 14;
-        setFont(ctx, m.h <= 66 ? 34 : 28, 600);
+        // F8 / SYS-1 (visual-judgment report): the >66px slots shrank their
+        // labels to 28px — a sub-floor request. Everything reads at the
+        // 34px floor; the multi-line step below covers the wider face.
+        setFont(ctx, 34, 600);
         ctx.fillStyle = PALETTE.inkSoft;
         if (m.lines.length > 1) {
-          m.lines.forEach((ln: string, j: number) => ctx.fillText(ln, labelXJ, cyy + 38 + j * 34));
+          m.lines.forEach((ln: string, j: number) => ctx.fillText(ln, labelXJ, cyy + 38 + j * 36));
         } else {
           ctx.fillText(m.lines[0], labelXJ, cyy + 43);
         }
@@ -1745,22 +1781,28 @@ export function chartJourneyScene(g: SceneCtx): void {
       // A1/U-02: the desk is FURNITURE now — a full tabletop with a front
       // edge and two legs to the floor, drawn over the presenter's lower
       // body so he visibly stands BEHIND the desk presenting the chart.
-      const deskTop = floorY - 4; // round-3: below the x-label strip (floorY-12) — the band no longer washes the labels or the lowest pill
+      // UP-3 / F13 (visual-judgment report — FURNITURE NEVER SLICES TEXT):
+      // the tabletop's top edge sat at floorY-4, INSIDE the x-label strip
+      // (floorY-12) — the labels shipped half-sliced under the white slab
+      // on every comp-B journey beat (verified c7-debtk). The desk drops
+      // fully below the label band: tabletop floorY+24..+50, legs to +64,
+      // a bench the presenter stands behind — the axis text owns its lane.
+      const deskTop = floorY + 24;
       ctx.save();
       ctx.fillStyle = rgba(PALETTE.shadow, 0.16);
-      roundRect(ctx, chartX - 56, deskTop + 30, chartW + 112, 12, 6);
+      roundRect(ctx, chartX - 56, deskTop + 26, chartW + 112, 10, 5);
       ctx.fill();
       ctx.fillStyle = rgba(PALETTE.card, 0.92);
-      roundRect(ctx, chartX - 56, deskTop, chartW + 112, 30, 8);
+      roundRect(ctx, chartX - 56, deskTop, chartW + 112, 26, 8);
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = rgba(PALETTE.grid, 0.6);
-      roundRect(ctx, chartX - 56, deskTop, chartW + 112, 30, 8);
+      roundRect(ctx, chartX - 56, deskTop, chartW + 112, 26, 8);
       ctx.stroke();
       ctx.fillStyle = rgba(PALETTE.ink, 0.14);
-      roundRect(ctx, chartX + 30, deskTop + 30, 16, floorY - deskTop + 12, 4);
+      roundRect(ctx, chartX + 30, deskTop + 26, 16, 14, 4);
       ctx.fill();
-      roundRect(ctx, chartX + chartW - 60, deskTop + 30, 16, floorY - deskTop + 12, 4);
+      roundRect(ctx, chartX + chartW - 60, deskTop + 26, 16, 14, 4);
       ctx.fill();
       ctx.restore();
     }
@@ -1947,8 +1989,11 @@ export function pieChartScene(g: SceneCtx): void {
       const slW = ctx.measureText(slTag).width;
       // the tag never leaves the frame: left-side tags clamp their right
       // edge to the 30px safe bound
+      // F19 (visual-judgment report): the y floor 120 put small-slice tags
+      // beside the scene title's band (the 13% sliver's tag parked at the
+      // title's underline on c7-own). The floor is the title-safe 260.
       const slX = leftSide ? Math.max(tx2 - 10, 30 + slW) : tx2 + 10;
-      ctx.fillText(slTag, slX, Math.max(ty2 + 8, 120));
+      ctx.fillText(slTag, slX, Math.max(ty2 + 8, 260));
       ctx.restore();
     }
   }
@@ -2275,6 +2320,21 @@ export function magChipsScene(g: SceneCtx): void {
     setFont(ctx, 34, 700);
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(name, x + tw / 2, y + 52);
+    // F20 / UP-8 (visual-judgment report — TILES EARN THEIR AREA): the
+    // tiles shipped as a plain name row. Each tile now carries its real
+    // exchange ticker as a second row (the factual symbol only — the film
+    // never states per-company index weights, so none is invented), in the
+    // UI's inkFaint register: the row reads as a quote board, not a list.
+    const TICKERS: Record<string, string> = {
+      Nvidia: 'NVDA', Microsoft: 'MSFT', Apple: 'AAPL', Alphabet: 'GOOGL',
+      Amazon: 'AMZN', Meta: 'META', Tesla: 'TSLA',
+    };
+    const tk = TICKERS[String(name)] ?? '';
+    if (tk) {
+      setFont(ctx, 34, 600);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText(tk, x + tw / 2, y + 92);
+    }
     ctx.restore();
   });
   // stats below
@@ -2640,8 +2700,14 @@ export function trioConvergeScene(g: SceneCtx): void {
     // column re-frames left (0.09/0.28/0.22 -> 0.06/0.24/0.19) to pay for
     // the presenter's premium tier raise (1.4 -> 1.9) — the data keeps its
     // own column, the host owns his.
+    // F25 (visual-judgment report — THE TRIO STAGINGS REPEAT): c4-cb and
+    // c4-trio shipped the same three-card row 54 s apart, c7-anxiety again
+    // — one layout three times. Odd groups re-stage as a STAGGERED ARC
+    // (side cards high, middle low), even groups keep the flat row: two
+    // compositions from one scene, parity-keyed and scrub-safe.
+    const arcStagger = g.phaseIdx % 2 === 1 ? [0, 44, 0] : [0, 0, 0];
     const x = W * 0.06 + i * (W * 0.24);
-    const y = H * 0.26;
+    const y = H * 0.26 + arcStagger[i];
     const w = W * 0.19;
     const h = H * 0.3;
     ctx.save();
@@ -3425,27 +3491,37 @@ export function gasPumpScene(g: SceneCtx): void {
     // declaration).
     const arriveO = Stickman.poseAt(t, { gesture: 'climb', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes });
     const arriveW = Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes });
+    // F29 (visual-judgment report — THE STORY'S ACTORS WERE SPECKS): the
+    // households shipped at rig 0.95 (~100px people). They re-stage as
+    // DEPTH-SCALED walkers: the up-road owner (foreground lane) at 1.45,
+    // the detour worker (mid lane, corridor [pump 1098 | card 1230]) at
+    // the corridor's certified 1.15 ceiling. Stops re-derive from the
+    // corridor geometry: owner parks x 690 (body 595-785, clear of the
+    // card at 605 and the pump at 856; his road's designed adjacency to
+    // the leaning presenter stays declared), worker parks x 1150 (body
+    // 1096-1204, the same 2px graze class the staging certified). Near
+    // road reads bigger — the film's own staged-depth grammar.
     const walker = (
       from: number, to: number, walkAt: number, dur: number,
-      roadPts: Array<[number, number]>, opts: Parameters<typeof drawStickmanV2>[5], seedN: number, flip: boolean
+      roadPts: Array<[number, number]>, opts: Parameters<typeof drawStickmanV2>[5], seedN: number, flip: boolean, rigN: number
     ): void => {
       const ap = clamp01((t - walkAt) / 600); // the walker EXISTS from his sentence on
       if (ap <= 0) return;
       const arrive = opts.pose as import('./stickman').Pose;
-      const wr = walkIn(Math.max(0, t - walkAt), from, to, dur, arrive, 0.95, seedN); // V3b: 0.8 -> 0.95 — the two-roads figures clear the marker floor at the feed
+      const wr = walkIn(Math.max(0, t - walkAt), from, to, dur, arrive, rigN, seedN);
       const gx = wr.x;
       const gy = roadAt(roadPts, gx);
       const slope = (roadAt(roadPts, gx + 40) - roadAt(roadPts, gx - 40)) / 80;
       const drawOpts: Record<string, unknown> = { ...opts };
       drawOpts.pose = wr.walking ? wr.pose : (drawOpts.pose as object);
-      drawOpts.alpha = 0.94 + 0.06 * ap; // S7: the walkers stop reading as smudges
+      drawOpts.alpha = 1; // F29: the actors read at full ink
       drawOpts.walkPhase = wr.walking ? wr.phase : undefined;
       drawOpts.squash = wr.walking ? walkStrike(wr.phase) : 0;
       drawOpts.stretch = wr.walking ? walkPush(wr.phase) : 0;
       drawOpts.shadowRot = Math.atan(slope);
       drawOpts.parallax = false;
       drawOpts.flip = flip;
-      drawStickmanV2(ctx, gx, gy, 0.95, t, drawOpts as Parameters<typeof drawStickmanV2>[5], seedN); // S7: readable at feed
+      drawStickmanV2(ctx, gx, gy, rigN, t, drawOpts as Parameters<typeof drawStickmanV2>[5], seedN);
       // the designed occlusion declaration: these walkers share the stage
       // with the leaning presenter (the owner's road passes behind him);
       // their feet-band ids join the frame's contact set every frame.
@@ -3460,7 +3536,7 @@ export function gasPumpScene(g: SceneCtx): void {
     // The 'prof' variant (ink torso, rolled sleeves, no vest) makes him a
     // DIFFERENT person from the gold-vest host; the lower-income walker
     // keeps his worker cap. Three silhouettes on one stage, no clones.
-    walker(700, 602, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'market', hostBody: false }, 41, false); // U4: the rising (higher-income) road carries The Market
+    walker(810, 660, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'market', hostBody: false }, 41, false, 1.45); // U4: the rising (higher-income) road carries The Market — stop 660 clears the leaning host's head zone (panel regression note)
     // F-09 (visual audit report): the '-7%' shock plate — AUDIT-F13: the old
     // anchor (880, 588) sat ON the detour road's dash run (the dashes plated
     // straight through the plate) and the redundant S16a hose arc hung its
@@ -3490,10 +3566,31 @@ export function gasPumpScene(g: SceneCtx): void {
         setFont(ctx, LABEL_FLOOR, 600);
         ctx.fillStyle = PALETTE.inkSoft;
         ctx.fillText('driving', 1230 + ctx.measureText('-7%').width + 14, 598);
+        // F30 (visual-judgment report — THE PLATE FLOATS UNOWNED): the card
+        // hovered ~100px above the detour road with no owner. A short leader
+        // drops from the plate's base to the road point it names — a dot ON
+        // the dash run + a 2.5px hairline — so the callout is anchored to
+        // the data it labels.
+        const roadY30 = roadAt(dnPts, 1298);
+        ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(1298, 624);
+        ctx.lineTo(1298, roadY30 - 8);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.down;
+        ctx.beginPath();
+        ctx.arc(1298, roadY30, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(1298, roadY30, 6, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
       }
     }
-    walker(1040, 1140, 4400, 1300, dnPts, { pose: arriveW, look: 0.4, scarf: false, variant: 'main', hostBody: false }, 42, true); // U4: the falling (lower-income) road carries Main Street
+    walker(1185, 1150, 4400, 1300, dnPts, { pose: arriveW, look: 0.4, scarf: false, variant: 'main', hostBody: false }, 42, true, 1.15); // U4: the falling (lower-income) road carries Main Street
   }
 
   // four coins used to float around the pump head — the panels read them
@@ -3869,7 +3966,14 @@ export function recessionGaugeScene(g: SceneCtx): void {
     const stG = g.sentenceT ?? 1e9;
     // A2/U-03: the pop fires at every SENTENCE START (the ≥8.3s window
     // almost never fired on the 4-6s sentences — the dial held one frame).
-    if (g.speaking && stG < 950) {
+    // F32 (visual-judgment report — UI NOISE): "every sentence start" put
+    // the same gold plate on screen ~15 times in the run — chrome, not an
+    // event. The pop now fires ONLY when the instrument actually
+    // re-measures — a rung change (gTo ≠ gFrom, the needle's real move) —
+    // and at the run's first sentence, so the tag marks readings, not
+    // speech.
+    const firstSentenceOfRun = gIdx === 0 || gTo !== gFrom;
+    if (g.speaking && stG < 950 && firstSentenceOfRun) {
       const gp = clamp01(stG / 180) * (1 - clamp01((stG - 650) / 300));
       if (gp > 0) {
         ctx.save();
@@ -3894,6 +3998,53 @@ export function recessionGaugeScene(g: SceneCtx): void {
         ctx.fillText(lbl, gx0 + 22, gy0 + 29);
         ctx.restore();
       }
+    }
+  }
+  // F31 (visual-judgment report — THE GAUGE'S SECOND READ): five beats /
+  // ~71 s on one instrument was the film's longest single-staging hold.
+  // The rung LADDER gives the hold its second read: the film's own rung
+  // list (GAUGE_RUN — the script's beat values, deduped) draws as three
+  // horizontal bars under the attribution plates, the CURRENT rung in
+  // gold, past rungs in sage, future in the track register. Arrives at
+  // the group's 40% seam (a real content event mid-hold), pure function
+  // of t. Labels ride the dial's own WSJ/Zandi rule — no new claims.
+  {
+    const rungs: number[] = [];
+    for (const rb of GAUGE_RUN) {
+      const v = (rb.scene.gaugeTo as number) || 0;
+      if (rungs[rungs.length - 1] !== v) rungs.push(v);
+    }
+    const ladP = clamp01((t - g.d * 0.4) / 700);
+    if (ladP > 0 && rungs.length > 1) {
+      ctx.save();
+      ctx.globalAlpha = ladP;
+      setFont(ctx, 34, 600);
+      const curIdx = rungs.findIndex((v) => Math.abs(v - gTo) < 0.6);
+      rungs.forEach((v, ri) => {
+        const by = 470 + ri * 74;
+        const bw = 90 + (v / 50) * 240;
+        const isCur = ri === curIdx;
+        const isPast = ri < curIdx;
+        ctx.fillStyle = isCur ? rgba(PALETTE.gold, 0.9)
+          : isPast ? rgba(PALETTE.sage, 0.85)
+          : rgba(PALETTE.track, 0.6);
+        roundRect(ctx, 150, by, bw * easeOutCubic(clamp01(ladP * 1.6 - ri * 0.25)), 40, 20);
+        ctx.fill();
+        if (isCur) {
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.8);
+          roundRect(ctx, 150, by, bw * easeOutCubic(clamp01(ladP * 1.6 - ri * 0.25)), 40, 20);
+          ctx.stroke();
+        }
+        ctx.fillStyle = isCur ? PALETTE.goldDeep : PALETTE.inkSoft;
+        ctx.textAlign = 'left';
+        ctx.fillText(`${v}%`, 150 + 14, by + 29);
+        ctx.fillStyle = PALETTE.inkSoft;
+        setFont(ctx, 34, 400);
+        ctx.fillText(v <= STATS.wsjOdds.avgPct ? 'WSJ average' : 'Zandi\u2019s model', 150 + 70 + 240, by + 29);
+        setFont(ctx, 34, 600);
+      });
+      ctx.restore();
     }
   }
   // PHASE 3 COMPOSITION (Fix 1 — DATA-BEAT HERO FLOOR): the dial system —
@@ -4286,9 +4437,14 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // opaque: depth reads by size and detail density (true perspective),
     // never by transparency. The machine is solid; the host's feet sit
     // on a plane the rack occludes.
-    const rackBody = LAB_PLATE;
+    // UP-4 / F33 (visual-judgment report — THE RACKS COMMIT): the slate
+    // LAB_PLATE at full alpha still reads as frosted glass over the cream
+    // room (verified in the before-render — pale slabs, LEDs on glass).
+    // The bodies commit to a DEEP slate (#3E574D), the ink edge darkens to
+    // 0.85, and the LED halos brighten — solid lit hardware, not panels.
+    const rackBody = '#3E574D';
     const gTop = rgba(rackBody, 1);
-    const gBot = rgba(rackBody, 1);
+    const gBot = rgba(mixHex(rackBody, '#0E1B17', 0.35), 1);
       const g = ctx.createLinearGradient(0, baseY - rh, 0, baseY);
       g.addColorStop(0, gTop);
       g.addColorStop(1, gBot);
@@ -4296,7 +4452,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
       roundRect(ctx, x - rw / 2, baseY - rh, rw, rh, 5);
       ctx.fill();
       // the crisp ink edge — drawn object, not atmosphere
-      ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+      ctx.strokeStyle = rgba(PALETTE.ink, 0.85);
       ctx.lineWidth = 2;
       roundRect(ctx, x - rw / 2, baseY - rh, rw, rh, 5);
       ctx.stroke();
@@ -4350,14 +4506,15 @@ export function aiDatacenterScene(g: SceneCtx): void {
           ctx.fillStyle = (u + L) % 3 === 0 ? PALETTE.gold : PALETTE.upVivid;
           const lxU = x - rw / 2 + 9 + L * ((rw - 18) / Math.max(1, nL - 1 || 1));
           const rU = 2.0 + 2.8 * depth;
-          // A7/U-09: a halo under each LED — the lamps read as LIT hardware
-          ctx.globalAlpha = 0.30;
+          // A7/U-09 + UP-4: the halo brightens with the committed body —
+          // the lamps must out-glow the darker slate to stay "lit hardware"
+          ctx.globalAlpha = 0.5;
           ctx.beginPath();
-          ctx.arc(lxU, uy + uH * 0.5, rU * 2.6, 0, Math.PI * 2);
+          ctx.arc(lxU, uy + uH * 0.5, rU * 3.0, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
           ctx.beginPath();
-          ctx.arc(lxU, uy + uH * 0.5, rU, 0, Math.PI * 2);
+          ctx.arc(lxU, uy + uH * 0.5, rU * 1.25, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -4469,11 +4626,13 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // FULL opacity (the corridor racks' own register) with the gold rim
     // kept — the hero machine is solid, and the host's feet sit on a plane
     // it occludes.
-    ctx.fillStyle = rgba(LAB_PLATE, 1);
+    // UP-4 / F33: the hero joins the corridor's committed deep slate — one
+    // material for the whole room (the corridor body moved to #3E574D).
+    ctx.fillStyle = rgba('#3E574D', 1);
     roundRect(ctx, hx - hw / 2, hBase - hh, hw, hh, 10);
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.85);
     roundRect(ctx, hx - hw / 2, hBase - hh, hw, hh, 10);
     ctx.stroke();
     // the gold rim — the hero rack's light-side edges
@@ -4799,7 +4958,12 @@ export function aiDatacenterScene(g: SceneCtx): void {
         // PHASE-4 (report §11 Phase 4): the walk-in alpha rides the SCENE
         // clock at the committed 0.85 floor / 180ms ramp — the presenter
         // walks in already arrived; a re-split group never replays the fade.
-        alpha: 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180), look: -0.7, scarf: true, talk, hostBody: true, satchel: resolveProp(g.beat.scene.type, 'satchel', true),
+        // F35 (visual-judgment report — THE SATCHEL READS AS A CHEST BOX):
+        // at the 1.7 rack rig the white satchel plate hung on the torso's
+        // front face — a white box glued to the chest. The datacenter host
+        // presents with free hands (the machine is the prop he touches);
+        // the satchel stays a hostScene/editorial accessory only.
+        alpha: 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180), look: -0.7, scarf: true, talk, hostBody: true, satchel: false,
         // (registration follows the draw call below — PHASE 1 SCALE LAW)
         // PANEL-12 / P3.2: the walk host's ground-shadow ellipse skews by
         // the floor's own (W/2 − x) × 0.06 term — he stands IN the room's
@@ -4911,13 +5075,34 @@ export function statCardsScene(g: SceneCtx): void {
     // ledger rule + floating numeral read as an unfinished frame. The desk
     // entry gains the fundSplit instrument's finish: a framed ledger panel
     // (white wash + ink hairline) with the rule above the numeral.
-    ctx.fillStyle = rgba(PALETTE.white, 0.5);
+    // F37 (visual-judgment report): the white wash + hairline alone still
+    // read as an unfinished card. The panel commits to the LEDGER language:
+    // three ruled hairlines under the numeral (an accounts page), corner
+    // tabs at the frame's top edge, and the rule drawn as a double entry
+    // line — the material reads as a ledger sheet, not a blank plate.
+    ctx.fillStyle = rgba(PALETTE.white, 0.62);
     roundRect(ctx, hx0, hy0, hw, hh, 26);
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = rgba(PALETTE.ink, 0.30);
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.42);
     roundRect(ctx, hx0, hy0, hw, hh, 26);
     ctx.stroke();
+    // corner tabs — the ledger's punched corners
+    ctx.fillStyle = rgba(PALETTE.gold, 0.55);
+    for (const tabX of [hx0 + 26, hx0 + hw - 42]) {
+      roundRect(ctx, tabX, hy0 + 18, 16, 7, 3.5);
+      ctx.fill();
+    }
+    // ruled entry lines below the label zone
+    ctx.strokeStyle = rgba(PALETTE.grid, 0.8);
+    ctx.lineWidth = 1.5;
+    for (let rl = 0; rl < 3; rl++) {
+      const ry = hy0 + hh - 64 - rl * 30;
+      ctx.beginPath();
+      ctx.moveTo(hx0 + 72, ry);
+      ctx.lineTo(hx0 + hw - 72, ry);
+      ctx.stroke();
+    }
     deskRule(ctx, hx0 + 72, hy0 + 52, hw - 144, easeOutCubic(heroP0), 1);
   }
   const heroP = heroP0;
@@ -4951,7 +5136,13 @@ export function statCardsScene(g: SceneCtx): void {
     // the tag — a tone chip at the card's top right, RIGHT-ALIGNED so it
     // can never reach the side host's envelope (the guard caught the
     // left-anchored version plating the host at 452s)
-    if (hero.tag) {
+    // F36 (visual-judgment report — NO TITLE/TAG ECHO): c4-gallup printed
+    // the scene title AND the tag as the same sentence in two fonts. When
+    // the tag echoes the title (normalized), the tag retires — the title
+    // already owns the words.
+    const norm = (v: unknown): string => String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const tagEchoesTitle = hero.tag && norm(hero.tag) === norm(g.s.title);
+    if (hero.tag && !tagEchoesTitle) {
       const tagY = hy0 + 62;
       const tagW = chipWidth(ctx, String(hero.tag), { size: 36, padX: 22, iconDot: true });
       chip(ctx, String(hero.tag), hx0 + hw - 40 - tagW, tagY, { size: 36, weight: 700, fg: tone.main, bg: PALETTE.white, border: rgba(tone.main, 0.45), iconDot: tone.main });
@@ -5174,8 +5365,13 @@ export function ownerWorkerScene(g: SceneCtx): void {
     ctx.lineTo(terFork.x, terFork.y);
     ctx.lineTo(1150, branchBFlat);
     ctx.lineTo(1690, branchBFlat);
-    ctx.lineTo(1690, hy + 70);
-    ctx.lineTo(terFoot.x, hy + 70);
+    // F38 (visual-judgment report — THE CAPTIONS GRAZE THE MASS): the land
+    // mass ran to hy+70 while the caption baselines sit at hy+56 — line 1
+    // printed across the terrain's bottom edge. The mass trims to hy+46:
+    // 38px of clear air above the first caption row, the fill still reads
+    // as solid ground under both figures.
+    ctx.lineTo(1690, hy + 46);
+    ctx.lineTo(terFoot.x, hy + 46);
     ctx.closePath();
     ctx.fill();
     // the fork — the land's edges (one material): ramp → sag → flat, plus
@@ -5966,6 +6162,21 @@ export function fundSplitScene(g: SceneCtx): void {
       ctx.fillStyle = PALETTE.goldDeep;
       ctx.textAlign = 'left';
       ctx.fillText(cb, chxC - tw / 2, chy + 36);
+      // F40 (visual-judgment report — THE CHIP ANCHORS TO THE INSTRUMENT):
+      // the top-band chip floated detached from the 7-vs-493 divergence it
+      // callbacks to. A short leader drops from the plate's base to the
+      // instrument's top edge (the slab top at ~302) with a gold dot — the
+      // callout rides the data it names (the film's own on-instrument law).
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.75);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(chxC, chy + 54);
+      ctx.lineTo(chxC, 290);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.gold;
+      ctx.beginPath();
+      ctx.arc(chxC, 296, 6, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -6124,6 +6335,62 @@ export function oddsSpreadScene(g: SceneCtx): void {
         ctx.stroke();
       }
       ctx.restore();
+
+      // F41 (visual-judgment report — THE SPREAD-VS-CONSENSUS INSET): the
+      // 51 s hold's third read. At the 70% seam a compact card arrives
+      // under the title: the RANGE bar (gold, the rope's own span) against
+      // the CONSENSUS tick (the marker carrying 'average') and the MODEL
+      // HIGH tick (the last marker) — the track above, summarized. Every
+      // number derives from the shipped markers; nothing new is claimed.
+      const insetP = clamp01((g.beatP - 0.70) / 0.02);
+      if (insetP > 0 && markers.length >= 5) {
+        const lowV = markers[0].at as number;
+        const highV = markers[markers.length - 1].at as number;
+        const avgM = markers.find((m) => String(m.label ?? '').toLowerCase().includes('average'));
+        const avgV = (avgM?.at as number) ?? (lowV + highV) / 2;
+        const ix = 180;
+        const iy = 296;
+        const iw = 470;
+        const ih = 168;
+        ctx.save();
+        ctx.globalAlpha = easeOutCubic(insetP);
+        ctx.translate(0, (1 - easeOutCubic(insetP)) * 22);
+        registerRect('odds:inset', ix, iy, iw, ih);
+        card(ctx, ix, iy, iw, ih, { r: 22 });
+        setFont(ctx, 34, 700);
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = 'left';
+        ctx.fillText('range vs consensus', ix + 28, iy + 44);
+        const bx = ix + 28;
+        const bw = iw - 56;
+        const span = Math.max(1, highV - lowV);
+        // the range bar — gold, the rope's span in miniature
+        ctx.fillStyle = rgba(PALETTE.gold, 0.85);
+        roundRect(ctx, bx, iy + 62, bw, 16, 8);
+        ctx.fill();
+        // the consensus tick
+        const avgX = bx + ((avgV - lowV) / span) * bw;
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(avgX, iy + 54);
+        ctx.lineTo(avgX, iy + 92);
+        ctx.stroke();
+        setFont(ctx, 34, 600);
+        ctx.fillStyle = PALETTE.inkSoft;
+        ctx.fillText(`survey average · ${avgV}%`, bx, iy + 122);
+        // the model-high tick + label
+        const hiX = bx + bw;
+        ctx.strokeStyle = PALETTE.down;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(hiX, iy + 54);
+        ctx.lineTo(hiX, iy + 92);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.down;
+        ctx.fillText(`${highV}% model high`, ix + iw - 28 - ctx.measureText(`${highV}% model high`).width, iy + 154);
+        ctx.restore();
+      }
     }
   }
   // ── 100-JUDGE PANEL / PHASE 2 item 4 — TERRAIN STAGING (report §6 Phase 2:

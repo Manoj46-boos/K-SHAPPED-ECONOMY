@@ -1229,6 +1229,20 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
             ctx.beginPath();
             ctx.arc(pxYield, pyYield, 6, 0, Math.PI * 2);
             ctx.stroke();
+            // F16 (visual-judgment report — THE YIELD LEAVES A NUMBER): the
+            // yield law removed the pill and shipped a bare dot where the
+            // narration cites a value — information that went nowhere
+            // visible. The anchor keeps a microtag: the label's leading
+            // token ('−45', '+18%') in the series tone, 34px, no plate —
+            // small enough that the collision the pill yielded to cannot
+            // recur, visible enough that the dot speaks its number.
+            setFont(ctx, 34, 600);
+            const tag = a.label.split(/\s+/)[0] ?? '';
+            const tagW = ctx.measureText(tag).width;
+            ctx.textAlign = 'right';
+            ctx.fillStyle = TONE(a.tone).main;
+            ctx.fillText(tag, pxYield - 16, pyYield + 12);
+            registerText('anno:yieldtag', pxYield - 16 - tagW, pyYield - 10, tagW + 8, 40);
             ctx.restore();
             chartDebug.pills.push({ label: a.label, rect: [0, 0, 0, 0], alpha: 0, strokeOverlapPx: 0 });
             prevLy = lyC;
@@ -1255,6 +1269,28 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
         const others = annOccupied.slice(0, Math.max(0, annOccupied.length - 1));
         const hit = others.some((o) => rSelf.x < o.x + o.w && o.x < rSelf.x + rSelf.w && rSelf.y < o.y + o.h && o.y < rSelf.y + rSelf.h);
         if (hit) {
+          // F16: the last-guard yield keeps the anchor's number too (see the
+          // placement-resolver yield above — same microtag grammar).
+          const pyY2 = y + h - ((av - yMin) / (yMax - yMin)) * h;
+          const pxY2 = x + xf * w;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = TONE(a.tone).main;
+          ctx.beginPath();
+          ctx.arc(pxY2, pyY2, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(pxY2, pyY2, 6, 0, Math.PI * 2);
+          ctx.stroke();
+          setFont(ctx, 34, 600);
+          const tag2 = a.label.split(/\s+/)[0] ?? '';
+          const tagW2 = ctx.measureText(tag2).width;
+          ctx.textAlign = 'right';
+          ctx.fillText(tag2, pxY2 - 16, pyY2 + 12);
+          registerText('anno:yieldtag2', pxY2 - 16 - tagW2, pyY2 - 10, tagW2 + 8, 40);
+          ctx.restore();
           chartDebug.pills.push({ label: a.label + ' (yielded)', rect: [0, 0, 0, 0], alpha: 0, strokeOverlapPx: 0 });
           prevLy = lyC;
           return;

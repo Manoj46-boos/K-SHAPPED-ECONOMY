@@ -124,6 +124,18 @@ export function bigTextScene(g: SceneCtx): void {
       // The non-gold dots drop to 0.72 alpha at r6: the field keeps its
       // counted-mass read (500 dots) but recedes behind the statement.
       ctx.fillStyle = isGold ? PALETTE.gold : rgba(PALETTE.inkSoft, 0.72);
+      // F22 (visual-judgment report — TEXTURE, NOT UNITS): the bare dots at
+      // r6/0.72 read as a gray texture behind the serif at feed scale. Each
+      // non-gold dot gains the band's cream separation ring (the
+      // splitNumbers grammar): the field reads as COUNTED dots on any
+      // screen, the units the statement names.
+      if (!isGold) {
+        ctx.strokeStyle = rgba(PALETTE.card, 0.9);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7.6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.beginPath();
       ctx.arc(cx, cy, isGold ? 11.5 : 6, 0, Math.PI * 2);
       ctx.fill();
@@ -210,7 +222,12 @@ export function bigTextScene(g: SceneCtx): void {
       // dialect of the same light).
       ctx.fillStyle = rgba(PALETTE.shadow, 0.18);
       ctx.fillText(ln, dx - 4, 0);
-      ctx.fillStyle = PALETTE.inkDeep; // A6.3: the punchline reads in display ink — goldDeep sat on the gold dot field
+      // F21 (visual-judgment report — THE COUPLET LOST ITS TWO-TONE): the
+      // A6.3 patch moved line 2 to inkDeep "because goldDeep sat on the gold
+      // dot field" — but line 2's baseline (0.49H) clears the dot field
+      // (0.62H+), and the ink/ink result made the editorial couplet
+      // size-only. Line 2 returns to goldDeep (4.64:1, AA-safe at 62px).
+      ctx.fillStyle = i === 0 ? PALETTE.inkDeep : PALETTE.goldDeep;
       ctx.fillText(ln, dx, 0);
       ctx.restore();
     });
@@ -424,7 +441,12 @@ export function stampCardScene(g: SceneCtx): void {
   // HERO.ringScale from the stamp's centre, the same slam grammar the
   // bigText block carries.
   impactRing(ctx, cx, cy, t, 500, 240, HERO.ringScale);
-  // checkmark + sub
+  // checkmark + sub — F18 (visual-judgment report — THE EMPTY RIGHT FIELD):
+  // the stamp owned the centre, the host the left, and the right 35% of the
+  // frame shipped bare. The verdict column (check + sub + data chip) moves
+  // into that field as a LEFT-ALIGNED stack anchored to the stamp frame's
+  // right edge: three reads in a column, no dead zone.
+  const colX = cx + tw / 2 + 110;
   const cp = clamp01((t - 700) / 700);
   if (cp > 0) {
     ctx.save();
@@ -432,11 +454,8 @@ export function stampCardScene(g: SceneCtx): void {
     ctx.strokeStyle = PALETTE.up;
     ctx.lineWidth = 14;
     ctx.lineCap = 'round';
-    // v8.1 recheck: the check sat at cx+250 — inside the word's extent,
-    // its 14px strokes striking the letterforms. It now clears the stamp
-    // frame entirely (frame edge is cx + tw/2 + 60).
-    const cxx = cx + tw / 2 + 130;
-    const cyy = cy + 40;
+    const cxx = colX;
+    const cyy = cy - 58;
     ctx.beginPath();
     ctx.moveTo(cxx - 26, cyy);
     ctx.lineTo(cxx - 6, cyy + 20 * easeOutCubic(cp));
@@ -447,15 +466,12 @@ export function stampCardScene(g: SceneCtx): void {
       ctx.lineTo(cxx + 30, cyy - 26 * clamp01((cp - 0.4) / 0.6));
       ctx.stroke();
     }
-    ctx.textAlign = 'center';
-    // PHASE-0 (Fix 2): the sub moves from cy+160 (0.49H — left the band
-    // below it dead) to cy+180 with its own fade-in clock — it fills the
-    // pre-host gap; the checkmark keeps its position (outside the word).
+    // PHASE-0 (Fix 2): the verdict sub-line fills the column under the
+    // check; the V3 ink commitment keeps it readable on the toned plate.
+    ctx.textAlign = 'left';
     setFont(ctx, 40, 600);
-    // V3 PATCH (verified): the verdict sub-line drew inkSoft and washed to a
-    // ghost on the toned plate — the frame's second read now draws in ink.
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(s.sub as string, cx, cy + 180);
+    ctx.fillText(s.sub as string, colX + 56, cy - 40);
     ctx.restore();
     // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
     // data chip — the neighboring journey chart's landing value, plated in
@@ -473,8 +489,13 @@ export function stampCardScene(g: SceneCtx): void {
         setFont(ctx, 34, 600);
         const lw2 = ctx.measureText(chip.label).width;
         const cw = bw + lw2 + 96;
-        const chx = cx - cw / 2;
-        const chy = cy + 236;
+        // F18: the chip joins the right verdict column (left-aligned under
+        // the sub) instead of floating centered under the stamp — clamped
+        // so the plate's right edge keeps a 44px frame margin at every
+        // camera state (the panel caught the unclamped column slicing at
+        // the frame edge).
+        const chx = Math.min(colX + 20, W - cw - 44);
+        const chy = cy + 4;
         ctx.fillStyle = PALETTE.white;
         roundRect(ctx, chx, chy, cw, 74, 37);
         ctx.fill();
@@ -654,10 +675,14 @@ export function quoteCardScene(g: SceneCtx): void {
     const gp = clamp01((t - 200) / 700);
     if (gp > 0) {
       ctx.save();
-      ctx.globalAlpha = gp * (soft ? 0.22 : 0.3);
+      // F23 (visual-judgment report — THE GHOST MARK IS HEAVY): 0.3 alpha at
+      // 360px read as a watermark blob behind the pull-quote at feed scale.
+      // The whisper register: 0.13 (solid) / 0.10 (soft) and 300px — the
+      // glyph anchors the composition without competing with the serif.
+      ctx.globalAlpha = gp * (soft ? 0.10 : 0.13);
       const breath = 1 + Math.sin(t / 2400) * 0.025;
       ctx.translate(ruleX - 74 + 70, 560 - 130);
-      ctx.scale(breath, breath);
+      ctx.scale(breath * 0.84, breath * 0.84);
       setFont(ctx, 360, 700, FONT_DISPLAY);
       ctx.textAlign = 'left';
       ctx.fillStyle = accent;
@@ -771,26 +796,12 @@ export function quoteCardScene(g: SceneCtx): void {
   // and commits (kS 0.30H → 0.36H, ky 0.52H → 0.58H, alpha 0.20 → 0.26) —
   // the deepened sheet plus the mark plus the re-staged host give every
   // quadrant committed ink (the ledger's "lower half empty" is dead).
+  // F24 (visual-judgment report — SIX SYSTEMS ON ONE FRAME): the quote
+  // frame stacked sheet + eyebrow + ghost mark + serif + foot rule + icon
+  // ring + K outline + host. The K outline RETIRES — typography owns the
+  // statement frame; the host and the ghost mark carry the right zone.
   {
-    const kp2 = clamp01((t - 500) / 700);
-    if (kp2 > 0) {
-      ctx.save();
-      ctx.globalAlpha = kp2 * 0.26;
-      ctx.strokeStyle = PALETTE.gold;
-      ctx.lineWidth = 18;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      const kS = H * 0.36;
-      const kx = W * 0.795, ky = H * 0.58;
-      ctx.beginPath();
-      ctx.moveTo(kx - kS * 0.40, ky - kS);
-      ctx.lineTo(kx - kS * 0.40, ky + kS);
-      ctx.moveTo(kx + kS * 0.30, ky - kS);
-      ctx.lineTo(kx - kS * 0.16, ky - kS * 0.04);
-      ctx.lineTo(kx + kS * 0.38, ky + kS);
-      ctx.stroke();
-      ctx.restore();
-    }
+    void 0; // retired (F24)
   }
   // host reacting
   const hp = clamp01((t - 800) / 600);
@@ -1173,9 +1184,17 @@ export function takeawaysScene(g: SceneCtx): void {
         // U-10 follow-up (pre-existing guard seal): the exit camera pushed even the
         // clamped card 41px past the right edge (the 'takeaway-accent' criticals at
         // 1075s). The camera-safe bound tightens to a 1735 design right edge.
-        const aw = 264, ah = 150;
+        // F42 (visual-judgment report — THE RAIL AT THE WRONG SIZE): the
+        // 264×150 vignette was a stamp beside a 960px card. The rail grows
+        // to 264×210 (+40% area) and its vertical band ALTERNATES per
+        // takeaway (0.30H / 0.40H / 0.35H) — the three beats stage their
+        // rail differently. The width stays: a 380px rail cannot sit right
+        // of the 0.5W main card inside the certified camera-safe right edge
+        // (1735) — the height + position variance is the fit that clears.
+        const aw = 264, ah = 210;
+        const ay = [H * 0.30, H * 0.40, H * 0.35][(focus - 1) % 3];
         // R4/U1c: floored at 1528 — the card's right edge (1498) + 30px air.
-        const ax = Math.max(1528, Math.min(W * 0.805, 1735 - (aw + 32 + 16))), ay = H * 0.36; // REPORT-U9: rail shifted right of the card column's right edge
+        const ax = Math.max(1528, Math.min(W * 0.805, 1735 - (aw + 32 + 16))); // REPORT-U9: rail shifted right of the card column's right edge
         const popA = easeOutBack(clamp01((t - 900) / 700));
         card(ctx, ax - 16, ay - 44, aw + 32, ah + 62, { r: 20 });
         ctx.save();
@@ -1423,7 +1442,13 @@ export function commentPromptScene(g: SceneCtx): void {
     if (allPlaced) { placedComments.length = 0; placedComments.push(...attempt); }
     return allPlaced;
   };
-  if (!packAt(34, 28, 30, 26)) packAt(28, 14, 24, 20);
+  // F8 / SYS-1 (visual-judgment report): the fallback pass re-packed at a
+  // 28px "garnish floor" — the sub-floor request class the upload gate
+  // seals on (10 hits on the c10-comments frame). Every pass now reads at
+  // the 34px floor; the fallback tightens GAPS and padding instead of the
+  // glyph size (the same lever, no sub-floor text).
+  if (!packAt(34, 28, 30, 26)) packAt(34, 14, 24, 20);
+  if (!placedComments.length) packAt(34, 10, 20, 16);
   placedComments.forEach((pl) => {
     const i = pl.i;
     const c = comments[i];

@@ -292,3 +292,31 @@ export const K3D = {
    *  projection). Replaces `vp` — per-stroke VP convergence is dead. */
   axisDeg: 30,
 };
+
+/** UP-7 (visual-judgment report — THE CHARACTER SHEET): five audit rounds
+ *  argued the rig's proportions back and forth (presenting scale
+ *  2.05→3.3→2.4→2.65, brow travel 14→40→14→26, three vest redesigns).
+ *  ONE constant now holds the committed character design; the render
+ *  harness asserts it, and every drawer reads it instead of re-deciding.
+ *  Benchmarks: Alan Becker's silhouette-first character canon (one owned
+ *  body-mass color, one head ratio) + the report's kMinShare brand-mass
+ *  law. */
+export const CHARACTER_SHEET = {
+  /** Palm/hand fill at hero rigs — cream, one tone off the page white
+   *  (kills the white-blob palm read; SYS-4). */
+  handFill: '#F6F1E3',
+  /** Head caricature ratio (head height / body height). */
+  headRatio: 0.72,
+  /** Eye radius at host scale; brow travel in px. */
+  eyeR: 8.4,
+  browTravel: 26,
+  /** Staging scales: the hero presenter, side/editorial hosts, cast. */
+  presentingScale: 2.65,
+  sideScale: 1.7,
+  castScale: 0.95,
+  /** The brand K is never smaller than 62% of the host's on-screen height
+   *  in its own scenes (the host-dwarfs-the-letter flaw). */
+  kMinShare: 0.62,
+  /** Close-up crown air floor at the worst-case camera, px. */
+  crownAirFloor: 60,
+} as const;
