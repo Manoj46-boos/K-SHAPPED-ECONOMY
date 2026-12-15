@@ -12,6 +12,12 @@
  * Moody's Analytics (Mark Zandi), FactSet. Values the voice-over rounds
  * ("about 18%") stay compatible with these exact figures.
  */
+
+
+// VFXW2-F56: the film's data-snapshot date — ONE string, derived
+// everywhere (beat title, disclaimer card, description tail) so a data
+// refresh is a one-line change, and the film DATES its own data on screen.
+export const DATA_AS_OF = 'mid-July 2026';
 export const STATS = {
   spYtd: { value: '+18.4%', label: 'S&P 500 · 12 mo', source: 'Investing.com' },
   nasdaqYtd: { value: '+22%', label: 'Nasdaq · 12 mo', source: 'Investing.com' },

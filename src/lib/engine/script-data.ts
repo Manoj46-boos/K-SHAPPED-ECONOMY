@@ -5,7 +5,7 @@
  */
 
 // R3 (F40/U4): every on-screen number renders from ONE source of truth.
-import { STATS } from './stats';
+import { DATA_AS_OF, STATS } from './stats'; // VFXW2-F56: the snapshot date derives from stats.ts
 
 export interface BeatSpec {
   /** Voiceover text (verbatim from the v5 script) */
@@ -300,7 +300,7 @@ export const SCRIPT: ChapterSpec[] = [
           'But here\u2019s the twist almost nobody\u2019s covering: 2026 actually broke that pattern, at least for a while. The Russell 2000 — small-cap stocks — is having its best year since 2003, up roughly 20% year-to-date as of mid-July. That\u2019s ahead of the S&P 500\u2019s 11% YTD, and it\u2019s crushed the Magnificent Seven\u2019s roughly 4% YTD gain over the same stretch. For the first time in a few years, “the market” hasn\u2019t simply meant “seven tech stocks.” Keep that in mind — it matters a lot later in this video.',
         pauseAfter: 800,
         scene: P('barsCompare', 'c3-russell', {
-          title: '2026 year-to-date · as of mid-July',
+          title: `2026 year-to-date · as of ${DATA_AS_OF}`, // VFXW2-F56: derived from the one constant
           source: '24/7 Wall St.',
           bars: [
             { label: 'Russell 2000 · small caps', value: 20, tag: 'best year since 2003', tone: 'gold' },
@@ -336,6 +336,7 @@ export const SCRIPT: ChapterSpec[] = [
           'Gallup has tracked Americans\u2019 economic mood since 1996. This May, its Economic Confidence Index cratered to negative 45 — tying its worst reading since October 2022. Only 16% of Americans — roughly one in six — rated the economy “excellent” or “good.” Roughly half called it “poor.”',
         pauseAfter: 600,
         scene: P('chartJourney', 'c4-gallup', {
+          pinComp: 0, // VFXW2-F34: designed comp rotation across the consecutive journey run
           title: 'Gallup Economic Confidence Index',
           source: 'Gallup',
           yFormat: 'eci',
@@ -361,6 +362,7 @@ export const SCRIPT: ChapterSpec[] = [
           'Here\u2019s the part a lot of coverage missed, because it happened after most of that coverage was published: that number has since climbed back to around negative 33 to negative 35 in June and July. So if you\u2019re the kind of person who double-checks a video essay\u2019s numbers — good, you should be — no, confidence hasn\u2019t stayed frozen at a 2022 low. It clawed back real ground.',
         pauseAfter: 550,
         scene: P('chartJourney', 'c4-gallup', {
+          pinComp: 1, // VFXW2-F34: comp 1 — the desk-drop staging, walker parks left
           title: 'Gallup Economic Confidence Index',
           source: 'Gallup',
           yFormat: 'eci',
@@ -415,6 +417,7 @@ export const SCRIPT: ChapterSpec[] = [
           'Same story from the University of Michigan. Its Consumer Sentiment Index cratered to an all-time low in May, hit by that same energy-price spike. It\u2019s climbed for two straight months since, up to a five-month high in July — but it\u2019s still down roughly 12% from a year earlier, and the survey\u2019s own director put it bluntly: “consumers are hardly ebullient about the economy.”',
         pauseAfter: 600,
         scene: P('chartJourney', 'c4-umich', {
+          pinComp: 2, // VFXW2-F34: comp 2 — raised plot, third rung of the rotation
           title: 'University of Michigan · Consumer Sentiment',
           source: 'University of Michigan',
           yFormat: 'index',
@@ -723,6 +726,7 @@ export const SCRIPT: ChapterSpec[] = [
           'And even inside that debt pile, there\u2019s a K-shape of its own: borrowers with strong credit — prime and super-prime — are largely fine. The delinquencies are concentrated in, and rising fastest among, the borrowers who had the least room to begin with: near-prime and subprime.',
         pauseAfter: 600,
         scene: P('chartJourney', 'c7-debtk', {
+          pinComp: 0, // VFXW2-F34: designed comp rotation for the ch7 journey pair
           title: 'A K-shape inside the debt pile',
           source: 'NY Fed',
           yFormat: 'idx100',
@@ -742,6 +746,7 @@ export const SCRIPT: ChapterSpec[] = [
           'Here\u2019s a genuinely surprising wrinkle, too: for most of the last few decades, the office job was the “safe” one. That\u2019s flipped, at least at the margins. Employment in finance, information, and professional business services — call it core white-collar work — has shrunk about 2% since April 2023, while every other sector combined has grown almost 4% over the same span.',
         pauseAfter: 600,
         scene: P('chartJourney', 'c7-collar', {
+          pinComp: 1, // VFXW2-F34: comp 1 desk-drop — the second run visibly re-stages
           title: 'Employment since April 2023',
           source: 'Axios / Fortune · BLS-based',
           yFormat: 'pct',
@@ -999,6 +1004,7 @@ export const SCRIPT: ChapterSpec[] = [
             'not personalized financial advice · not a licensed advisor',
             'general education, built on public data',
             'your situation may call for different decisions — talk to a professional',
+            `data snapshot as of ${DATA_AS_OF} — exact percentages may have moved; sources linked below`, // VFXW2-F56: the film dates its own data on screen
           ],
           icon: 'shield',
           soft: true,
@@ -1050,7 +1056,7 @@ export const DESCRIPTION_BODY =
   'The market\u2019s at record highs. Consumer confidence just had its worst spring since 2022. Both are true — and the data explains exactly why. No hype, no doom, sources for every number.\n\nThis is what economists are now calling the \u201cK-shaped economy\u201d: one part of the country doing better than ever, another part falling behind, at the same time. This video walks through what\u2019s driving both sides of the K — the AI infrastructure boom, record profit margins, historic stock market concentration, credit card delinquencies, and a surprising shift in who\u2019s actually worried about layoffs — plus what it means if you already have money in the market.';
 
 export const DESCRIPTION_TAIL =
-  '\u26a0\ufe0f Not financial advice. This is general education based on public data — talk to a licensed professional about your own situation.\n\nData as of mid-July 2026 — markets and surveys move fast, so treat exact percentages as a snapshot, not a permanent fact.\n\nSubscribe for more data-driven (not vibes-driven) breakdowns of markets and the economy \u2192\n\n#KShapedEconomy #StockMarket #PersonalFinance';
+  '\u26a0\ufe0f Not financial advice. This is general education based on public data — talk to a licensed professional about your own situation.\n\nData as of ' + DATA_AS_OF + ' — markets and surveys move fast, so treat exact percentages as a snapshot, not a permanent fact.\n\nSubscribe for more data-driven (not vibes-driven) breakdowns of markets and the economy \u2192\n\n#KShapedEconomy #StockMarket #PersonalFinance';
 
 export const KEY_SOURCES_LINE =
   'Gallup Economic Confidence Index · University of Michigan Surveys of Consumers · NY Fed Liberty Street Economics (K-shaped economy research series) · Richmond Fed · FactSet · Federal Reserve stock ownership data · Wall Street Journal Economic Forecast Survey · Moody\u2019s Analytics';

@@ -637,7 +637,7 @@ export function chartTwinScene(g: SceneCtx): void {
       // (TYPE_FLOOR × 1.25) inside their own in-card gutter. At the 320px
       // feed the axis now reads as text, not noise; the default-size
       // axis elsewhere in the film is untouched.
-      axisScale: 1.25, axisWeight: 600, axisColor: PALETTE.inkSoft,
+      axisScale: 1.25, axisWeight: 600, axisColor: rgba(PALETTE.ink, 0.92), // VFXW2-F07-TWININK: the twin's axis joins the film's ink register (was inkSoft whisper)
       // PHASE 3 item 3.2: each twin's dot pops at its OWN draw completion
       // (chart 0 at t=2600, chart 1 at t=2860 — two pens, two lifts).
       doneAt: 2600 + i * 260,
@@ -6689,11 +6689,11 @@ export function oddsSpreadScene(g: SceneCtx): void {
         ctx.translate(-cx2, -(cy2 + chh2 / 2));
       }
       ctx.fillStyle = '#fff';
-      roundRect(ctx, cx2 - cw2 / 2, cy2, cw2, chh2, 18);
+      roundRect(ctx, cx2 - cw2 / 2, cy2, cw2, chh2, 27); // VFXW2-F55B-CARDR1: marker cards share the pill radius (r27)
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = rgba(c.main, 0.5);
-      roundRect(ctx, cx2 - cw2 / 2, cy2, cw2, chh2, 18);
+      roundRect(ctx, cx2 - cw2 / 2, cy2, cw2, chh2, 27); // VFXW2-F55B-CARDR2: marker cards share the pill radius (stroke pass)
       ctx.stroke();
       ctx.fillStyle = c.main;
       ctx.textAlign = 'center';
@@ -6832,7 +6832,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
         const txt = `\u0394${Math.round(Math.abs(m.at - cons))}% \u00b7 ${head}`;
         setFont(ctx, 34, 700);
         const tw = ctx.measureText(txt).width;
-        const x = ox, y = 100, w = tw + 44, h = 50;
+        const x = ox, y = 100, w = tw + 44, h = 54; // VFXW2-F55-STRIPH: one chip spec (r27/h54) shared with the spread chip + kicker
         ox = x + w + 22;
         ctx.save();
         ctx.globalAlpha = rp * 0.95;
@@ -6841,11 +6841,11 @@ export function oddsSpreadScene(g: SceneCtx): void {
         ctx.scale(sc, sc);
         ctx.translate(-(x + w / 2), -(y + h / 2));
         ctx.fillStyle = rgba(PALETTE.track, 0.30);
-        roundRect(ctx, x, y, w, h, 25);
+        roundRect(ctx, x, y, w, h, 27); // VFXW2-F55-STRIPR1: shared radius
         ctx.fill();
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = PALETTE.grid;
-        roundRect(ctx, x, y, w, h, 25);
+        roundRect(ctx, x, y, w, h, 27); // VFXW2-F55-STRIPR2: shared radius (stroke pass)
         ctx.stroke();
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = 'left';

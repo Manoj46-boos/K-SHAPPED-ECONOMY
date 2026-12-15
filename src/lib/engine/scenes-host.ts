@@ -1549,7 +1549,7 @@ export function splitNumbersScene(g: SceneCtx): void {
     // torso, gesturing AT the panels, never across them); the panel-edge
     // contact verbs live on the single-panel modes as certified.
     drawStickmanV2(ctx, W * 0.862, H * 0.645, 1.7 + 0.025 * Math.sin((g.sceneT ?? t) / 7000), t, { // REPORT-U4: 1.7 law tier (was 1.5); VFXW2-F3: gentle rig breath across the 40s run
-      pose: Stickman.poseAt(t, { gesture: Math.floor((g.sceneT ?? t) / 9000) % 2 ? 'talkB' : 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }), // VFXW2-F3: pose family alternates every ~9s
+      pose: Stickman.poseAt(t, { gesture: ((g.sentenceId ?? '').split('').reduce((a3, c3) => a3 + c3.charCodeAt(0), 0)) % 2 ? 'talkA' : 'talkB', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }), // VFXW2-F03C-SENTENCE: the pose rotates per sentence (deterministic hash, like the repo's gesture vocabulary) — the 40s run no longer holds one arm
       alpha: clamp01((t - 500) / 500),
       look: Math.floor((g.sceneT ?? t) / 9000) % 2 ? -0.55 : -0.8, // VFXW2-F03B-LOOK: head turn alternates with the pose family
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
