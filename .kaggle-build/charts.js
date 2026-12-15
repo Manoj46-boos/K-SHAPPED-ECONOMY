@@ -112,10 +112,10 @@ function lineChart(ctx, opts) {
         // Fix 5.7: the feed-scale axis — one size/weight/tone for both axes
         const axScale = opts.axisScale ?? 1;
         const axSize = Math.round(theme_1.TYPE_FLOOR * axScale);
-        const axWeight = opts.axisWeight ?? 400;
+        const axWeight = opts.axisWeight ?? 600; // VFXU9-AXISW: axis labels carry real weight at feed scale
         axSizeTop = axSize;
         axWeightTop = axWeight;
-        const axColor = opts.axisColor ?? (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.62); // REPORT-T2: axis ink a whisper under the series (B6) — size floor kept
+        const axColor = opts.axisColor ?? (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.92); // VFXU9-AXISC1: 0.62 was a whisper at feed scale (was REPORT-T2)
         ctx.save();
         (0, theme_1.setFont)(ctx, axSize, axWeight); // v9 (D-07): 24→28 floor
         ctx.textBaseline = 'alphabetic';
@@ -174,8 +174,8 @@ function lineChart(ctx, opts) {
             // tick mark at the TRUE position
             // V1 FIX: the tick mark darkens one step (0.6 → 0.72) — the axis
             // skeleton carries real ink weight instead of a whisper.
-            ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.grid, 0.72);
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.55); // VFXU9-TICKS: ticks in real ink, not grid ghost
+            ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(trueLx, y + h);
             ctx.lineTo(trueLx, y + h + 6);
@@ -224,6 +224,22 @@ function lineChart(ctx, opts) {
                 : yFormat === 'idx100'
                     ? (v === 100 ? '0%' : (v >= 100 ? '+' : '') + Math.round(v - 100) + '%') // S3: the baseline tick reads '0%', not '+0%'/'00%'
                     : Math.round(v).toString();
+    // VFXU18-UNITS: state the y units at feed scale — a terse chip at the
+    // top of the y-label gutter (standard axis-title position), from yFormat.
+    const unitLabel = yFormat === 'idx100' ? 'Δ% 12mo'
+        : yFormat === 'pct' ? '% chg'
+            : yFormat === 'ndx' ? 'k pts'
+                : yFormat === 'eci' ? 'net %'
+                    : '';
+    if (unitLabel) {
+        ctx.save();
+        (0, theme_1.setFont)(ctx, 34, 600);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.75);
+        ctx.fillText(unitLabel, x - 14, y - 10);
+        ctx.restore();
+    }
     // collect tick values first (float-noise safe)
     const ticks = [];
     for (let v = v0; v <= yMax + step * 1e-6; v += step)
@@ -250,7 +266,7 @@ function lineChart(ctx, opts) {
             // Fix 5.7: the feed-scale axis — same size/weight/tone as the x-labels
             const axScale = opts.axisScale ?? 1;
             (0, theme_1.setFont)(ctx, Math.round(theme_1.TYPE_FLOOR * axScale), opts.axisWeight ?? 400);
-            ctx.fillStyle = opts.axisColor ?? (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.62); // REPORT-T2: whisper axis ink
+            ctx.fillStyle = opts.axisColor ?? (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.92); // VFXU9-AXISC2: whisper axis ink lifted to 0.92
             ctx.fillText(label(v), x - 14 * axScale, gy);
         }
     }
@@ -780,11 +796,14 @@ function lineChart(ctx, opts) {
             const annTag = (lbl) => {
                 const head = lbl.split('\u00b7')[0].trim();
                 const bare = head.replace(/^(crosses|dips to|hits|climbs to|falls to|reaches|falls?|rises?)\s+/i, '');
-                if (bare.length <= 18)
+                // U-FIX F-05: the clause up to 26 chars rides IN the tag; anything
+                // longer WRAPS to two rows below — never sliced mid-thought ("back
+                // to its Jan" was the whole argument amputated).
+                if (bare.length <= 26)
                     return bare;
                 let tag = '';
                 for (const wd of bare.split(/\s+/)) {
-                    if (tag && (tag + ' ' + wd).length > 18)
+                    if (tag && (tag + ' ' + wd).length > 26)
                         break;
                     tag = tag ? tag + ' ' + wd : wd;
                 }
@@ -799,12 +818,15 @@ function lineChart(ctx, opts) {
             // AUDIT-F2: 62 → 46 — the glance tag at the 46px body register keeps
             // the 7.6px feed height while halving the plate's plot coverage.
             const pillFS = 46;
-            const pillH = 46;
+            (0, theme_1.setFont)(ctx, pillFS, 600);
+            // U-FIX F-05: the tag wraps to two rows instead of truncating — the
+            // plate (and every offset that reads pillH) grows with it.
+            const pillRows = tag.length <= 26 ? [tag] : wrapText(ctx, tag, 560, pillFS, 600).slice(0, 2);
+            const pillH = pillRows.length > 1 ? 86 : 46;
             const pillTop = 34; // plate top above the row (0.74 × pillFS)
             const pillBot = 12; // plate bottom below the row (0.26 × pillFS)
-            (0, theme_1.setFont)(ctx, pillFS, 600);
             ctx.textAlign = 'center';
-            const tw = ctx.measureText(tag).width;
+            const tw = Math.max(...pillRows.map((l) => ctx.measureText(l).width));
             // ── PHASE-0 (panel report §7-D5 — LABEL-VS-DATA-POINT ANCHORING) ──
             // The shipped defect: the pill's row was clamped AFTER the connector
             // and the data dot were already drawn — when the clamp moved the
@@ -1195,6 +1217,20 @@ function lineChart(ctx, opts) {
                         ctx.beginPath();
                         ctx.arc(pxYield, pyYield, 6, 0, Math.PI * 2);
                         ctx.stroke();
+                        // F16 (visual-judgment report — THE YIELD LEAVES A NUMBER): the
+                        // yield law removed the pill and shipped a bare dot where the
+                        // narration cites a value — information that went nowhere
+                        // visible. The anchor keeps a microtag: the label's leading
+                        // token ('−45', '+18%') in the series tone, 34px, no plate —
+                        // small enough that the collision the pill yielded to cannot
+                        // recur, visible enough that the dot speaks its number.
+                        (0, theme_1.setFont)(ctx, 34, 600);
+                        const tag = a.label.split(/\s+/)[0] ?? '';
+                        const tagW = ctx.measureText(tag).width;
+                        ctx.textAlign = 'right';
+                        ctx.fillStyle = (0, theme_1.TONE)(a.tone).main;
+                        ctx.fillText(tag, pxYield - 16, pyYield + 12);
+                        (0, collision_1.registerText)('anno:yieldtag', pxYield - 16 - tagW, pyYield - 10, tagW + 8, 40);
                         ctx.restore();
                         exports.chartDebug.pills.push({ label: a.label, rect: [0, 0, 0, 0], alpha: 0, strokeOverlapPx: 0 });
                         prevLy = lyC;
@@ -1221,6 +1257,28 @@ function lineChart(ctx, opts) {
                 const others = annOccupied.slice(0, Math.max(0, annOccupied.length - 1));
                 const hit = others.some((o) => rSelf.x < o.x + o.w && o.x < rSelf.x + rSelf.w && rSelf.y < o.y + o.h && o.y < rSelf.y + rSelf.h);
                 if (hit) {
+                    // F16: the last-guard yield keeps the anchor's number too (see the
+                    // placement-resolver yield above — same microtag grammar).
+                    const pyY2 = y + h - ((av - yMin) / (yMax - yMin)) * h;
+                    const pxY2 = x + xf * w;
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = (0, theme_1.TONE)(a.tone).main;
+                    ctx.beginPath();
+                    ctx.arc(pxY2, pyY2, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(pxY2, pyY2, 6, 0, Math.PI * 2);
+                    ctx.stroke();
+                    (0, theme_1.setFont)(ctx, 34, 600);
+                    const tag2 = a.label.split(/\s+/)[0] ?? '';
+                    const tagW2 = ctx.measureText(tag2).width;
+                    ctx.textAlign = 'right';
+                    ctx.fillText(tag2, pxY2 - 16, pyY2 + 12);
+                    (0, collision_1.registerText)('anno:yieldtag2', pxY2 - 16 - tagW2, pyY2 - 10, tagW2 + 8, 40);
+                    ctx.restore();
                     exports.chartDebug.pills.push({ label: a.label + ' (yielded)', rect: [0, 0, 0, 0], alpha: 0, strokeOverlapPx: 0 });
                     prevLy = lyC;
                     return;
@@ -1300,7 +1358,9 @@ function lineChart(ctx, opts) {
             // V4: the label centers in the scaled plate (baseline = center + 22)
             // AUDIT-F2: the glance TAG draws, not the sentence — the data keeps
             // its line-of-sight and the VO carries the full clause.
-            ctx.fillText(tag, lx2, lyCrown - pillTop + pillH / 2 + 16);
+            pillRows.forEach((ln, i) => {
+                ctx.fillText(ln, lx2, lyCrown - pillTop + pillH / 2 + 16 + (i - (pillRows.length - 1) / 2) * 40);
+            });
             ctx.restore();
             // the data point — drawn LAST so no clamp can ever plate it (§7-D5);
             // it rides `app` only (rule b: the dot stays after the plate fades)
@@ -1708,7 +1768,7 @@ function gauge(ctx, opts) {
     // instant. The printed value keeps its lockstep (the wobble rides ON
     // the angle, never into the number).
     const grabP = grabAt !== undefined && t > grabAt ? Math.exp(-(t - grabAt) / 340) : 0;
-    const wobA = grabP > 0.01 ? Math.sin((t - grabAt) / 90) * 0.02 * grabP : 0;
+    const wobA = 0; // VFXW2-F26-GRAB: the needle no longer "resists a grab" — no hand is on it (the palm sat ~185px off the tip); the dial settles on its own spring
     // U-03/U-08 (visual review round 3 — ANTICIPATION): the needle winds up
     // against the sweep for the first second — a -0.10rad pull that releases
     // into the swing. Classic anticipation on the film's one instrument.

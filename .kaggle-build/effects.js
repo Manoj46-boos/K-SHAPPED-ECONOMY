@@ -298,7 +298,7 @@ function fgBokeh(ctx, W, H, t, opts = {}) {
         // 0.05-0.09 -> 0.075-0.13 — the near lens plane finally READS on the
         // sparse host/walk frames (the feed panel's two weakest cells), while
         // staying under the captions and off the reading surfaces.
-        const a = 0.075 + (0, easing_1.hash01)(i * 13.7 + seed) * 0.055;
+        const a = 0.045 + (0, easing_1.hash01)(i * 13.7 + seed) * 0.035; // VFXU12-BOKEH: foreground discs stay under the content (was 0.075-0.13)
         const isGold = (0, easing_1.hash01)(i * 4.3 + seed * 5) < 0.3;
         const g = ctx.createRadialGradient(bx, by, r * 0.25, bx, by, r);
         if (isGold) {
@@ -895,7 +895,14 @@ diverge = false) {
     // the mass event while every wall keeps its face/depth separation.
     // The turn is an EVENT (once per act); outside its window the axis is
     // exactly the resting 30°.
-    const axis = (perception_1.K3D.axisDeg + (80 - perception_1.K3D.axisDeg) * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(turn))) * Math.PI / 180;
+    // UP-2 (visual-judgment report — THE BRAND-LETTER LAW): the sweep is
+    // CLAMPED to 12° of axis travel. The old full sweep dissolved the face
+    // into its depth walls — at kDef/paradoxResolve the brand letter shipped
+    // as an abstract gold shard its own caption had to name. A brand object
+    // must stay parseable through its own event: the axis now moves at most
+    // 30° → 42° (a mass hint on the walls), the face never leaves.
+    const K_TURN_MAX_DEG = 12;
+    const axis = (perception_1.K3D.axisDeg + Math.min(K_TURN_MAX_DEG, (80 - perception_1.K3D.axisDeg) * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(turn)))) * Math.PI / 180;
     const dAll = { x: -Math.cos(axis) * depth, y: Math.sin(axis) * depth };
     const dArmUp = { x: dAll.x * 0.88, y: dAll.y * 0.88 }; // foreshortened
     // AUDIT-PHASE-4: SOLID GOLD material — the lit wall in the object's
@@ -1193,7 +1200,7 @@ function kWipe(ctx, W, H, tMs, dur = 420) {
     const p = tMs / dur;
     // easeInOut through the frame; alpha peaks mid-sweep
     const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-    const a = Math.sin(p * Math.PI) * 0.07;
+    const a = Math.sin(p * Math.PI) * 0.16; // VFXU13-KWIPE: the brand sweep must read at feed scale (was 0.07)
     const cx = -W * 0.35 + e * W * 1.7;
     ctx.save();
     ctx.globalAlpha = a;

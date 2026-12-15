@@ -87,6 +87,9 @@ export interface Palette {
   particleHeat: string;     // emitter heat-shimmer amber
   particleGoldSoft: string; // emitter gold motes' cream carrier
   particleCold: string;     // emitter cold-drift blue-grey
+  rackBody: string;         // U-FIX U6: the aiDatacenter server-rack body tone (was a hand hex)
+  rackDeep: string;         // U-FIX U6: the aiDatacenter rack shadow tone (was a hand hex)
+  ledgerIvory: string;      // U-FIX U6: the statCards ledger hairline ivory (was a hand hex)
   particleDust: string;     // emitter walk-dust
   coinFaceLit: string;      // floatCoins' struck-face light
   coinFaceDeep: string;     // floatCoins' struck-face shadow
@@ -197,6 +200,9 @@ export const PALETTE: Palette = {
   particleHeat: '#E8963B',
   particleGoldSoft: '#D9C79A',
   particleCold: '#9FB4C4',
+  rackBody: '#3E574D',      // U-FIX U6: value identical to the shipped hex
+  rackDeep: '#0E1B17',      // U-FIX U6: value identical to the shipped hex
+  ledgerIvory: '#F7EFD8',   // U-FIX U6: value identical to the shipped hex
   particleDust: '#B7AE9C',
   coinFaceLit: '#E8CB6B',
   coinFaceDeep: '#9F7D16',
@@ -799,7 +805,13 @@ export const LAB_PLATE = '#93AA9F';
 // stops trending toward one pale tone at the 320px gate.
 // R4 (upgrade pack): 0.5 → 0.32 — with the lighter plate the blend lands
 // the committed room inside the 180-205 gate instead of ~25 under it.
-export const LAB_PLATE_STRENGTH = 0.32;
+// U-FIX F-18: 0.32 -> 0.26 — the c6 chapter measured 149-162 mean luminance,
+// straddling the shipped U9 gate's own 150 floor (3/10 samples FAIL in the
+// 640-720s window; the harness aborted that encode). One token step lightens
+// every lab room ~5 points: the c6 register clears the floor with margin,
+// the other data rooms stay under the 215 ceiling. One committed look, no
+// per-chapter hacks.
+export const LAB_PLATE_STRENGTH = 0.26;
 /** Plate-level ink per look: on the DATA LAB the reading ink is warm ivory;
  *  on the STUDIO it is the film's dark ink. Text ON cards/chips keeps the
  *  dark ink everywhere (cream surfaces never flip). */

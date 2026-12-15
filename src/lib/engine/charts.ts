@@ -872,10 +872,13 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       const annTag = (lbl: string): string => {
         const head = lbl.split('\u00b7')[0].trim();
         const bare = head.replace(/^(crosses|dips to|hits|climbs to|falls to|reaches|falls?|rises?)\s+/i, '');
-        if (bare.length <= 18) return bare;
+        // U-FIX F-05: the clause up to 26 chars rides IN the tag; anything
+        // longer WRAPS to two rows below — never sliced mid-thought ("back
+        // to its Jan" was the whole argument amputated).
+        if (bare.length <= 26) return bare;
         let tag = '';
         for (const wd of bare.split(/\s+/)) {
-          if (tag && (tag + ' ' + wd).length > 18) break;
+          if (tag && (tag + ' ' + wd).length > 26) break;
           tag = tag ? tag + ' ' + wd : wd;
         }
         return (tag || bare.slice(0, 16)).trimEnd();
@@ -889,12 +892,15 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       // AUDIT-F2: 62 → 46 — the glance tag at the 46px body register keeps
       // the 7.6px feed height while halving the plate's plot coverage.
       const pillFS = 46;
-      const pillH = 46;
+      setFont(ctx, pillFS, 600);
+      // U-FIX F-05: the tag wraps to two rows instead of truncating — the
+      // plate (and every offset that reads pillH) grows with it.
+      const pillRows = tag.length <= 26 ? [tag] : wrapText(ctx, tag, 560, pillFS, 600).slice(0, 2);
+      const pillH = pillRows.length > 1 ? 86 : 46;
       const pillTop = 34; // plate top above the row (0.74 × pillFS)
       const pillBot = 12; // plate bottom below the row (0.26 × pillFS)
-      setFont(ctx, pillFS, 600);
       ctx.textAlign = 'center';
-      const tw = ctx.measureText(tag).width;
+      const tw = Math.max(...pillRows.map((l) => ctx.measureText(l).width));
       // ── PHASE-0 (panel report §7-D5 — LABEL-VS-DATA-POINT ANCHORING) ──
       // The shipped defect: the pill's row was clamped AFTER the connector
       // and the data dot were already drawn — when the clamp moved the
@@ -1385,7 +1391,9 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       // V4: the label centers in the scaled plate (baseline = center + 22)
       // AUDIT-F2: the glance TAG draws, not the sentence — the data keeps
       // its line-of-sight and the VO carries the full clause.
-      ctx.fillText(tag, lx2, lyCrown - pillTop + pillH / 2 + 16);
+      pillRows.forEach((ln, i) => {
+        ctx.fillText(ln, lx2, lyCrown - pillTop + pillH / 2 + 16 + (i - (pillRows.length - 1) / 2) * 40);
+      });
       ctx.restore();
       // the data point — drawn LAST so no clamp can ever plate it (§7-D5);
       // it rides `app` only (rule b: the dot stays after the plate fades)

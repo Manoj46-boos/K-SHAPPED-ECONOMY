@@ -96,7 +96,14 @@ export function bigTextScene(g: SceneCtx): void {
     const rows = Math.ceil(totalDots / cols);
     const fx = W * 0.115;
     const fy = H * 0.615;
-    const fw = W * 0.77;
+    // U-FIX F-02c (visual review): the field ran to 0.77W (right edge 1698)
+    // — the count host at x 1490 stood ON the data units he presents (feet
+    // and shadow plated the dots). The field narrows to 0.58W (right edge
+    // ~1334), clearing the host's full body envelope (left edge 1373) by
+    // 39px: the host stands BESIDE the field, never on it. Benchmark: After
+    // Skool's hand works on the diagram, never across it; the engine's own
+    // leanOnK contact grammar.
+    const fw = W * 0.58;
     const fh = H * 0.20;
     const pitchX = fw / cols;
     const pitchY = fh / rows;
@@ -157,9 +164,14 @@ export function bigTextScene(g: SceneCtx): void {
       // (was goldDeep + inkSoft on the mint field: the frame's own anchor
       // was its lowest-contrast text).
       ctx.fillStyle = PALETTE.inkDeep;
-      ctx.fillText(String(goldN), fx - 14, fy + fh + 46);
+      // UPGRADE-R2 (visual review F-02a): the count and the label drew 20px
+      // apart and kerned into one word ("7of 500 decide the year"). The
+      // label now measures the count's own width and clears it.
+      const cntTxt = String(goldN);
+      ctx.fillText(cntTxt, fx - 14, fy + fh + 46);
+      const cntW = ctx.measureText(cntTxt).width;
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(payoff.label, fx + 6, fy + fh + 46);
+      ctx.fillText(payoff.label, fx - 14 + cntW + 10, fy + fh + 46);
     }
     ctx.restore();
   }
@@ -471,7 +483,23 @@ export function stampCardScene(g: SceneCtx): void {
     ctx.textAlign = 'left';
     setFont(ctx, 40, 600);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(s.sub as string, colX + 56, cy - 40);
+    // UPGRADE-R1 (visual review F-01): the verdict sub WRAPS to the column
+    // (2 lines, word-boundary, column ends 60px short of the frame) instead
+    // of clipping mid-word at the right frame edge ("not hype — ac").
+    {
+      const subTxt = String(s.sub ?? '');
+      const subMaxW = Math.max(320, W - (colX + 56) - 60);
+      const sWords = subTxt.split(' ');
+      const sRows: string[] = [];
+      let sCur = '';
+      for (const w of sWords) {
+        const trial = sCur ? sCur + ' ' + w : w;
+        if (ctx.measureText(trial).width > subMaxW && sCur) { sRows.push(sCur); sCur = w; }
+        else sCur = trial;
+      }
+      if (sCur) sRows.push(sCur);
+      sRows.slice(0, 2).forEach((ln, i) => ctx.fillText(ln, colX + 56, cy - 40 + i * 48));
+    }
     ctx.restore();
     // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
     // data chip — the neighboring journey chart's landing value, plated in
@@ -1069,6 +1097,11 @@ export function takeawaysScene(g: SceneCtx): void {
     const pts = (s.points as string[]) || [];
     const dn = s.dataNumber as { big: string; sub: string } | undefined;
     const titleLines = wrapText(ctx, s.title as string, cw - 260, 44, 700);
+    // UPGRADE-R3 (visual review F-10): the focused card's serif title is a
+    // declared headline — the karaoke pill stands down for windows that
+    // repeat it (the same dedup the statement beats already run), so the
+    // spoken takeaway title stops printing twice on one frame.
+    declareOnScreenHeadline(titleLines.join(' '));
     const pointLines = pts.map((pt) => wrapText(ctx, pt, cw - 260, 34, 600)); // V3b: 30 -> 34 — the card's own READ floor
     let ptGap = 36;
     let lineStep = 44; // V3b: 40 -> 44 with the 34px points
@@ -1141,7 +1174,10 @@ export function takeawaysScene(g: SceneCtx): void {
     });
     // C1 CARD DIET — the ONE number: the strip the stack height reserved.
     if (dn) {
-      const sy = y + ch - 138; // S28: 20px up — the band clears the caption pill top
+      // U-FIX F-13 (panel round 2): the strip clamps ABOVE the caption zone —
+      // c9-three's taller measured stack pushed the band's bottom into the
+      // 2-row caption pill, slicing "honest range" mid-line.
+      const sy = Math.min(y + ch - 138, CAPTION_ZONE_TOP - 116);
       registerText('takeaway:dataNumber', x + 40, sy, cw - 80, 100);
       ctx.fillStyle = PALETTE.goldWash;
       roundRect(ctx, x + 40, sy, cw - 80, 100, 16);
@@ -1212,10 +1248,17 @@ export function takeawaysScene(g: SceneCtx): void {
           // largest names = 42% of the 2025 return (the bar visualizes the
           // share, not the count).
           ctx.fillText('the 10 largest', ax, ay + 6);
+          // U-FIX F-14 (panel round 2): the qualifier lives INSIDE the card
+          // (second label row; the bar shifts down 30px to make room) — the
+          // same-baseline version ran past the frame edge under the exit
+          // camera and clipped mid-word ("retur…").
+          setFont(ctx, 34, 600);
+          ctx.fillStyle = PALETTE.inkSoft;
+          ctx.fillText('of the 2025 return', ax, ay + 40);
           ctx.fillStyle = rgba(PALETTE.track, 0.35);
-          roundRect(ctx, ax, ay + 26, aw, 26, 13); ctx.fill();
+          roundRect(ctx, ax, ay + 62, aw, 26, 13); ctx.fill();
           ctx.fillStyle = PALETTE.upVivid;
-          roundRect(ctx, ax, ay + 26, aw * 0.42 * popA, 26, 13); ctx.fill();
+          roundRect(ctx, ax, ay + 62, aw * 0.42 * popA, 26, 13); ctx.fill();
           setFont(ctx, 44, 700, FONT_DISPLAY);
           ctx.fillStyle = PALETTE.goldDeep;
           ctx.fillText('42%', ax, ay + ah + 8);

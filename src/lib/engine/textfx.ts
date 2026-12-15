@@ -422,7 +422,12 @@ export function drawChapterCard(
   // R7 (visual audit report): the ghost numeral calms 0.88 -> 0.5 — the
   // card's two gold masses (numeral + K watermark) stacked into mud with
   // the serif; the title owns the frame again.
-  ctx.globalAlpha = a * 0.5 * easeOutCubic(clamp01(t / 400));
+  // U-FIX F-11: the numeral commits at 0.78 effective alpha — the audit's
+  // prescription was "the strongest gold in the frame"; 0.5 shipped as the
+  // film's most washed element (verified pale ghost on the 1011.4s card).
+  // 0.78 keeps the title in front (the R7 mud note) while the numeral reads
+  // as the card's hero mass at the feed.
+  ctx.globalAlpha = a * 0.78 * easeOutCubic(clamp01(t / 400));
   // V3b FIX (bench-caught): the numeral was a fixed 460px — the studio's
   // 720p path threw the B6 assert (capTop went negative at H<1040). The
   // numeral scales with H; at 1080 the size is identical (460).

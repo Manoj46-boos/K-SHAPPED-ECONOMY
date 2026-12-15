@@ -106,7 +106,14 @@ function bigTextScene(g) {
         const rows = Math.ceil(totalDots / cols);
         const fx = W * 0.115;
         const fy = H * 0.615;
-        const fw = W * 0.77;
+        // U-FIX F-02c (visual review): the field ran to 0.77W (right edge 1698)
+        // — the count host at x 1490 stood ON the data units he presents (feet
+        // and shadow plated the dots). The field narrows to 0.58W (right edge
+        // ~1334), clearing the host's full body envelope (left edge 1373) by
+        // 39px: the host stands BESIDE the field, never on it. Benchmark: After
+        // Skool's hand works on the diagram, never across it; the engine's own
+        // leanOnK contact grammar.
+        const fw = W * 0.58;
         const fh = H * 0.20;
         const pitchX = fw / cols;
         const pitchY = fh / rows;
@@ -134,6 +141,18 @@ function bigTextScene(g) {
             // The non-gold dots drop to 0.72 alpha at r6: the field keeps its
             // counted-mass read (500 dots) but recedes behind the statement.
             ctx.fillStyle = isGold ? theme_1.PALETTE.gold : (0, theme_1.rgba)(theme_1.PALETTE.inkSoft, 0.72);
+            // F22 (visual-judgment report — TEXTURE, NOT UNITS): the bare dots at
+            // r6/0.72 read as a gray texture behind the serif at feed scale. Each
+            // non-gold dot gains the band's cream separation ring (the
+            // splitNumbers grammar): the field reads as COUNTED dots on any
+            // screen, the units the statement names.
+            if (!isGold) {
+                ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.card, 0.9);
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 7.6, 0, Math.PI * 2);
+                ctx.stroke();
+            }
             ctx.beginPath();
             ctx.arc(cx, cy, isGold ? 11.5 : 6, 0, Math.PI * 2);
             ctx.fill();
@@ -155,9 +174,14 @@ function bigTextScene(g) {
             // (was goldDeep + inkSoft on the mint field: the frame's own anchor
             // was its lowest-contrast text).
             ctx.fillStyle = theme_1.PALETTE.inkDeep;
-            ctx.fillText(String(goldN), fx - 14, fy + fh + 46);
+            // UPGRADE-R2 (visual review F-02a): the count and the label drew 20px
+            // apart and kerned into one word ("7of 500 decide the year"). The
+            // label now measures the count's own width and clears it.
+            const cntTxt = String(goldN);
+            ctx.fillText(cntTxt, fx - 14, fy + fh + 46);
+            const cntW = ctx.measureText(cntTxt).width;
             ctx.fillStyle = theme_1.PALETTE.ink;
-            ctx.fillText(payoff.label, fx + 6, fy + fh + 46);
+            ctx.fillText(payoff.label, fx - 14 + cntW + 10, fy + fh + 46);
         }
         ctx.restore();
     }
@@ -222,7 +246,12 @@ function bigTextScene(g) {
             // dialect of the same light).
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.18);
             ctx.fillText(ln, dx - 4, 0);
-            ctx.fillStyle = theme_1.PALETTE.inkDeep; // A6.3: the punchline reads in display ink — goldDeep sat on the gold dot field
+            // F21 (visual-judgment report — THE COUPLET LOST ITS TWO-TONE): the
+            // A6.3 patch moved line 2 to inkDeep "because goldDeep sat on the gold
+            // dot field" — but line 2's baseline (0.49H) clears the dot field
+            // (0.62H+), and the ink/ink result made the editorial couplet
+            // size-only. Line 2 returns to goldDeep (4.64:1, AA-safe at 62px).
+            ctx.fillStyle = i === 0 ? theme_1.PALETTE.inkDeep : theme_1.PALETTE.goldDeep;
             ctx.fillText(ln, dx, 0);
             ctx.restore();
         });
@@ -438,7 +467,12 @@ function stampCardScene(g) {
     // HERO.ringScale from the stamp's centre, the same slam grammar the
     // bigText block carries.
     (0, effects_1.impactRing)(ctx, cx, cy, t, 500, 240, perception_1.HERO.ringScale);
-    // checkmark + sub
+    // checkmark + sub — F18 (visual-judgment report — THE EMPTY RIGHT FIELD):
+    // the stamp owned the centre, the host the left, and the right 35% of the
+    // frame shipped bare. The verdict column (check + sub + data chip) moves
+    // into that field as a LEFT-ALIGNED stack anchored to the stamp frame's
+    // right edge: three reads in a column, no dead zone.
+    const colX = cx + tw / 2 + 110;
     const cp = (0, easing_1.clamp01)((t - 700) / 700);
     if (cp > 0) {
         ctx.save();
@@ -446,11 +480,8 @@ function stampCardScene(g) {
         ctx.strokeStyle = theme_1.PALETTE.up;
         ctx.lineWidth = 14;
         ctx.lineCap = 'round';
-        // v8.1 recheck: the check sat at cx+250 — inside the word's extent,
-        // its 14px strokes striking the letterforms. It now clears the stamp
-        // frame entirely (frame edge is cx + tw/2 + 60).
-        const cxx = cx + tw / 2 + 130;
-        const cyy = cy + 40;
+        const cxx = colX;
+        const cyy = cy - 58;
         ctx.beginPath();
         ctx.moveTo(cxx - 26, cyy);
         ctx.lineTo(cxx - 6, cyy + 20 * (0, easing_1.easeOutCubic)(cp));
@@ -461,15 +492,33 @@ function stampCardScene(g) {
             ctx.lineTo(cxx + 30, cyy - 26 * (0, easing_1.clamp01)((cp - 0.4) / 0.6));
             ctx.stroke();
         }
-        ctx.textAlign = 'center';
-        // PHASE-0 (Fix 2): the sub moves from cy+160 (0.49H — left the band
-        // below it dead) to cy+180 with its own fade-in clock — it fills the
-        // pre-host gap; the checkmark keeps its position (outside the word).
+        // PHASE-0 (Fix 2): the verdict sub-line fills the column under the
+        // check; the V3 ink commitment keeps it readable on the toned plate.
+        ctx.textAlign = 'left';
         (0, theme_1.setFont)(ctx, 40, 600);
-        // V3 PATCH (verified): the verdict sub-line drew inkSoft and washed to a
-        // ghost on the toned plate — the frame's second read now draws in ink.
         ctx.fillStyle = theme_1.PALETTE.ink;
-        ctx.fillText(s.sub, cx, cy + 180);
+        // UPGRADE-R1 (visual review F-01): the verdict sub WRAPS to the column
+        // (2 lines, word-boundary, column ends 60px short of the frame) instead
+        // of clipping mid-word at the right frame edge ("not hype — ac").
+        {
+            const subTxt = String(s.sub ?? '');
+            const subMaxW = Math.max(320, W - (colX + 56) - 60);
+            const sWords = subTxt.split(' ');
+            const sRows = [];
+            let sCur = '';
+            for (const w of sWords) {
+                const trial = sCur ? sCur + ' ' + w : w;
+                if (ctx.measureText(trial).width > subMaxW && sCur) {
+                    sRows.push(sCur);
+                    sCur = w;
+                }
+                else
+                    sCur = trial;
+            }
+            if (sCur)
+                sRows.push(sCur);
+            sRows.slice(0, 2).forEach((ln, i) => ctx.fillText(ln, colX + 56, cy - 40 + i * 48));
+        }
         ctx.restore();
         // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
         // data chip — the neighboring journey chart's landing value, plated in
@@ -487,8 +536,13 @@ function stampCardScene(g) {
                 (0, theme_1.setFont)(ctx, 34, 600);
                 const lw2 = ctx.measureText(chip.label).width;
                 const cw = bw + lw2 + 96;
-                const chx = cx - cw / 2;
-                const chy = cy + 236;
+                // F18: the chip joins the right verdict column (left-aligned under
+                // the sub) instead of floating centered under the stamp — clamped
+                // so the plate's right edge keeps a 44px frame margin at every
+                // camera state (the panel caught the unclamped column slicing at
+                // the frame edge).
+                const chx = Math.min(colX + 20, W - cw - 44);
+                const chy = cy + 4;
                 ctx.fillStyle = theme_1.PALETTE.white;
                 (0, theme_1.roundRect)(ctx, chx, chy, cw, 74, 37);
                 ctx.fill();
@@ -667,10 +721,14 @@ function quoteCardScene(g) {
         const gp = (0, easing_1.clamp01)((t - 200) / 700);
         if (gp > 0) {
             ctx.save();
-            ctx.globalAlpha = gp * (soft ? 0.22 : 0.3);
+            // F23 (visual-judgment report — THE GHOST MARK IS HEAVY): 0.3 alpha at
+            // 360px read as a watermark blob behind the pull-quote at feed scale.
+            // The whisper register: 0.13 (solid) / 0.10 (soft) and 300px — the
+            // glyph anchors the composition without competing with the serif.
+            ctx.globalAlpha = gp * (soft ? 0.10 : 0.13);
             const breath = 1 + Math.sin(t / 2400) * 0.025;
             ctx.translate(ruleX - 74 + 70, 560 - 130);
-            ctx.scale(breath, breath);
+            ctx.scale(breath * 0.84, breath * 0.84);
             (0, theme_1.setFont)(ctx, 360, 700, theme_1.FONT_DISPLAY);
             ctx.textAlign = 'left';
             ctx.fillStyle = accent;
@@ -786,26 +844,12 @@ function quoteCardScene(g) {
     // and commits (kS 0.30H → 0.36H, ky 0.52H → 0.58H, alpha 0.20 → 0.26) —
     // the deepened sheet plus the mark plus the re-staged host give every
     // quadrant committed ink (the ledger's "lower half empty" is dead).
+    // F24 (visual-judgment report — SIX SYSTEMS ON ONE FRAME): the quote
+    // frame stacked sheet + eyebrow + ghost mark + serif + foot rule + icon
+    // ring + K outline + host. The K outline RETIRES — typography owns the
+    // statement frame; the host and the ghost mark carry the right zone.
     {
-        const kp2 = (0, easing_1.clamp01)((t - 500) / 700);
-        if (kp2 > 0) {
-            ctx.save();
-            ctx.globalAlpha = kp2 * 0.26;
-            ctx.strokeStyle = theme_1.PALETTE.gold;
-            ctx.lineWidth = 18;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            const kS = H * 0.36;
-            const kx = W * 0.795, ky = H * 0.58;
-            ctx.beginPath();
-            ctx.moveTo(kx - kS * 0.40, ky - kS);
-            ctx.lineTo(kx - kS * 0.40, ky + kS);
-            ctx.moveTo(kx + kS * 0.30, ky - kS);
-            ctx.lineTo(kx - kS * 0.16, ky - kS * 0.04);
-            ctx.lineTo(kx + kS * 0.38, ky + kS);
-            ctx.stroke();
-            ctx.restore();
-        }
+        void 0; // retired (F24)
     }
     // host reacting
     const hp = (0, easing_1.clamp01)((t - 800) / 600);
@@ -1027,7 +1071,7 @@ function takeawaysScene(g) {
         // plate's right edge (1824) stays inside the frame under the certified
         // exit push (1857→1898 was the old worst case; 1824→1865).
         const cw = W * 0.5;
-        const x = W * 0.28;
+        const x = focus === 2 ? W * 0.16 : W * 0.28; // VFXW2-F42-CARDSTAGE: the middle focused beat re-stages left
         // FIX 3 (density payload): the "n of 3" kicker chip above the card —
         // the takeaway series' own navigation, content-true furniture at
         // readable register.
@@ -1076,6 +1120,11 @@ function takeawaysScene(g) {
         const pts = s.points || [];
         const dn = s.dataNumber;
         const titleLines = (0, charts_1.wrapText)(ctx, s.title, cw - 260, 44, 700);
+        // UPGRADE-R3 (visual review F-10): the focused card's serif title is a
+        // declared headline — the karaoke pill stands down for windows that
+        // repeat it (the same dedup the statement beats already run), so the
+        // spoken takeaway title stops printing twice on one frame.
+        (0, scene_context_1.declareOnScreenHeadline)(titleLines.join(' '));
         const pointLines = pts.map((pt) => (0, charts_1.wrapText)(ctx, pt, cw - 260, 34, 600)); // V3b: 30 -> 34 — the card's own READ floor
         let ptGap = 36;
         let lineStep = 44; // V3b: 40 -> 44 with the 34px points
@@ -1148,7 +1197,10 @@ function takeawaysScene(g) {
         });
         // C1 CARD DIET — the ONE number: the strip the stack height reserved.
         if (dn) {
-            const sy = y + ch - 138; // S28: 20px up — the band clears the caption pill top
+            // U-FIX F-13 (panel round 2): the strip clamps ABOVE the caption zone —
+            // c9-three's taller measured stack pushed the band's bottom into the
+            // 2-row caption pill, slicing "honest range" mid-line.
+            const sy = Math.min(y + ch - 138, theme_1.CAPTION_ZONE_TOP - 116);
             (0, collision_1.registerText)('takeaway:dataNumber', x + 40, sy, cw - 80, 100);
             ctx.fillStyle = theme_1.PALETTE.goldWash;
             (0, theme_1.roundRect)(ctx, x + 40, sy, cw - 80, 100, 16);
@@ -1191,9 +1243,17 @@ function takeawaysScene(g) {
                 // U-10 follow-up (pre-existing guard seal): the exit camera pushed even the
                 // clamped card 41px past the right edge (the 'takeaway-accent' criticals at
                 // 1075s). The camera-safe bound tightens to a 1735 design right edge.
-                const aw = 264, ah = 150;
+                // F42 (visual-judgment report — THE RAIL AT THE WRONG SIZE): the
+                // 264×150 vignette was a stamp beside a 960px card. The rail grows
+                // to 264×210 (+40% area) and its vertical band ALTERNATES per
+                // takeaway (0.30H / 0.40H / 0.35H) — the three beats stage their
+                // rail differently. The width stays: a 380px rail cannot sit right
+                // of the 0.5W main card inside the certified camera-safe right edge
+                // (1735) — the height + position variance is the fit that clears.
+                const aw = 264, ah = 210;
+                const ay = [H * 0.30, H * 0.40, H * 0.35][(focus - 1) % 3];
                 // R4/U1c: floored at 1528 — the card's right edge (1498) + 30px air.
-                const ax = Math.max(1528, Math.min(W * 0.805, 1735 - (aw + 32 + 16))), ay = H * 0.36; // REPORT-U9: rail shifted right of the card column's right edge
+                const ax = Math.max(1528, Math.min(W * 0.805, 1735 - (aw + 32 + 16))); // REPORT-U9: rail shifted right of the card column's right edge
                 const popA = (0, easing_1.easeOutBack)((0, easing_1.clamp01)((t - 900) / 700));
                 (0, theme_1.card)(ctx, ax - 16, ay - 44, aw + 32, ah + 62, { r: 20 });
                 ctx.save();
@@ -1211,11 +1271,18 @@ function takeawaysScene(g) {
                     // largest names = 42% of the 2025 return (the bar visualizes the
                     // share, not the count).
                     ctx.fillText('the 10 largest', ax, ay + 6);
+                    // U-FIX F-14 (panel round 2): the qualifier lives INSIDE the card
+                    // (second label row; the bar shifts down 30px to make room) — the
+                    // same-baseline version ran past the frame edge under the exit
+                    // camera and clipped mid-word ("retur…").
+                    (0, theme_1.setFont)(ctx, 34, 600);
+                    ctx.fillStyle = theme_1.PALETTE.inkSoft;
+                    ctx.fillText('of the 2025 return', ax, ay + 40);
                     ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.track, 0.35);
-                    (0, theme_1.roundRect)(ctx, ax, ay + 26, aw, 26, 13);
+                    (0, theme_1.roundRect)(ctx, ax, ay + 62, aw, 26, 13);
                     ctx.fill();
                     ctx.fillStyle = theme_1.PALETTE.upVivid;
-                    (0, theme_1.roundRect)(ctx, ax, ay + 26, aw * 0.42 * popA, 26, 13);
+                    (0, theme_1.roundRect)(ctx, ax, ay + 62, aw * 0.42 * popA, 26, 13);
                     ctx.fill();
                     (0, theme_1.setFont)(ctx, 44, 700, theme_1.FONT_DISPLAY);
                     ctx.fillStyle = theme_1.PALETTE.goldDeep;
@@ -1313,15 +1380,15 @@ function takeawaysScene(g) {
             // lands (shoulder (420, ~365) -> (546, 460) = 158px, inside the
             // 228px arm envelope at this rig).
             // B15 FIX (VISUAL MARKET REVIEW - TITLE PLATING): the 2.0-rig close-up's head top reached y~184 - inside the title band (the 'Know what you actually own' headline plated). The figure grounds at 0.645: the head clears the band, the dominance read holds.
-            (0, stickman_v2_1.drawStickmanV2)(ctx, 420, H * 0.645, 2.0, t, {
-                pose, alpha: hp, look: 0.6,
+            (0, stickman_v2_1.drawStickmanV2)(ctx, focus === 2 ? 1390 : 420, H * 0.645, 2.0, t, {
+                pose, alpha: hp, look: focus === 2 ? -0.6 : 0.6, // VFXW2-F42-HOSTSTAGE: the mirrored beat's host presents from the card's right side
                 prop: focus === 3 && rP <= 0.5 ? 'thumb' : undefined,
                 // AUDIT-PHASE-3: faceScale peak 1.65 -> 1.8 — the face draws
                 // larger during the reaction close-up; sclera eyes, brow
                 // arches, talk envelope read at feed scale.
-                faceScale: 1 + 0.8 * rP,
+                faceScale: 1 + 0.35 * rP, // VFXW2-F43-FACESCALE: reaction face peaks at the 1.35 law (was 1.8)
                 parallax: true,
-                contact: { x: 546, y: 492, hand: 'palm' },
+                contact: { x: focus === 2 ? 1262 : 546, y: 492, hand: 'palm' }, // VFXW2-F42-CONTACT: palm follows the re-staged card's right edge
             }, 35);
         }
     }
@@ -1380,7 +1447,14 @@ function commentPromptScene(g) {
     ctx.save();
     ctx.globalAlpha = ap;
     ctx.textAlign = 'center';
-    (0, theme_1.setFont)(ctx, 84, 700);
+    // VFXW2-F44-QUESTION: the question measures before it prints — a long
+    // question shrinks (84 → 56 floor) instead of running off the frame.
+    let fs44 = 84;
+    (0, theme_1.setFont)(ctx, fs44, 700);
+    while (fs44 > 56 && ctx.measureText(q).width > 1500) {
+        fs44 -= 4;
+        (0, theme_1.setFont)(ctx, fs44, 700);
+    }
     ctx.fillStyle = theme_1.PALETTE.ink;
     ctx.fillText(q, W / 2, H * 0.32);
     (0, theme_1.setFont)(ctx, 34, 600);
@@ -1448,8 +1522,15 @@ function commentPromptScene(g) {
         }
         return allPlaced;
     };
+    // F8 / SYS-1 (visual-judgment report): the fallback pass re-packed at a
+    // 28px "garnish floor" — the sub-floor request class the upload gate
+    // seals on (10 hits on the c10-comments frame). Every pass now reads at
+    // the 34px floor; the fallback tightens GAPS and padding instead of the
+    // glyph size (the same lever, no sub-floor text).
     if (!packAt(34, 28, 30, 26))
-        packAt(28, 14, 24, 20);
+        packAt(34, 14, 24, 20);
+    if (!placedComments.length)
+        packAt(34, 10, 20, 16);
     placedComments.forEach((pl) => {
         const i = pl.i;
         const c = comments[i];
@@ -1660,9 +1741,9 @@ function endScreenScene(g) {
     // R4/U8 (F15 — THE 34PX FLOOR IS THE LAW): the next-video title wrapped
     // at 29px — the sub-floor draw the render log caught at 1182-1192s while
     // SUBFLOOR_HITS went unchecked. It wraps at the floor now.
-    (0, charts_1.wrapText)(ctx, nextVideoTitle, 600, 34, 600).forEach((ln, i) => {
+    (0, charts_1.wrapText)(ctx, nextVideoTitle, 700, 34, 600).forEach((ln, i) => {
         ctx.fillText(ln, nx + 24, ny + 366 + i * 40);
-    });
+    }); // VFXW2-F46-TITLEWRAP: 700px wrap keeps titles at 2 lines, clear of the WATCH NEXT band
     ctx.restore();
     // AUDIT-ROUND-2 (fix 24, panel round 2 — "OR NOTHING"): the big soft
     // background K3D at whisper alpha was judged AGAIN as a ghost stamp
@@ -1866,9 +1947,9 @@ function endScreenScene(g) {
             // ("every source," / "linked below") — both fit the plate at the 34px
             // floor with the baseline pitch widened to match.
             (0, theme_1.setFont)(ctx, 34, 600);
-            ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.62);
+            ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.92); // VFXW2-F45-SUBROWS: sourcing rows in the 0.92 register (was 0.62 whisper on gold)
             ctx.textAlign = 'left';
-            const srcY = by + 132;
+            const srcY = by + 124; // VFXW2-F45-SUBROWS: row 2 baseline lands inside the plate (bottom by+140), descenders included
             (0, collision_1.registerText)('endScreen:sourcing', bx + 92, srcY - 62, 300, 84);
             ctx.fillText('every source,', bx + 92, srcY - 28);
             ctx.fillText('linked below', bx + 92, srcY + 10);

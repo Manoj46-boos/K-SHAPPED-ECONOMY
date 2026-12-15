@@ -1,6 +1,4 @@
 "use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.FIRST_UPLOAD_CUT_MS = exports.STATS = void 0;
 /**
  * R3 (F40/U4) — THE SINGLE SOURCE OF TRUTH for every number the film puts
  * on screen. Before this module, the same statistic was hard-coded per
@@ -15,6 +13,12 @@ exports.FIRST_UPLOAD_CUT_MS = exports.STATS = void 0;
  * Moody's Analytics (Mark Zandi), FactSet. Values the voice-over rounds
  * ("about 18%") stay compatible with these exact figures.
  */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.FIRST_UPLOAD_CUT_MS = exports.STATS = exports.DATA_AS_OF = void 0;
+// VFXW2-F56: the film's data-snapshot date — ONE string, derived
+// everywhere (beat title, disclaimer card, description tail) so a data
+// refresh is a one-line change, and the film DATES its own data on screen.
+exports.DATA_AS_OF = 'mid-July 2026';
 exports.STATS = {
     spYtd: { value: '+18.4%', label: 'S&P 500 · 12 mo', source: 'Investing.com' },
     nasdaqYtd: { value: '+22%', label: 'Nasdaq · 12 mo', source: 'Investing.com' },

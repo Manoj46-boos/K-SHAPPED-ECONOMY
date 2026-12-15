@@ -590,7 +590,11 @@ export function chartTwinScene(g: SceneCtx): void {
   const dotY = plotY1 + plotH1 - ((last1[1] - yMin1) / (yMax1 - yMin1)) * plotH1;
   charts.slice(0, 2).forEach((c, i) => {
     const x = x0 + i * (cw + gap);
-    const ap = clamp01((t - i * 260) / 650);
+    // U-FIX F-20 (panel round 2): the card PLATE + HEADER share one clock —
+    // both twins' headers build together; only the chart DRAW stays
+    // staggered (the 120ms draw cascade reads as sequence, the pale header
+    // read as a glitch).
+    const ap = clamp01((t - 150) / 650);
     ctx.save();
     ctx.globalAlpha = ap;
     ctx.translate(0, (1 - easeOutCubic(ap)) * 36);
@@ -630,7 +634,11 @@ export function chartTwinScene(g: SceneCtx): void {
       // chart"). S&P stays teal; Nasdaq — the star of the beat — renders
       // in display gold so the eye reads winner vs baseline instantly.
       series: [{ name: '', tone: i === 0 ? 'up' : 'gold', points: c.points }],
-      p: clamp01((t - 150 - i * 220) / 1100), // B18: full alpha <= 1.8s
+      // U-FIX F-20: the twin stagger tightens 220ms -> 120ms — at the cut's
+      // first quarter-second the right card's axis rendered as a ghost while
+      // the left chart was already building (verified at 85.2s); both cards
+      // now build visibly together, the cascade stays readable.
+      p: clamp01((t - 150 - i * 120) / 1100),
       t,
       yFormat: 'idx100', showYAxis: true, gridLines: 3,
       // Fix 5.7: the FEED-SCALE AXIS — 50px weight-600 inkSoft labels
@@ -740,6 +748,28 @@ export function chartTwinScene(g: SceneCtx): void {
 }
 
 // ── chartJourney: the generic annotated line chart scene ────────────────────
+
+// U-FIX F-04 (visual review): journey time axes are derived from the series'
+// own span and the beat's stated window — never a shared hardcoded array.
+// A chart whose axis contradicts its title is a trust defect for the
+// double-checker audience the film courts (Plain Bagel's clean-axes register).
+function deriveXLabels(points: Array<[number, number]>, spanLabel?: string): Array<{ at: number; label: string }> {
+  const maxX = points[points.length - 1][0] || 1;
+  const stops = [0, Math.round(maxX * 0.35), Math.round(maxX * 0.7), maxX];
+  const start = (() => {
+    const sl = String(spanLabel ?? 'past 12 months');
+    const m = sl.match(/since\s+(.+)/i);
+    if (m) return m[1].trim();
+    const m2 = sl.match(/past\s+(\d+)\s*months?/i);
+    if (m2) return `${m2[1]} mo ago`;
+    return sl;
+  })();
+  return stops.map((at, i) => ({
+    at,
+    label: i === 0 ? start : i === stops.length - 1 ? 'today' : `+${at} mo`,
+  }));
+}
+
 export function chartJourneyScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   // B7 FIX: the window/shelf props yield on journey charts — the plot's
@@ -1137,12 +1167,11 @@ export function chartJourneyScene(g: SceneCtx): void {
     // PANEL-9 R2: the hero journey chart now carries a real time axis —
     // x=0 is ~last October, the script dates the March low (x=11) and the
     // June record (x=20), so the stops line up with the annotations.
-    xLabels: [
-      { at: 0, label: 'last Oct' },
-      { at: 11, label: 'Mar' },
-      { at: 20, label: 'Jun' },
-      { at: 38, label: 'today' }, // VFXU17-TODAY: 55px left of the parked walker's shadow
-    ],
+    // U-FIX F-04: per-beat axis stops — the beat's own xLabels when it
+    // carries designed ones (c3-ndq's Mar/Jun anchors match its
+    // annotations), else derived from the series span + spanLabel.
+    xLabels: (s.xLabels as Array<{ at: number; label: string }> | undefined)
+      ?? deriveXLabels(series[0].points, s.spanLabel as string | undefined),
     // v3 (panel P1-1): beat-relative — the reveal RE-RUNS as the recovery
     // beat's VO explains it, instead of arriving pre-pinned at 1.0
     revealFrac: s.phase === 'recovery' ? Math.max(0.75, clamp01((bt - 800) / 4000)) : undefined,
@@ -1674,7 +1703,14 @@ export function chartJourneyScene(g: SceneCtx): void {
       // annotation's dot and POINT it (clearance solved by the renderer's
       // pointAt pass). One visible walk per content group.
       const walkClock = annoStep.live ? g.sceneT - 1150 : Math.max(0, g.p * g.d - 250);
-      const walkTarget = annoStep.live ? annoStep.x : annoStep.lastX;
+      // U-FIX F-07/F-12 (visual review): the step station stops at the plot's
+      // RIGHT shoulder — outside the plot rect AND the annotation column
+      // (journey:col* chips end ~1464; the old target landed at ~1401 and
+      // the body plated the column, 4-4s of critical host hits per sweep).
+      // He still takes the keyed step and the arrive pose POINTS at the
+      // annotation from the shoulder: contact without occlusion.
+      const plotRightJ = chartX + chartW;
+      const walkTarget = Math.max(annoStep.live ? annoStep.x : annoStep.lastX, plotRightJ + 45);
       const r = walkIn(walkClock, parkJ, walkTarget, 900, arriveJ, walkerRig, 11);
       hxJ = r.x; poseJ = r.walking ? r.pose : arriveJ; phaseJ = r.walking ? r.phase : undefined;
     } else {
@@ -3188,7 +3224,7 @@ export function gasPumpScene(g: SceneCtx): void {
   ctx.ellipse(px - 4, py + 352, 150, 26, 0, 0, Math.PI * 2);
   ctx.fill();
   // plinth base
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = PALETTE.white;
   ctx.strokeStyle = rgba(PALETTE.shadow, 0.35);
   ctx.lineWidth = 3;
   roundRect(ctx, px - 132, py + 300, 264, 46, 12);
@@ -3861,7 +3897,13 @@ export function recessionGaugeScene(g: SceneCtx): void {
       // D4 called "the overflowing chip", from the other side)
       const whoW = ctx.measureText(who).width;
       const plateW = whoW + 36 + 26 + 46;
-      card(ctx, W * 0.07, y, plateW, 88, { r: 26 });
+      // U-FIX F-17: the plates anchor to the DIAL's column (cx 0.68W, r 225)
+      // — the old W*0.07 frame pin stranded them in a far-left island with
+      // an empty mid-band between quote and instrument. The plate's right
+      // edge now sits 46px off the dial's left edge: quote and instrument
+      // read in one fixation. (Lower bound keeps the frame margin.)
+      const axPlate = Math.max(W * 0.055, W * 0.68 - 225 - plateW - 46);
+      card(ctx, axPlate, y, plateW, 88, { r: 26 });
       // R3 (U3): the plate of the sentence's quoted voice lights up — a gold
       // edge keyed to the same sentence hash the needle uses, so the quote
       // the VO is speaking is the plate the eye lands on. One event per
@@ -3872,17 +3914,17 @@ export function recessionGaugeScene(g: SceneCtx): void {
       if (g.speaking && i === u3fi) {
         ctx.strokeStyle = PALETTE.gold;
         ctx.lineWidth = 3;
-        roundRect(ctx, W * 0.07, y, plateW, 88, 26);
+        roundRect(ctx, axPlate, y, plateW, 88, 26);
         ctx.stroke();
       }
       // the quote bar — "a voice lives here" (the quoteCard glyph), toned to
       // the house's side: teal for the dissent, coral for the alarm
       ctx.fillStyle = toneC;
-      roundRect(ctx, W * 0.07 + 26, y + 22, 6, 44, 3);
+      roundRect(ctx, axPlate + 26, y + 22, 6, 44, 3);
       ctx.fill();
       ctx.fillStyle = toneC;
       ctx.textAlign = 'left';
-      ctx.fillText(who, W * 0.07 + 26 + 36, y + 55);
+      ctx.fillText(who, axPlate + 26 + 36, y + 55);
       ctx.restore();
     };
     if (swapInP > 0) {
@@ -4398,7 +4440,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
       // top edges visibly aim at the vanishing point.
       const tfx = Math.max(26, (VPX - x) * 0.24);   // toward the VP — steeper near plane
       const tfy = rh * 0.085;
-      ctx.fillStyle = rgba('#FFFFFF', 0.10 + 0.14 * depth);
+      ctx.fillStyle = rgba(PALETTE.white, 0.10 + 0.14 * depth);
       ctx.beginPath();
       ctx.moveTo(x - rw / 2, baseY - rh);
       ctx.lineTo(x + rw / 2, baseY - rh);
@@ -4480,9 +4522,9 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // room (verified in the before-render — pale slabs, LEDs on glass).
     // The bodies commit to a DEEP slate (#3E574D), the ink edge darkens to
     // 0.85, and the LED halos brighten — solid lit hardware, not panels.
-    const rackBody = '#3E574D';
+    const rackBody = PALETTE.rackBody; // U-FIX U6: tokenized (pixel-identical)
     const gTop = rgba(rackBody, 1);
-    const gBot = rgba(mixHex(rackBody, '#0E1B17', 0.35), 1);
+    const gBot = rgba(mixHex(rackBody, PALETTE.rackDeep, 0.35), 1);
       const g = ctx.createLinearGradient(0, baseY - rh, 0, baseY);
       g.addColorStop(0, gTop);
       g.addColorStop(1, gBot);
@@ -4505,7 +4547,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
       ctx.lineTo(x + rw / 2 - 2, baseY - rh);
       ctx.stroke();
     }
-    ctx.fillStyle = rgba('#FFFFFF', 0.06 + 0.2 * depth);
+    ctx.fillStyle = rgba(PALETTE.white, 0.06 + 0.2 * depth);
     roundRect(ctx, x - rw / 2, baseY - rh, rw, 3.5, 2);
     ctx.fill();
     // PHASE 2 (audit Table 6 — RACK INTERIORS) / B17 re-spec: the corridor
@@ -4519,7 +4561,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
     for (let u = 0; u < slats; u++) {
       const uy = baseY - rh + u * uH;
       // the unit separator — a chassis seam
-      ctx.strokeStyle = rgba('#FFFFFF', 0.10 + 0.10 * depth);
+      ctx.strokeStyle = rgba(PALETTE.white, 0.10 + 0.10 * depth);
       ctx.beginPath();
       ctx.moveTo(x - rw / 2 + 5, uy);
       ctx.lineTo(x + rw / 2 - 5, uy);
@@ -4527,7 +4569,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
       // the vent grille — three short hairlines right of center (the
       // drawn detail that says "hardware", not "slab")
       if (u < slats - 1 && rw > 34) {
-        ctx.strokeStyle = rgba('#FFFFFF', 0.07 + 0.08 * depth);
+        ctx.strokeStyle = rgba(PALETTE.white, 0.07 + 0.08 * depth);
         for (let v = 0; v < 3; v++) {
           const vy = uy + uH * (0.3 + v * 0.18);
           ctx.beginPath();
@@ -4637,7 +4679,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
       const heroS = 1.28;
       const fx = Math.max(26, (VPX - hx) * 0.24 * (1 / heroS));
       const fy = hh * 0.085 * (1 / heroS) + 6;
-      ctx.fillStyle = rgba('#FFFFFF', 0.16);
+      ctx.fillStyle = rgba(PALETTE.white, 0.16);
       ctx.beginPath();
       ctx.moveTo(hx - hw / 2, hBase - hh);
       ctx.lineTo(hx - hw / 2 + fx, hBase - hh + fy);
@@ -4666,7 +4708,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // it occludes.
     // UP-4 / F33: the hero joins the corridor's committed deep slate — one
     // material for the whole room (the corridor body moved to #3E574D).
-    ctx.fillStyle = rgba('#3E574D', 1);
+    ctx.fillStyle = rgba(PALETTE.rackBody, 1); // U-FIX U6
     roundRect(ctx, hx - hw / 2, hBase - hh, hw, hh, 10);
     ctx.fill();
     ctx.lineWidth = 2;
@@ -4689,7 +4731,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // / off states, not one blinking row). A cable tray runs the left
     // margin. The room's hero object reads as the machine the film says
     // it is — "AI infrastructure" with visible compute.
-    ctx.strokeStyle = rgba('#FFFFFF', 0.13);
+    ctx.strokeStyle = rgba(PALETTE.white, 0.13);
     ctx.lineWidth = 1.2;
     for (let u = 1; u <= 8; u++) {
       const uy = hBase - hh + (hh * u) / 9;
@@ -4723,12 +4765,12 @@ export function aiDatacenterScene(g: SceneCtx): void {
         }
       }
       // faceplate inset — the unit's front bezel
-      ctx.strokeStyle = rgba('#FFFFFF', 0.10);
+      ctx.strokeStyle = rgba(PALETTE.white, 0.10);
       ctx.lineWidth = 1;
       roundRect(ctx, hx - hw / 2 + 14, uy + 5, hw - 42, unitH - 12, 3);
       ctx.stroke();
       // two vent slot pairs — the chassis' airflow face
-      ctx.strokeStyle = rgba('#FFFFFF', 0.085);
+      ctx.strokeStyle = rgba(PALETTE.white, 0.085);
       ctx.lineWidth = 2;
       for (let vslot = 0; vslot < 2; vslot++) {
         const vy = uy + 12 + vslot * 9;
@@ -4754,7 +4796,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
         const on = Math.sin(t / (150 + led * 70) + u * 2.3 + led * 1.1) > 0.1 || u === sweepU;
         const lx = hx + hw / 2 - 30 - led * 11;
         const ly = uy + unitH / 2;
-        ctx.fillStyle = on ? (led === 0 ? PALETTE.gold : PALETTE.upVivid) : rgba('#FFFFFF', 0.13);
+        ctx.fillStyle = on ? (led === 0 ? PALETTE.gold : PALETTE.upVivid) : rgba(PALETTE.white, 0.13);
         ctx.beginPath();
         ctx.arc(lx, ly, 3.4, 0, Math.PI * 2);
         ctx.fill();
@@ -4770,7 +4812,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
     ctx.stroke();
     // the load meter — gold, breathing
     const load = 0.35 + 0.3 * Math.sin(t / 640 + 1.9);
-    ctx.fillStyle = rgba('#FFFFFF', 0.22);
+    ctx.fillStyle = rgba(PALETTE.white, 0.22);
     roundRect(ctx, hx - hw / 2 + 12, hBase - 24, hw - 24, 8, 4);
     ctx.fill();
     ctx.fillStyle = rgba(PALETTE.gold, 0.9);
@@ -4818,6 +4860,12 @@ export function aiDatacenterScene(g: SceneCtx): void {
   // mid-scene and the eye tracks the voice (the gauge plate-edge grammar).
   const focusIdx = u3K > 0 && u3At >= 0 ? (u3K - 1) % Math.max(1, stats.length) : -1;
   stats.forEach((st, i) => {
+    // U-FIX F-08 (panel round 2): a card whose content phase has not arrived
+    // does not DRAW AT ALL — the keep-alpha floor in statCard turned the
+    // not-yet-due plates into blank colour slabs at the beat's start (the
+    // panel's "present-and-empty" verdict). Absent beats blank; arrived
+    // beats arrive populated (first card's clock tightened 300/500 -> 150/380).
+    if (g.phaseIdx < i && g.phase !== 'echo') return;
     // R3 (U3): the sentence-focused card RE-PRESSES — the same land
     // grammar at half strength (3px micro-shake in the 120ms after the
     // card's event), so the reading row re-acknowledges the voice.
@@ -4849,12 +4897,15 @@ export function aiDatacenterScene(g: SceneCtx): void {
       // U1a: the reading row advances WITH the content phases — one card
       // per group (build/annotate/payoff), all landed at echo. The 50s
       // stage's payload no longer front-loads inside 1.4s.
-      p: clamp01((t - 300 - i * 280) / 500)
+      p: clamp01((t - (i === 0 ? 150 : 300) - i * 280) / (i === 0 ? 380 : 500))
         * (g.phase === 'echo' || g.phaseIdx >= i
-          ? (g.phaseIdx === i && g.phase !== 'echo' ? clamp01((g.p * g.d - 400) / 500) : 1)
+          ? (g.phaseIdx === i && g.phase !== 'echo' ? clamp01((g.p * g.d - 300) / 500) : 1)
           : 0),
       t,
-      landT: 800 + i * 280, // P2 U9: the 2-frame land settle fires at the card's own impact
+      // U-FIX F-08/F-19: the numeral's roll clock keys to the plate's OWN
+      // arrival — text lands with the plate; the stagger stays, the empty
+      // state dies.
+      landT: (i === 0 ? 150 : 300) + i * 280,
     });
     // U-04/FL-08: the persistent spoken-card edge (rotates at sentence
     // boundaries — see the focusIdx note above).
@@ -5207,7 +5258,30 @@ export function statCardsScene(g: SceneCtx): void {
     const cy2 = hy0 + hh + 24; // B12: 10px raise — mapped bottom clears the 40px band
     ctx.save();
     ctx.globalAlpha = cp2;
-    registerRect(`statCards:chip${i}`, cx2, cy2, hw / 2 - 40, 84);
+    // U-FIX F-06: the label wrap runs BEFORE the plate registers so the
+    // chip GROWS to fit its content (up to 3 rows at the 34px floor) —
+    // the old path wrapped to 2 rows and silently dropped the rest
+    // ("rated the economy 'excellent' or" — the "'good' — one in six"
+    // tail vanished). The repo law: wrap or shorten, never slice.
+    setFont(ctx, 34, 600);
+    const shortF6 = String(c.label ?? '').split(' · ')[0];
+    const cx2F6 = cx2, cy2F6 = cy2;
+    // U-FIX F-06 hotfix: the numeral width measures here with its OWN local
+    // size walk (the previous draft read `numSize17` before its declaration —
+    // a TDZ crash that error-rendered every statCards beat at 313/678/734s).
+    let numSizeF6 = 62;
+    setFont(ctx, numSizeF6, 700);
+    let bwF6 = ctx.measureText(c.big).width;
+    const maxBwF6 = hw / 2 - 260;
+    while (numSizeF6 > 46 && bwF6 > maxBwF6) {
+      numSizeF6 -= 3;
+      setFont(ctx, numSizeF6, 700);
+      bwF6 = ctx.measureText(c.big).width;
+    }
+    const maxLWF6 = cx2F6 + (hw / 2 - 40) - 24 - (cx2F6 + 34 + bwF6 + 22);
+    const glF6 = maxLWF6 > 140 ? wrapText(ctx, shortF6, maxLWF6, 34, 600).slice(0, 3) : [shortF6];
+    const chipHF6 = glF6.length > 2 ? 114 : 84;
+    registerRect(`statCards:chip${i}`, cx2, cy2, hw / 2 - 40, chipHF6);
     const sqC = settleSquash(t - (1500 + i * 550 + 700)); // D2 settle
     if (sqC.sy !== 1) {
       ctx.translate(cx2 + (hw / 2 - 40) / 2, cy2 + 42);
@@ -5219,17 +5293,17 @@ export function statCardsScene(g: SceneCtx): void {
     // rect in all three.
     if (valuePlane === 'card') {
       ctx.fillStyle = PALETTE.white;
-      roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 42);
+      roundRect(ctx, cx2, cy2, hw / 2 - 40, chipHF6, Math.min(42, chipHF6 / 2));
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = rgba(ct.main, 0.5);
-      roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 42);
+      roundRect(ctx, cx2, cy2, hw / 2 - 40, chipHF6, Math.min(42, chipHF6 / 2));
       ctx.stroke();
     } else if (valuePlane === 'room') {
       // the room slab, one register down (theme.toneRoom's mix) and sharp —
       // unmistakably NOT a pill
       ctx.fillStyle = roomFill(String(c.tone || 'up'));
-      roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 3);
+      roundRect(ctx, cx2, cy2, hw / 2 - 40, chipHF6, 3);
       ctx.fill();
       // 100-JUDGE VISUAL AUDIT (Fix 2 — THE GHOST CHIP): the bare room slab
       // on the toned plate measured near-invisible, so the demoted numeral
@@ -5237,7 +5311,7 @@ export function statCardsScene(g: SceneCtx): void {
       // rule anchor the chip: a deliberate entry, not a stray number.
       ctx.lineWidth = 2;
       ctx.strokeStyle = rgba(PALETTE.ink, 0.28);
-      roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 3);
+      roundRect(ctx, cx2, cy2, hw / 2 - 40, chipHF6, 3);
       ctx.stroke();
       ctx.fillStyle = PALETTE.gold;
       roundRect(ctx, cx2 + 30, cy2 + 16, 44 * easeOutCubic(cp2), 5, 2.5);
@@ -5269,12 +5343,11 @@ export function statCardsScene(g: SceneCtx): void {
     // column yields (the VO carries the full text).
     setFont(ctx, 34, 600);
     ctx.fillStyle = valuePlane === 'card' ? PALETTE.inkSoft : PALETTE.ink; // V3b: desk reads ink
-    const short = String(c.label ?? '').split(' · ')[0];
-    const maxLW = cx2 + (hw / 2 - 40) - 24 - (cx2 + 34 + bw + 22);
-    if (maxLW > 140) {
-      const gl = wrapText(ctx, short, maxLW, 34, 600).slice(0, 2);
-      const baseY = gl.length > 1 ? cy2 + 40 : cy2 + 54;
-      gl.forEach((ln, li) => {
+    // U-FIX F-06: draw the pre-wrapped rows (up to 3, plate grew above) —
+    // no row is ever dropped to fit.
+    if (maxLWF6 > 140) {
+      const baseY = glF6.length > 1 ? cy2 + 40 : cy2 + 54;
+      glF6.forEach((ln, li) => {
         ctx.fillText(ln, cx2 + 34 + bw + 22, baseY + li * 30);
       });
     }
@@ -5744,7 +5817,7 @@ export function ownerWorkerScene(g: SceneCtx): void {
       ctx.arc(0, 0, r2 * 0.62, 0, Math.PI * 2);
       ctx.stroke();
       // specular crescent — the one bright thing on the coin
-      ctx.strokeStyle = '#F7EFD8';
+      ctx.strokeStyle = PALETTE.ledgerIvory; // U-FIX U6: tokenized, pixel-identical
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(0, 0, r2 * 0.74, -2.2, -1.1);
@@ -6389,20 +6462,26 @@ export function oddsSpreadScene(g: SceneCtx): void {
       // the CONSENSUS tick (the marker carrying 'average') and the MODEL
       // HIGH tick (the last marker) — the track above, summarized. Every
       // number derives from the shipped markers; nothing new is claimed.
-      const insetP = clamp01((g.beatP - 0.70) / 0.02);
+      const insetP = clamp01((g.beatP - 0.715) / 0.02);
       if (insetP > 0 && markers.length >= 5) {
         const lowV = markers[0].at as number;
         const highV = markers[markers.length - 1].at as number;
         const avgM = markers.find((m) => String(m.label ?? '').toLowerCase().includes('average'));
         const avgV = (avgM?.at as number) ?? (lowV + highV) / 2;
-        const ix = 1090; // VFXU7-INSET + VFXW2-F37B-INSETROWS: iy 78 / ih 148 — two label rows, no overprint
-        const iy = 78;
+        const ix = 1090; // VFXU7-INSET + VFXW2-F37B-INSETROWS: iy 100 / ih 148 — two label rows, no overprint
+        // U-FIX F-12: iy 78 -> 100 — the exit camera's lift mapped the plate
+        // top to y ~48, riding 13-17px into the room-rail band (y 12-66) on
+        // three sampled seconds. 100 keeps the mapped top below the rail at
+        // the worst certified camera.
+        const iy = 100;
         const iw = 560;
         const ih = 148;
         ctx.save();
         ctx.globalAlpha = easeOutCubic(insetP);
         ctx.translate(0, (1 - easeOutCubic(insetP)) * 22);
-        registerRect('odds:inset', ix, iy, iw, ih);
+        // U-FIX F-12: the plate registers ONCE — card() already auto-registers
+        // its own rect; the explicit duplicate made the guard count the inset
+        // against itself (3s of self-overlap at the seam handoff).
         card(ctx, ix, iy, iw, ih, { r: 22 });
         setFont(ctx, 34, 700);
         ctx.fillStyle = PALETTE.ink;
@@ -6484,7 +6563,11 @@ export function oddsSpreadScene(g: SceneCtx): void {
   // slot the 80% card needs (it previously exhausted every band and never
   // drew — the spread's right end was amputated).
   const HOST_X = 1496;
-  const HOST_RESERVE: [number, number] = [HOST_X - 118, HOST_X + 144];
+  // U-FIX F-03/F-12: the reserve now covers the REGISTERED hip band
+  // (1333-1659 at the 1.85 rig) — the old ±118/+144 let the 48% marker
+  // card's right edge slide 37px under the hip (32s of samples once the
+  // cards joined the guard's registry).
+  const HOST_RESERVE: [number, number] = [HOST_X - 170, HOST_X + 168];
   const CX_MIN = 340;
   const CX_MAX = 1600;
   const placeCard = (
@@ -6524,7 +6607,12 @@ export function oddsSpreadScene(g: SceneCtx): void {
             const hits = placedSpans.some((p) => x1 > p.x0 + 2 && p.x1 > x0 + 2 && bottom > p.top + 2 && p.bottom > top + 2);
             const hitsHost = x1 > HOST_RESERVE[0] && x0 < HOST_RESERVE[1]; // R4/U1b: the reserve governs EVERY band — the 'above' exemption let the highest-forecast card plate the presenter's head (975-1002s)
             const hitsCloser = band !== 'above' && bottom > CLOSER_TOP;
-            if (!hits && !hitsHost && !hitsCloser) {
+            // U-FIX F-12 (c8-odds title class): the scene-title band joins the
+            // exclusions — an above-band card at y 166-374 plated the title
+            // text 76px deep for 46s of samples (the packer never knew the
+            // band was spoken-for).
+            const hitsTitle = top < 285 && x1 > 170 && x0 < 1135;
+            if (!hits && !hitsHost && !hitsCloser && !hitsTitle) {
               placedSpans.push({ band, x0, x1, top, bottom });
               return { band, cx, top, w: wTry, h: hT, lines: linesT ?? [] };
             }
@@ -6563,12 +6651,17 @@ export function oddsSpreadScene(g: SceneCtx): void {
   // every marker card slide clear by construction; the fixed slot survives
   // only as the crowded fallback.
   const kickerTxt = String(s.kicker ?? '');
+  // U-FIX F-12 (c8-odds title class): the kicker parks as a SUBTITLE under
+  // the scene title (y 292-346, centred on the title column) and its span
+  // joins the packer's reserved list FIRST — the old above-band pack landed
+  // at y 224-368 and plated the title text 36px deep (46s of samples).
+  const KICK_Y = 292;
   let kickerPos: { band: BandName; cx: number; top: number } | null = null;
   if (kickerTxt) {
     setFont(ctx, 40, 700);
     const kw = ctx.measureText(kickerTxt).width + 56;
     setFont(ctx, 34, 600);
-    kickerPos = placeCard(W * 0.3, kw, 54, false); // F16: the kicker packs left-of-centre — its centre span reserved the whole above band and starved the 80% card's slot
+    placedSpans.push({ band: 'above' as BandName, x0: W * 0.34 - kw / 2, x1: W * 0.34 + kw / 2, top: KICK_Y - 8, bottom: KICK_Y + 62 });
   }
   // the spread chip measures into the same system (rope midpoint)
   // VFXW2-F39-SPREADTXT: the chip's text derives from the shipped markers —
@@ -6701,6 +6794,12 @@ export function oddsSpreadScene(g: SceneCtx): void {
       // a stale font between measure and draw was the whole defect.
       setFont(ctx, 34, 600);
       pos.lines.forEach((ln: string, j: number) => ctx.fillText(ln, cx2, cy2 + 42 + j * 32));
+      // U-FIX F-03: the marker cards join the guard's registry — they were
+      // the only reading plates on this beat invisible to the collision
+      // gate (a future packer regression would ship uncounted). Registered
+      // exactly as drawn, text separate from plate.
+      registerRect(`oddsSpread:markerCard${i}`, cx2 - cw2 / 2, cy2, cw2, chh2);
+      registerText(`oddsSpread:markerTxt${i}`, cx2 - cw2 / 2, cy2, cw2, chh2);
     }
     ctx.restore();
   });
@@ -6784,12 +6883,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
     // R2 (upgrade pack): the kicker renders where the MEASURED packer put it
     // (above-band, packed FIRST — guaranteed clear of every marker card and
     // of the closer); the fixed H*0.585 slot survives as the fallback.
-    if (kickerPos) {
-      const kTop = kickerPos.band === 'above' ? trackY - 100 - 54 : bandsY[kickerPos.band](0);
-      ctx.fillText(String(s.kicker), kickerPos.cx, kTop + 44);
-    } else {
-      ctx.fillText(String(s.kicker), W / 2, H * 0.585);
-    }
+    ctx.fillText(String(s.kicker), W * 0.34, KICK_Y + 44);
     ctx.restore();
   }
   const cl = clamp01((t - 5200) / 800);
@@ -6816,7 +6910,10 @@ export function oddsSpreadScene(g: SceneCtx): void {
   // restated as a second composition. Rise+scale pop per chip, 30px text,
   // registered. Pure fn of beatP — scrub-safe.
   {
-    const seamO = clamp01((g.beatP - 0.55) / 0.02) * (1 - clamp01((g.beatP - 0.70) / 0.02)); // VFXU8-HANDOFF: chips fade as the range inset lands
+    // U-FIX F-12: the fade completes at beatP 0.695 and the inset lands at
+    // 0.715 — the old 0.70/0.70 handoff co-staged both for ~3s (two fixed
+    // plates in one band, guard-counted).
+    const seamO = clamp01((g.beatP - 0.55) / 0.02) * (1 - clamp01((g.beatP - 0.685) / 0.01));
     const markersO = (s.markers as Array<{ at: number; label?: string }> | undefined) || [];
     if (seamO > 0 && markersO.length >= 3) {
       const cons = markersO.find((m) => m.at === 25)?.at ?? 25;

@@ -199,6 +199,15 @@ export const SCRIPT: ChapterSpec[] = [
           'And that last one had a genuinely wild ride to get there. It fell hard in March, into the low-23,000s, on a tariff-driven selloff. Then it ripped more than 30% off that low in about ten weeks, crossing 30,000 for the first time ever in early June. Both the S&P and Nasdaq hit fresh all-time highs this summer, and even after a pullback the last couple of weeks, they\u2019re still sitting within a few percent of those peaks.',
         pauseAfter: 600,
         scene: P('chartJourney', 'c3-ndq', {
+          // U-FIX F-04: the axis belongs to the beat — designed stops that match
+          // the annotations (Mar low, Jun record) over a past-12-months window.
+          spanLabel: 'past 12 months',
+          xLabels: [
+            { at: 0, label: 'last Oct' },
+            { at: 11, label: 'Mar' },
+            { at: 20, label: 'Jun' },
+            { at: 38, label: 'today' },
+          ],
           title: 'Nasdaq-100 · the ride to a record',
           source: 'Investing.com',
           yFormat: 'ndx',
@@ -336,6 +345,7 @@ export const SCRIPT: ChapterSpec[] = [
           'Gallup has tracked Americans\u2019 economic mood since 1996. This May, its Economic Confidence Index cratered to negative 45 — tying its worst reading since October 2022. Only 16% of Americans — roughly one in six — rated the economy “excellent” or “good.” Roughly half called it “poor.”',
         pauseAfter: 600,
         scene: P('chartJourney', 'c4-gallup', {
+          spanLabel: 'past 12 months', // U-FIX F-04
           pinComp: 0, // VFXW2-F34: designed comp rotation across the consecutive journey run
           title: 'Gallup Economic Confidence Index',
           source: 'Gallup',
@@ -362,6 +372,7 @@ export const SCRIPT: ChapterSpec[] = [
           'Here\u2019s the part a lot of coverage missed, because it happened after most of that coverage was published: that number has since climbed back to around negative 33 to negative 35 in June and July. So if you\u2019re the kind of person who double-checks a video essay\u2019s numbers — good, you should be — no, confidence hasn\u2019t stayed frozen at a 2022 low. It clawed back real ground.',
         pauseAfter: 550,
         scene: P('chartJourney', 'c4-gallup', {
+          spanLabel: 'past 12 months', // U-FIX F-04
           pinComp: 1, // VFXW2-F34: comp 1 — the desk-drop staging, walker parks left
           title: 'Gallup Economic Confidence Index',
           source: 'Gallup',
@@ -417,6 +428,7 @@ export const SCRIPT: ChapterSpec[] = [
           'Same story from the University of Michigan. Its Consumer Sentiment Index cratered to an all-time low in May, hit by that same energy-price spike. It\u2019s climbed for two straight months since, up to a five-month high in July — but it\u2019s still down roughly 12% from a year earlier, and the survey\u2019s own director put it bluntly: “consumers are hardly ebullient about the economy.”',
         pauseAfter: 600,
         scene: P('chartJourney', 'c4-umich', {
+          spanLabel: 'past 12 months', // U-FIX F-04
           pinComp: 2, // VFXW2-F34: comp 2 — raised plot, third rung of the rotation
           title: 'University of Michigan · Consumer Sentiment',
           source: 'University of Michigan',
@@ -507,6 +519,7 @@ export const SCRIPT: ChapterSpec[] = [
           'And it shows up in hard data, not just vibes. New York Fed researchers tracked real retail spending since January 2023 and found it\u2019s been driven almost entirely by households earning more than $125,000 a year. Spending among households earning under $40,000 actually fell for a stretch — it didn\u2019t climb back to its January 2023 level until the middle of 2024.',
         pauseAfter: 600,
         scene: P('chartJourney', 'c5-nyfed', {
+          spanLabel: 'since Jan 2023', // U-FIX F-04: the axis must match the title
           title: 'Real retail spending since Jan 2023',
           source: 'NY Fed · Liberty Street Economics',
           yFormat: 'idx100',
@@ -726,6 +739,7 @@ export const SCRIPT: ChapterSpec[] = [
           'And even inside that debt pile, there\u2019s a K-shape of its own: borrowers with strong credit — prime and super-prime — are largely fine. The delinquencies are concentrated in, and rising fastest among, the borrowers who had the least room to begin with: near-prime and subprime.',
         pauseAfter: 600,
         scene: P('chartJourney', 'c7-debtk', {
+          spanLabel: 'since Jan 2023', // U-FIX F-04
           pinComp: 0, // VFXW2-F34: designed comp rotation for the ch7 journey pair
           title: 'A K-shape inside the debt pile',
           source: 'NY Fed',
@@ -746,6 +760,7 @@ export const SCRIPT: ChapterSpec[] = [
           'Here\u2019s a genuinely surprising wrinkle, too: for most of the last few decades, the office job was the “safe” one. That\u2019s flipped, at least at the margins. Employment in finance, information, and professional business services — call it core white-collar work — has shrunk about 2% since April 2023, while every other sector combined has grown almost 4% over the same span.',
         pauseAfter: 600,
         scene: P('chartJourney', 'c7-collar', {
+          spanLabel: 'since April 2023', // U-FIX F-04: the axis must match the title
           pinComp: 1, // VFXW2-F34: comp 1 desk-drop — the second run visibly re-stages
           title: 'Employment since April 2023',
           source: 'Axios / Fortune · BLS-based',

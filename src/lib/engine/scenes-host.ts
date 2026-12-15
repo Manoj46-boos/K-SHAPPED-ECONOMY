@@ -1366,7 +1366,17 @@ export function hostSceneV2(g: SceneCtx): void {
   // the reverse).
   if (g.s.twistChip) {
     const chipT = g.s.twistChip as { label?: string };
-    drawTwistChip(ctx, W, t, chipT.label ?? 'THE TWIST', 300, 6500);
+    // U-FIX F-12 (c8-twist): the chip takes the bottom-left lane (the same
+    // slot the tease chip dropped to in F11 round 2) — the reaction push
+    // carries the close-up host's dome into the top-left kicker row on every
+    // re-split replay (7s of dome-vs-chip at 1Hz), and the full-body
+    // envelope bottoms at ~719, so the lane below it is the only figure-free
+    // home in the left column. Above the caption pill, below the envelope.
+    // U-FIX F-12 (c8-twist), final lane: the close-up host owns the whole
+    // left column during his sentence-boundary travels (head dome y 159-292,
+    // hip/feet y 406-785 — every left-lane row plates him). The chip takes
+    // the clear right-bottom corner above the caption zone instead.
+    drawTwistChip(ctx, W, t, chipT.label ?? 'THE TWIST', 300, 6500, CAPTION_ZONE_TOP - 116, W - (String(chipT.label ?? 'THE TWIST').length * 19 + 56) - 48);
   }
   // U6b (visual-audit upgrade 6): the fundSplit TEASE — at the group's 55%
   // seam the twist beat announces where the payoff lives ('the twist is
@@ -1419,7 +1429,11 @@ export function splitNumbersScene(g: SceneCtx): void {
   bokehField(ctx, W, H, t, { intensity: 0.9, seed: 12 });
   const mode = (s.mode as string) || 'left';
 
-  const panelW = W * (mode === 'vs' || mode === 'vs-punch' ? 0.38 : 0.42);
+  // U-FIX F-16: the single-panel modes widen 0.42W -> 0.52W — the 'left'
+  // mode's right ~45% shipped as bare wall behind the host (verified at
+  // 12.4-26s); the panel now carries the frame's centre mass and the host
+  // lane keeps its third. The vs modes keep their twin-panel geometry.
+  const panelW = W * (mode === 'vs' || mode === 'vs-punch' ? 0.38 : 0.52);
   // B1 FIX (100-JUDGE PANEL REPORT §2.2 — THE FIRST STAT BEAT): the single-
   // panel modes' number panel measured 0.38W × 0.44H = 16.7% — UNDER the
   // composition system's own 18% hero floor, and (unlike the vs mode) it
@@ -1427,7 +1441,7 @@ export function splitNumbersScene(g: SceneCtx): void {
   // one split-card object ≥ 18% area". The panel widens to 0.42W × 0.44H
   // = 18.5% in the left/right modes and registers as the beat's hero
   // object below — the opening stat beat now carries a registered hero.
-  const panelH = H * 0.44;
+  const panelH = H * (mode === 'vs' || mode === 'vs-punch' ? 0.44 : 0.50); // U-FIX F-16: single-panel hero grows with the width
   const lx = W * 0.07;
   const rx = W * 0.55;
   const py = H * 0.17;
@@ -1592,10 +1606,15 @@ export function splitNumbersScene(g: SceneCtx): void {
         // the host's feet stand ON the field, the grounded read the vs
         // mode has always had) with the dot presence raised (0.78 ink,
         // 8px radius) so it reads as counted mass, not whisper texture.
-        const cols = 30;
-        const pit = 34;
-        const startX = mode === 'left' ? lx : rx + panelW - cols * pit - 8;
-        for (let di = 0; di < 60; di++) {
+        // U-FIX F-16 (panel round 2): the band spans the FULL frame width in
+        // the single-panel modes (52 columns at 32px pitch, ~1660px) — the
+        // panel-round-2 review passed the widened panel but flagged the dot
+        // band stopping at its edge, leaving the right third bare. The field
+        // now grounds the presenter across the whole bottom.
+        const cols = 52;
+        const pit = 32;
+        const startX = mode === 'left' ? W * 0.07 : W * 0.93 - cols * pit;
+        for (let di = 0; di < 104; di++) {
           const col = di % cols;
           const row = Math.floor(di / cols);
           ctx.fillStyle = rgba(halfTone, 0.78);
@@ -1614,7 +1633,10 @@ export function splitNumbersScene(g: SceneCtx): void {
         ctx.restore();
       }
     }
-    const hxSingle = mode === 'left' ? W * 0.52 : W * 0.475;
+    // U-FIX F-16 (panel round 2): the host stands ADJACENT to the widened
+    // panel (panel right edge 0.59W) — the old 0.862W staging left the
+    // frame's right third bare wall beyond the presenter.
+    const hxSingle = mode === 'left' ? W * 0.655 : W * 0.44;
     // the contact verb is a DESIGNED touch — declare the touched panel's
     // registered stat rows so the hand-vs-text pass exempts them (the same
     // grammar chartJourney's walker uses for the plot and axis bands).
@@ -1932,14 +1954,14 @@ function drawNumberPanel(
 // A 6.5s-lifetime countdown pill with the film's own pulse language
 // (bob / shimmer sweep / breathing halo). One addressable promise, two
 // firings: the cold open (the timestamp) and the twist beat itself (NOW).
-function drawTwistChip(ctx: CanvasRenderingContext2D, W: number, t: number, txt: string, chipIn: number, life: number): void {
+function drawTwistChip(ctx: CanvasRenderingContext2D, W: number, t: number, txt: string, chipIn: number, life: number, rowY = 168, chipX?: number): void {
   const ap = clamp01((t - chipIn) / 800) * (1 - clamp01((t - chipIn - life) / 500));
   if (typeof process !== 'undefined' && process.env.TWIST_DEBUG) console.log('[twistchip]', t, ap, txt);
   if (ap <= 0) return;
   ctx.save();
   setFont(ctx, 34, 600);
   const tw = ctx.measureText(txt).width;
-  const cx = W * 0.05; // bottom-left anchor: centered, it plated the presenting host's feet at the 2.5x scale
+  const cx = chipX ?? W * 0.05; // bottom-left anchor: centered, it plated the presenting host's feet at the 2.5x scale
   const bob = Math.sin(t / 1400 * Math.PI * 2) * 3;
   // F11/U6b (visual-audit upgrade 6): the chip moves to the KICKER ROW
   // (y 168) — the band the eye already reads for headers — instead of
@@ -1947,7 +1969,10 @@ function drawTwistChip(ctx: CanvasRenderingContext2D, W: number, t: number, txt:
   // read as orphaned chrome beside the presenter's feet. Same pill, same
   // pulse; both call sites (the cold open's timestamp chip and the twist
   // beat's NOW chip) ride this constant.
-  const cy = 168 + bob;
+  // U-FIX F-12 (c8-twist class): the caller may drop the chip below the
+  // presenter's dome band (dome y 159-292 during the re-split entrance
+  // replays) — the kicker-row chip plated the dome 7s of every 15s window.
+  const cy = rowY + bob;
   registerRect('twistChip', cx, cy, tw + 56, 54); // VFXW2-F2-CHIPREG: the clamp now keeps the chip on-frame during the hero dolly
   glowBlob(ctx, cx + (tw + 56) / 2, cy + 27, (tw + 56) * 0.62, PALETTE.gold,
     (0.08 + 0.08 * (0.5 + 0.5 * Math.sin(t / 900 * Math.PI * 2))) * ap);

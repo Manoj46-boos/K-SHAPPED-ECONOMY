@@ -3270,6 +3270,11 @@ export function drawStickmanV2(
     const sMin = Math.max(1, Math.ceil(34 / Math.max(0.6, scale)));
     let cardW = 52;
     let cardH = 64;
+    // UPGRADE-R2b (visual review F-02b): the card label wraps to TWO rows
+    // inside the measured plate width — sizing happens HERE so the plate
+    // grows before it draws (the old code hard-sliced at 19 chars and
+    // shipped "of 500 decide th..." on the bigText payoff card).
+    let labRows: string[] = [];
     if (r.holdCardData) {
       ctx.font = `700 ${sMin}px Inter, sans-serif`;
       // panel regression fix: the grown card clipped at the frame edge on
@@ -3279,7 +3284,19 @@ export function drawStickmanV2(
       const vMaxW = Math.max(40, Math.min(66, ctx.measureText(r.holdCardData.value).width));
       cardW = Math.max(52, vMaxW + 16);
       cardW = Math.min(84, cardW);
-      cardH = Math.max(64, 34 + sMin + 10 + Math.ceil(sMin * 0.9));
+      ctx.font = `600 ${sMin}px Inter, sans-serif`;
+      const labMax = cardW - 8;
+      const words = r.holdCardData.label.split(' ');
+      const rows: string[] = [];
+      let cur = '';
+      for (const w of words) {
+        const trial = cur ? cur + ' ' + w : w;
+        if (ctx.measureText(trial).width > labMax && cur) { rows.push(cur); cur = w; }
+        else cur = trial;
+      }
+      if (cur) rows.push(cur);
+      labRows = rows.slice(0, 2);
+      cardH = Math.max(64, 34 + sMin + 10 + Math.ceil(sMin * 0.9) * labRows.length);
     }
     ctx.fillStyle = PALETTE.card;
     roundRect(ctx, -4, -30, cardW, cardH, 7);
@@ -3300,10 +3317,8 @@ export function drawStickmanV2(
       ctx.fillText(r.holdCardData.value, 4, 9);
       ctx.font = `600 ${sMin}px Inter, sans-serif`;
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.9);
-      const lab = r.holdCardData.label.length > 20
-        ? r.holdCardData.label.slice(0, 19) + '...'
-        : r.holdCardData.label;
-      ctx.fillText(lab, 4, 9 + sMin + 6);
+      // UPGRADE-R2b: draw the pre-wrapped rows (sized above the plate).
+      labRows.forEach((ln, i) => ctx.fillText(ln, 4, 9 + sMin + 6 + i * Math.ceil(sMin * 0.9)));
     } else {
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.75);
       roundRect(ctx, 4, 2, 30, 5, 2.5);

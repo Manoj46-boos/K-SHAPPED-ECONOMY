@@ -822,7 +822,13 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
     // gate — the contact verbs lost their actor's hands. The feed register
     // fills the palm in the limb's own committed ink; hero rigs keep the
     // ivory+contour language unchanged.
-    const handFill = rigScale < 1.5 ? col : theme_1.PALETTE.white;
+    // SYS-4 / UP-7 (visual-judgment report — NO WHITE BLOBS): the hero
+    // register's pure-white fill (PALETTE.white) shipped as floating white
+    // balls at the studied scales — the cold open's far hand, the stat-card
+    // holds. The palm fill moves to the CHARACTER_SHEET hand cream
+    // (#F6F1E3): same ivory language as the card system, one tone off the
+    // page white, so the hand reads as a hand at every rig.
+    const handFill = rigScale < 1.5 ? col : perception_1.CHARACTER_SHEET.handFill;
     // FP0 (Verdict P0 — SCREEN-SPACE HAND FLOORS): hands were sized in fixed
     // local units, so at side-host rigs the palm was ~11px and the index tip
     // dissolved to a nub — the film's entire contact vocabulary was invisible
@@ -2778,11 +2784,14 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         const shX3 = neckX + 4 + Math.sin(shT) * 4;
         const shY3 = neckY + 3 - Math.sin(shT) * 9 + shDrop;
         // the hand NOW
-        const hex = shX3 + Math.sin(pose.rAU * D2R) * U_ARM + Math.sin((pose.rAU + pose.rAL) * D2R) * L_ARM;
-        const hey = shY3 + Math.cos(pose.rAU * D2R) * U_ARM + Math.cos((pose.rAU + pose.rAL) * D2R) * L_ARM;
+        // VFXU1-SMEAR-ABS: FK lower angle is ABSOLUTE (limb2) — the old
+        // relative sum double-counted the upper arm and anchored the speed
+        // lines on a phantom hand whenever the elbow was bent.
+        const hex = shX3 + Math.sin(pose.rAU * D2R) * U_ARM + Math.sin(pose.rAL * D2R) * L_ARM;
+        const hey = shY3 + Math.cos(pose.rAU * D2R) * U_ARM + Math.cos(pose.rAL * D2R) * L_ARM;
         // the hand one strike-phase ago
-        const hpX = shX3 + Math.sin(aU5) * U_ARM + Math.sin(aU5 + aL5) * L_ARM;
-        const hpY = shY3 + Math.cos(aU5) * U_ARM + Math.cos(aU5 + aL5) * L_ARM;
+        const hpX = shX3 + Math.sin(aU5) * U_ARM + Math.sin(aL5) * L_ARM;
+        const hpY = shY3 + Math.cos(aU5) * U_ARM + Math.cos(aL5) * L_ARM;
         ctx.save();
         const nx2 = -(hey - hpY), ny2 = (hex - hpX);
         const nl2 = Math.hypot(nx2, ny2) || 1;
@@ -2906,37 +2915,69 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         ctx.save();
         ctx.translate(hand.ex + 10, hand.ey - 26);
         ctx.rotate(-0.12 + Math.sin(t / 900 + seed) * 0.02);
+        // SYS-1 / F8 (visual-judgment report — THE TYPE FLOOR IS THE LAW):
+        // the miniature shipped 13px-local value type (~22px on screen at the
+        // holding rigs) and a 6.5px label — the exact sub-floor class the
+        // upload gate seals on. Sizes are now derived from the rig so the
+        // SCREEN size clears the 34px read floor, and the card GROWS to the
+        // measured text instead of shrinking the text to the card.
+        const sMin = Math.max(1, Math.ceil(34 / Math.max(0.6, scale)));
+        let cardW = 52;
+        let cardH = 64;
+        // UPGRADE-R2b (visual review F-02b): the card label wraps to TWO rows
+        // inside the measured plate width — sizing happens HERE so the plate
+        // grows before it draws (the old code hard-sliced at 19 chars and
+        // shipped "of 500 decide th..." on the bigText payoff card).
+        let labRows = [];
+        if (r.holdCardData) {
+            ctx.font = `700 ${sMin}px Inter, sans-serif`;
+            // panel regression fix: the grown card clipped at the frame edge on
+            // the bigText slam (the host stands at the right margin) — the card
+            // caps at 84 local units and the VALUE fits inside via letter-spaced
+            // measurement instead of growing the plate further.
+            const vMaxW = Math.max(40, Math.min(66, ctx.measureText(r.holdCardData.value).width));
+            cardW = Math.max(52, vMaxW + 16);
+            cardW = Math.min(84, cardW);
+            ctx.font = `600 ${sMin}px Inter, sans-serif`;
+            const labMax = cardW - 8;
+            const words = r.holdCardData.label.split(' ');
+            const rows = [];
+            let cur = '';
+            for (const w of words) {
+                const trial = cur ? cur + ' ' + w : w;
+                if (ctx.measureText(trial).width > labMax && cur) {
+                    rows.push(cur);
+                    cur = w;
+                }
+                else
+                    cur = trial;
+            }
+            if (cur)
+                rows.push(cur);
+            labRows = rows.slice(0, 2);
+            cardH = Math.max(64, 34 + sMin + 10 + Math.ceil(sMin * 0.9) * labRows.length);
+        }
         ctx.fillStyle = theme_1.PALETTE.card;
-        (0, theme_1.roundRect)(ctx, -4, -30, 52, 64, 7);
+        (0, theme_1.roundRect)(ctx, -4, -30, cardW, cardH, 7);
         ctx.fill();
         ctx.strokeStyle = ink;
         ctx.lineWidth = 3;
-        (0, theme_1.roundRect)(ctx, -4, -30, 52, 64, 7);
+        (0, theme_1.roundRect)(ctx, -4, -30, cardW, cardH, 7);
         ctx.stroke();
         ctx.fillStyle = theme_1.PALETTE.gold;
-        (0, theme_1.roundRect)(ctx, 4, -20, 36, 14, 4);
+        (0, theme_1.roundRect)(ctx, 4, -20, cardW - 16, 14, 4);
         ctx.fill();
         // A3 (market review): the card carries the beat's OWN number — value
         // first, label under the band. The grey placeholder lines retire: a
         // card the host holds is a card the viewer can read.
         if (r.holdCardData) {
-            // (direct ctx.font, not setFont — this is a MINIATURE card in rig
-            // units; the TYPE_FLOOR clamp would inflate the text past the plate)
-            ctx.font = '700 13px Inter, sans-serif';
-            let vSize = 13;
-            while (vSize > 8 && ctx.measureText(r.holdCardData.value).width > 40) {
-                vSize -= 1;
-                ctx.font = `700 ${vSize}px Inter, sans-serif`;
-            }
             ctx.fillStyle = theme_1.PALETTE.ink;
             ctx.textAlign = 'left';
             ctx.fillText(r.holdCardData.value, 4, 9);
-            ctx.font = '600 6.5px Inter, sans-serif';
+            ctx.font = `600 ${sMin}px Inter, sans-serif`;
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.inkSoft, 0.9);
-            const lab = r.holdCardData.label.length > 20
-                ? r.holdCardData.label.slice(0, 19) + '...'
-                : r.holdCardData.label;
-            ctx.fillText(lab, 4, 22);
+            // UPGRADE-R2b: draw the pre-wrapped rows (sized above the plate).
+            labRows.forEach((ln, i) => ctx.fillText(ln, 4, 9 + sMin + 6 + i * Math.ceil(sMin * 0.9)));
         }
         else {
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.inkSoft, 0.75);
@@ -3571,7 +3612,7 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // the cap seam), sclera shrinks a step: the features read as drawn ink
     // on a dark head, not as bone glow.
     const smallHead = scale < 1.0;
-    const faceInk = smallHead ? '#F7EFD8' : '#FFFFFF';
+    const faceInk = '#FFFFFF'; // VFXU14-FACEINK: sclera must read on the cream head at every scale (cream floor = cream-on-cream)
     // PANEL ACCEPTANCE (audit FIX 7 — THE CAST FACE FLOOR): the becker cast
     // heads (prof / worker) now take the same screen-space floor the ivory
     // host has — below ~6px of sclera at 1080p the eyes grow instead of
