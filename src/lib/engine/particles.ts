@@ -129,7 +129,7 @@ function particle(
     return {
       x, y,
       r: (band === 0 ? 2.4 : band === 1 ? 1.8 : 1.2) * (0.7 + h3 * 0.6),
-      alpha: 0.34 * fade * sparkle * (0.35 + depth * 0.65),
+      alpha: 0.15 * fade * sparkle * (0.35 + depth * 0.65), // VFXU11-GOLD: motes whisper over charts (was 0.34 — confetti-on-data)
       color: isGold ? PALETTE.goldDisplay : PALETTE.particleGoldSoft,
     };
   }

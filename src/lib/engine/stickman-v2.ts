@@ -3132,11 +3132,14 @@ export function drawStickmanV2(
     const shX3 = neckX + 4 + Math.sin(shT) * 4;
     const shY3 = neckY + 3 - Math.sin(shT) * 9 + shDrop;
     // the hand NOW
-    const hex = shX3 + Math.sin(pose.rAU * D2R) * U_ARM + Math.sin((pose.rAU + pose.rAL) * D2R) * L_ARM;
-    const hey = shY3 + Math.cos(pose.rAU * D2R) * U_ARM + Math.cos((pose.rAU + pose.rAL) * D2R) * L_ARM;
+    // VFXU1-SMEAR-ABS: FK lower angle is ABSOLUTE (limb2) — the old
+    // relative sum double-counted the upper arm and anchored the speed
+    // lines on a phantom hand whenever the elbow was bent.
+    const hex = shX3 + Math.sin(pose.rAU * D2R) * U_ARM + Math.sin(pose.rAL * D2R) * L_ARM;
+    const hey = shY3 + Math.cos(pose.rAU * D2R) * U_ARM + Math.cos(pose.rAL * D2R) * L_ARM;
     // the hand one strike-phase ago
-    const hpX = shX3 + Math.sin(aU5) * U_ARM + Math.sin(aU5 + aL5) * L_ARM;
-    const hpY = shY3 + Math.cos(aU5) * U_ARM + Math.cos(aU5 + aL5) * L_ARM;
+    const hpX = shX3 + Math.sin(aU5) * U_ARM + Math.sin(aL5) * L_ARM;
+    const hpY = shY3 + Math.cos(aU5) * U_ARM + Math.cos(aL5) * L_ARM;
     ctx.save();
     const nx2 = -(hey - hpY), ny2 = (hex - hpX);
     const nl2 = Math.hypot(nx2, ny2) || 1;
@@ -3933,7 +3936,7 @@ export function drawStickmanV2(
   // the cap seam), sclera shrinks a step: the features read as drawn ink
   // on a dark head, not as bone glow.
   const smallHead = scale < 1.0;
-  const faceInk = smallHead ? '#F7EFD8' : '#FFFFFF';
+  const faceInk = '#FFFFFF'; // VFXU14-FACEINK: sclera must read on the cream head at every scale (cream floor = cream-on-cream)
   // PANEL ACCEPTANCE (audit FIX 7 — THE CAST FACE FLOOR): the becker cast
   // heads (prof / worker) now take the same screen-space floor the ivory
   // host has — below ~6px of sclera at 1080p the eyes grow instead of

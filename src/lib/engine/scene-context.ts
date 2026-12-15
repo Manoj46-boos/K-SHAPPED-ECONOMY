@@ -163,7 +163,8 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // CONTACT VERB edition: the host re-staged to x=1395 (hand braced ON the
   // 493 wall at 1350) — the pivot follows him (px 1420) so the twist
   // close-up frames host-braced-against-the-wall, hand planted.
-  'c8-fund': { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 1420, py: 560 },
+  'c8-fund': { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 1420, py: 560,
+    windows: [{ atFrac: 0.75, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1420, py: 560 }] }, // VFXW2-F40B-FUNDWIN: a late state change inside the 43s hold
   'c9-three': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 500, py: 560 },
   // U8 (audit flaw 22 — THE EMOTION BUDGET): three reaction windows in
   // 19.9 minutes shipped long parked-page stretches. Two more windows join
@@ -185,9 +186,23 @@ export const REACTIONS: Record<string, ReactionSpec> = {
       { atFrac: 0.74, durMs: AMP.reactionWindowMs, amp: 0.20, px: 960, py: 640 },  // the 48% coin-flip reveal
     ],
   },
-  'c6-ai': { atFrac: 0.30, durMs: AMP.reactionWindowMs, amp: 0.18, px: 700, py: 330 },
-  'c8-odds': { atFrac: 0.52, durMs: AMP.reactionWindowMs, amp: 0.18, px: 1230, py: 640 },
+  'c6-ai': { atFrac: 0.30, durMs: AMP.reactionWindowMs, amp: 0.18, px: 700, py: 330,
+    windows: [{ atFrac: 0.72, durMs: AMP.reactionWindowMs, amp: 0.15, px: 700, py: 330 }] }, // VFXW2-F32-AIWIN: a late reframe inside the 50.6s hold
+  'c8-odds': { atFrac: 0.52, durMs: AMP.reactionWindowMs, amp: 0.18, px: 1230, py: 640,
+    windows: [{ atFrac: 0.82, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1230, py: 640 }] }, // VFXW2-F40-ODDSWIN: a late reframe after the inset
   'c7-debt': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1500, py: 560 },
+  // VFXW2-F1: a designed camera beat inside the 18.9s cold open —
+  // 8.2-18.9s held one presenting pose on a formed K (the Sprouts/After
+  // Skool hook grammar: a new reveal every 3-5s in the first 30s).
+  'c1-k-open': { atFrac: 0.55, durMs: AMP.reactionWindowMs, amp: 0.18, px: 960, py: 560 },
+  // VFXU15-REACTIONS: the film's three longest beats had no designed
+  // camera event — NUDDLE-register windows so the monologue gets a beat.
+  // Pivots sit on each scene's staged host: barsCompare host x=196,
+  // gasPump pump face (960, ~470), trioConverge host column x=1590.
+  'c3-russell': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: 0.15, px: 340, py: 560,
+    windows: [{ atFrac: 0.78, durMs: AMP.reactionWindowMs, amp: 0.15, px: 340, py: 560 }] },
+  'c5-pump': { atFrac: 0.45, durMs: AMP.reactionWindowMs, amp: 0.15, px: 960, py: 470 },
+  'c4-trio': { atFrac: 0.38, durMs: AMP.reactionWindowMs, amp: 0.15, px: 1520, py: 560 },
 };
 
 /**

@@ -182,8 +182,9 @@ function computeGroups(tl: Timeline): Group[] {  const groups: Group[] = [];
     const seams: number[] = [];
     for (let b = i; b <= end; b++) {
       const beat = tl.beats[b];
+      const capThis = capFor(String(beat.beat.scene.type ?? '')); // VFXW2-F16-PERBEATCAP: a type switch mid-run no longer inherits the first beat's cap
       seams.push(beat.startMs);
-      if (beat.endMs - beat.startMs > capOf) {
+      if (beat.endMs - beat.startMs > capThis) {
         // long beat: its sentence starts are the inner seams (skip the
         // first — it is beat.startMs, already pushed)
         for (const s of beat.sentences.slice(1)) {
@@ -758,6 +759,9 @@ function cameraV2(
     const rel = gt > 8200 ? easeInOutSine(clamp01((gt - 8200) / 2400)) : 0;
     camScale += 0.07 * e;
     roll += 1.1 * (1 - rel) * (Math.PI / 180); // panel r4: 1.1° — unmistakable on the rules, still subtle
+    // VFXW2-F1-TAILPUSH: a second designed push at ~10.4s, held to the cut —
+    // the hook re-stages instead of holding one pose for the final 10s.
+    camScale += 0.10 * easeInOutSine(clamp01((gt - 10400) / 380));
   }
   if (hero && hero.scene === sceneType) {
     const e = easeInOutSine(p);

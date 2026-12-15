@@ -195,9 +195,9 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     // Fix 5.7: the feed-scale axis — one size/weight/tone for both axes
     const axScale = opts.axisScale ?? 1;
     const axSize = Math.round(TYPE_FLOOR * axScale);
-    const axWeight = opts.axisWeight ?? 400;
+    const axWeight = opts.axisWeight ?? 600; // VFXU9-AXISW: axis labels carry real weight at feed scale
     axSizeTop = axSize; axWeightTop = axWeight;
-    const axColor = opts.axisColor ?? rgba(roomInk().ink, 0.62); // REPORT-T2: axis ink a whisper under the series (B6) — size floor kept
+    const axColor = opts.axisColor ?? rgba(roomInk().ink, 0.92); // VFXU9-AXISC1: 0.62 was a whisper at feed scale (was REPORT-T2)
     ctx.save();
     setFont(ctx, axSize, axWeight); // v9 (D-07): 24→28 floor
     ctx.textBaseline = 'alphabetic';
@@ -251,8 +251,8 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       // tick mark at the TRUE position
       // V1 FIX: the tick mark darkens one step (0.6 → 0.72) — the axis
       // skeleton carries real ink weight instead of a whisper.
-      ctx.strokeStyle = rgba(PALETTE.grid, 0.72);
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = rgba(PALETTE.ink, 0.55); // VFXU9-TICKS: ticks in real ink, not grid ghost
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(trueLx, y + h);
       ctx.lineTo(trueLx, y + h + 6);
@@ -301,6 +301,22 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     : yFormat === 'idx100'
       ? (v === 100 ? '0%' : (v >= 100 ? '+' : '') + Math.round(v - 100) + '%') // S3: the baseline tick reads '0%', not '+0%'/'00%'
       : Math.round(v).toString();
+  // VFXU18-UNITS: state the y units at feed scale — a terse chip at the
+  // top of the y-label gutter (standard axis-title position), from yFormat.
+  const unitLabel = yFormat === 'idx100' ? 'Δ% 12mo'
+    : yFormat === 'pct' ? '% chg'
+    : yFormat === 'ndx' ? 'k pts'
+    : yFormat === 'eci' ? 'net %'
+    : '';
+  if (unitLabel) {
+    ctx.save();
+    setFont(ctx, 34, 600);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = rgba(roomInk().ink, 0.75);
+    ctx.fillText(unitLabel, x - 14, y - 10);
+    ctx.restore();
+  }
   // collect tick values first (float-noise safe)
   const ticks: number[] = [];
   for (let v = v0; v <= yMax + step * 1e-6; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
@@ -325,7 +341,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       // Fix 5.7: the feed-scale axis — same size/weight/tone as the x-labels
       const axScale = opts.axisScale ?? 1;
       setFont(ctx, Math.round(TYPE_FLOOR * axScale), opts.axisWeight ?? 400);
-      ctx.fillStyle = opts.axisColor ?? rgba(roomInk().ink, 0.62); // REPORT-T2: whisper axis ink
+      ctx.fillStyle = opts.axisColor ?? rgba(roomInk().ink, 0.92); // VFXU9-AXISC2: whisper axis ink lifted to 0.92
       ctx.fillText(label(v), x - 14 * axScale, gy);
     }
   }
@@ -1844,7 +1860,7 @@ export function gauge(
   // instant. The printed value keeps its lockstep (the wobble rides ON
   // the angle, never into the number).
   const grabP = grabAt !== undefined && t > grabAt ? Math.exp(-(t - grabAt) / 340) : 0;
-  const wobA = grabP > 0.01 ? Math.sin((t - grabAt!) / 90) * 0.02 * grabP : 0;
+  const wobA = 0; // VFXW2-F26-GRAB: the needle no longer "resists a grab" — no hand is on it (the palm sat ~185px off the tip); the dial settles on its own spring
   // U-03/U-08 (visual review round 3 — ANTICIPATION): the needle winds up
   // against the sweep for the first second — a -0.10rad pull that releases
   // into the swing. Classic anticipation on the film's one instrument.

@@ -446,7 +446,7 @@ export function drawChapterCard(
   // stroke swept straight over the big numeral mid-arrival. The numeral
   // now steps +90px ahead of the sweep and eases back once the stroke
   // passes (420-1100ms window) — the transition never plates its card.
-  const wipeDodge = 90 * easeOutCubic(clamp01(t / 420)) * (1 - easeInOutSine(clamp01((t - 700) / 400)));
+  const wipeDodge = 0; // VFXW2-F52-DODGE: the numeral sits still — the 0.16-register sweep passes behind it without the +90px drift
   ctx.fillText(String(index).padStart(2, '0'), W / 2 + wipeDodge, H * 0.335);
   ctx.restore();
   // B6 harness-side assert: the numeral's glyph top must clear the crop.

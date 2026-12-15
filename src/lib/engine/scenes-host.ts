@@ -1054,7 +1054,7 @@ export function hostSceneV2(g: SceneCtx): void {
   // (t03m50s). The kicker now yields for the label's whole 4.2s entry
   // window and fades in as the label fades out: one brand voice at a
   // time, no vertical pile-up.
-  const kickAp = clamp01((t - 150) / 500) * clamp01((t - 4400) / 600);
+  const kickAp = clamp01((t - 150) / 500) * clamp01((t - 2400) / 600); // VFXU10-KICKER: lands inside short host beats (3.7-4.4s) too; no pile-up with the top-right chapter label
   const ap = kickAp;
   if (ap > 0) {
     ctx.save();
@@ -1548,10 +1548,10 @@ export function splitNumbersScene(g: SceneCtx): void {
     // beat's pose narrows to the talk register (hands in front of the
     // torso, gesturing AT the panels, never across them); the panel-edge
     // contact verbs live on the single-panel modes as certified.
-    drawStickmanV2(ctx, W * 0.862, H * 0.645, 1.7, t, { // REPORT-U4: 1.7 law tier (was 1.5)
-      pose: Stickman.poseAt(t, { gesture: 'talkB', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
+    drawStickmanV2(ctx, W * 0.862, H * 0.645, 1.7 + 0.025 * Math.sin((g.sceneT ?? t) / 7000), t, { // REPORT-U4: 1.7 law tier (was 1.5); VFXW2-F3: gentle rig breath across the 40s run
+      pose: Stickman.poseAt(t, { gesture: Math.floor((g.sceneT ?? t) / 9000) % 2 ? 'talkB' : 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }), // VFXW2-F3: pose family alternates every ~9s
       alpha: clamp01((t - 500) / 500),
-      look: -0.8,
+      look: Math.floor((g.sceneT ?? t) / 9000) % 2 ? -0.55 : -0.8, // VFXW2-F03B-LOOK: head turn alternates with the pose family
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       parallax: true,
       variant: 'main', // U4: Main Street presents the MOOD half — the K's two sides each get their resident
@@ -1948,6 +1948,7 @@ function drawTwistChip(ctx: CanvasRenderingContext2D, W: number, t: number, txt:
   // pulse; both call sites (the cold open's timestamp chip and the twist
   // beat's NOW chip) ride this constant.
   const cy = 168 + bob;
+  registerRect('twistChip', cx, cy, tw + 56, 54); // VFXW2-F2-CHIPREG: the clamp now keeps the chip on-frame during the hero dolly
   glowBlob(ctx, cx + (tw + 56) / 2, cy + 27, (tw + 56) * 0.62, PALETTE.gold,
     (0.08 + 0.08 * (0.5 + 0.5 * Math.sin(t / 900 * Math.PI * 2))) * ap);
   ctx.globalAlpha = ap;
@@ -2599,7 +2600,7 @@ export function divergeKScene(g: SceneCtx): void {
       );
       hx = lerp(W * 0.30, 910, tp);
       hy = lerp(H * 0.605, H * 0.645, tp);
-      hScale = lerp(HOST_SCALE, 2.72, tp);
+      hScale = 2.72; // VFXW2-F4: one hero scale through the slide — no 3% growth pop
       hFace = lerp(1.35, 1, tp);
       hAlpha = clamp01((t - 4800) / 160);
       pose = blendPose(carry, settlePose, tp);
@@ -2924,7 +2925,7 @@ export function channelIntroScene(g: SceneCtx): void {
   // intro's host IS the beat's subject — 1.5 → 1.8 toward the 10%
   // frame-area floor (the wave envelope stays inside the frame edge:
   // 0.84W + half-span ≈ 1775 < 1920).
-  drawStickmanV2(ctx, W * 0.84, H * 0.645, 1.8, t, { pose: wavePose, alpha: clamp01((t - 600) / 500), look: -0.6, talk, parallax: true, subject: true, figureTag: 'intro-host' }, 9); // fix 6.1: 1.27 -> 1.5; PHASE 3: 1.5 -> 1.8
+  drawStickmanV2(ctx, W * 0.84, H * 0.645, 1.7, t, { pose: wavePose, alpha: clamp01((t - 600) / 500), look: -0.6, talk, parallax: true, subject: true, figureTag: 'intro-host' }, 9); // VFXW2-F43B-RIGLAW: side hosts at the 1.7 law tier (was 1.8) // fix 6.1: 1.27 -> 1.5; PHASE 3: 1.5 -> 1.8
 }
 
 // ── recapSplit (used at ch5 open and ch10 open) ─────────────────────────────

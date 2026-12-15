@@ -1319,7 +1319,7 @@ export function walkIn(
   // planted foot's residual slide drops to <1px per step at rig 1.
   // P10: stride ±8% per seed; the cruise wobble rides the phase (a ±3%
   // tempo drift over ~0.9s — nobody walks like a metronome).
-  const stridePx = 152 * (0.92 + 0.16 * seedN) * speed * Math.max(0.1, rigScale);
+  const stridePx = 152 * Math.max(0.1, rigScale); // VFXW2-F50-STRIDE: constant stride — ground advance per half-cycle equals the keyed stance sweep (76×rig), so planted feet cannot slide
   // P10: the cruise wobble rides the CADENCE (the speed term walkPose
   // consumes), never the planted phase — phase modulation would slide the
   // feet the keyed-walk machinery exists to prevent.

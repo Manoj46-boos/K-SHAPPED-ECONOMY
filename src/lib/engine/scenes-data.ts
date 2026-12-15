@@ -598,10 +598,19 @@ export function chartTwinScene(g: SceneCtx): void {
     // the card bottom lands at 758 — inside the 40px caption-clearance
     // floor (760); the plot's x-labels draw 46px above the new edge.
     card(ctx, x, cy - 66, cw, ch + 79, { r: 30 });
+    // VFXW2-F6-TWINTITLE: the title yields the row to the badge — at the
+    // 34px floor it wraps to two lines inside the card rather than walking
+    // into the right-anchored stat.
+    setFont(ctx, 40, 700);
+    const badgeW6 = ctx.measureText(c.badge).width;
+    const titleMax6 = cw - 72 - badgeW6 - 24;
     setFont(ctx, 34, 600);
+    const titleLines6 = ctx.measureText(c.title).width > titleMax6
+      ? wrapText(ctx, c.title, titleMax6, 34, 600)
+      : [c.title];
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
-    ctx.fillText(c.title, x + 36, cy - 16);
+    titleLines6.forEach((ln6, li6) => ctx.fillText(ln6, x + 36, cy - 16 + li6 * 30 - (titleLines6.length - 1) * 15));
     // badge — title row, right-anchored (R2c: was bottom-left at y≈816,
     // colliding with the "12 mo ago" x-label; same visual band as the
     // title so the headline stat reads at the card's top edge)
@@ -838,7 +847,7 @@ export function chartJourneyScene(g: SceneCtx): void {
   // U-11 (round-3 gate evidence): the walker takes the certified ceiling —
   // the crown clears the title band at 1.75; below it the figure read 0.4%
   // human mass at the 320 gate.
-  const walkerRig = chartH > H * 0.37 ? 1.75 : 1.75;
+  const walkerRig = chartH > H * 0.37 ? 1.75 : 1.45; // VFXU6-WALKERRIG: short stat charts keep the crown clear of the title
   const walkerCrown = floorY - 241 * walkerRig;
 
   const series = (s.series as any[] | undefined)?.map((sr) => ({
@@ -1132,7 +1141,7 @@ export function chartJourneyScene(g: SceneCtx): void {
       { at: 0, label: 'last Oct' },
       { at: 11, label: 'Mar' },
       { at: 20, label: 'Jun' },
-      { at: 40, label: 'today' },
+      { at: 38, label: 'today' }, // VFXU17-TODAY: 55px left of the parked walker's shadow
     ],
     // v3 (panel P1-1): beat-relative — the reveal RE-RUNS as the recovery
     // beat's VO explains it, instead of arriving pre-pinned at 1.0
@@ -1993,7 +2002,7 @@ export function pieChartScene(g: SceneCtx): void {
       // beside the scene title's band (the 13% sliver's tag parked at the
       // title's underline on c7-own). The floor is the title-safe 260.
       const slX = leftSide ? Math.max(tx2 - 10, 30 + slW) : tx2 + 10;
-      ctx.fillText(slTag, slX, Math.max(ty2 + 8, 260));
+      ctx.fillText(slTag, slX, Math.min(Math.max(ty2 + 8, 260), 768)); // VFXU4-SLIVER: ceiling keeps the tag above the caption pill
       ctx.restore();
     }
   }
@@ -2055,6 +2064,7 @@ export function pieChartScene(g: SceneCtx): void {
       const ap = clamp01((t - 400 - i * 220) / 500); // B18: last legend row full at ~1.8s
       const lines = wrapText(ctx, sl.label, lw - 80, 42, 600);
       const blockH = 64 + lines.length * 48 + 26;
+      if (ly + blockH > 778) ly = Math.max(H * 0.3, 778 - blockH); // VFXU5-LEGENDCLAMP: block ends above the 800 caption line
       if (ap > 0) {
         registerRect(`pieLegend:${sl.label.slice(0, 12)}`, lx, ly, lw, blockH);
         ctx.save();
@@ -2107,7 +2117,7 @@ export function pieChartScene(g: SceneCtx): void {
 export function dotGridScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   bg(g, 91, 0.4, 'up'); // v10: the data room plate
-  sceneTitle(ctx, 'The S&P 500 · one bonus pool, 500 companies', 180, 220, clamp01(t / 600));
+  sceneTitle(ctx, (s.title as string) || 'The S&P 500 · one bonus pool, 500 companies', 180, 220, clamp01(t / 600)); // VFXW2-F11: title from the beat when it carries one
   // v10 (PANEL-11 D-01 — VERIFIED DEFECT RETIRED): the v9 frame drew a gold
   // bracket at y=190 — the exact baseline band of the scene title — with a
   // "10 of 500" badge and "these ten" text on top of the headline and its
@@ -2193,6 +2203,15 @@ export function dotGridScene(g: SceneCtx): void {
       const by = gridY + 4;
       const bw = 11 * cw + 16;
       const bh = rowH + 24;
+      // VFXW2-F12-DOTPULSE: the counted band breathes after the build —
+      // the beat's tail keeps a visible pulse instead of a parked hold.
+      if (t > 5600) {
+        const pu = 0.5 + 0.5 * Math.sin((t - 5600) / 480);
+        ctx.strokeStyle = rgba(PALETTE.gold, (0.25 + 0.3 * pu) * bandP);
+        ctx.lineWidth = 3 + 1.5 * pu;
+        roundRect(ctx, bx - 6 - 4 * pu, by - 6 - 4 * pu, bw + 12 + 8 * pu, bh + 12 + 8 * pu, 20);
+        ctx.stroke();
+      }
       ctx.fillStyle = rgba(PALETTE.gold, 0.10);
       roundRect(ctx, bx, by, bw, bh, 16);
       ctx.fill();
@@ -2211,7 +2230,7 @@ export function dotGridScene(g: SceneCtx): void {
       ctx.globalAlpha = ap;
       const cp = clamp01((t - 2700) / 800);
       const n = Math.max(1, Math.round(10 * easeOutCubic(cp)));
-      const count = `${n} of 500`;
+      const count = `${n} of ${String((s.total as number) ?? 500)}`; // VFXW2-F11: count from the beat’s total
       const caption = s.caption as string;
       setFont(ctx, 38, 700);
       const cw = ctx.measureText(count).width;
@@ -2368,14 +2387,18 @@ export function magChipsScene(g: SceneCtx): void {
     setFont(ctx, 56, 700);
     ctx.fillStyle = c.main;
     ctx.textAlign = 'left';
+    const nw13 = ctx.measureText(st.big).width;
     ctx.fillText(st.big, W * 0.165 + 44, y + 68);
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(st.label, W * 0.165 + 320, y + 62);
+    // VFXW2-F13-MAGLABEL: the label trails the MEASURED numeral (+28 gap,
+    // 276px min column) and clamps inside the card's right edge.
+    const lx13 = Math.max(W * 0.165 + 320, Math.min(W * 0.165 + 44 + nw13 + 28, W * 0.165 + W * 0.675 - 24 - ctx.measureText(st.label).width));
+    ctx.fillText(st.label, lx13, y + 62);
     ctx.restore();
   });
   // PANEL-12 / P2-4: dead t0 fixed (was t - 3200 → age always 3200, never drew)
-  if (t > 3200) sparkles(ctx, W / 2, H * 0.62, t, 3200, { count: 12, radius: 300, gold: true });
+  if (t > 3200) sparkles(ctx, W / 2, H * 0.62, t, 3200, { count: 9, radius: 170, gold: true }); // VFXW2-F13-MAGSPARK: the burst stays off the card row
   // A2/U-03: THE SEAM TAP TOUR — at the hold's 55% seam the host walks his
   // eye down the two stat plates: each gets an impact ring at its numeral
   // and a 520ms gold underline sweep (a visible event in the dead hold).
@@ -2503,7 +2526,7 @@ export function barsCompareScene(g: SceneCtx): void {
       // two-row compact plate (48px numeral + label on row 1, the gold
       // tag on row 2) so the ownership stat keeps its hero read.
       const fx = W * 0.44;
-      const fy = H * 0.6483;
+      const fy = H * 0.6426; // VFXW2-F15-FLIPCARD: bottom 778 — 22px clear of the 800 caption line (was 4px)
       card(ctx, fx, fy, 640, 96, { r: 26 });
       registerRect('barsCompare:flipCounter', fx, fy, 640, 96);
       setFont(ctx, 48, 700);
@@ -2518,7 +2541,10 @@ export function barsCompareScene(g: SceneCtx): void {
       ctx.fillText(fc.label, fx + 168, fy + 52);
       setFont(ctx, TYPE_FLOOR, 600); // v9 (D-07): 24→28 floor (flip-counter tag)
       ctx.fillStyle = PALETTE.goldDeep;
-      ctx.fillText(fc.tag, fx + 168, fy + 84);
+      // VFXW2-F36B-TAGFIT: the tag measures before it prints — a long tag
+      // starts at the row's left edge instead of running past the card.
+      const tagX36 = ctx.measureText(fc.tag).width > 640 - 168 - 20 ? fx + 40 : fx + 168;
+      ctx.fillText(fc.tag, tagX36, fy + 84);
       ctx.restore();
     }
   }
@@ -3014,9 +3040,9 @@ export function kDefScene(g: SceneCtx): void {
     // lower arm's line — the gold arm crossed the text. The label now sits
     // BELOW the arm's tip (baseline ky + S·1.15 + 84), clear of the stroke
     // by ~80px, still reading as the lower arm's tag.
-    labelPlate('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 64, PALETTE.down); // F-447: 20px up, clears the caption band
+    labelPlate('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3, SAFE_R - 190), ky + S * 1.15 + 30, PALETTE.down); // VFXU2-KDEF-PLATE: baseline 784, plate 754-796 — fully above the 800 caption line (was +64 → 788-830)
     registerRect('kDef:armLabelTop', Math.min(kx + S * 1.3, SAFE_R - 190), ky - S * 1.0 - 34, 190, 44);
-    registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3 - 40, SAFE_R - 230), ky + S * 1.15 + 10, 230, 44);
+    registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3, SAFE_R - 190), ky + S * 1.15, 230, 44);
     ctx.restore();
   }
   // v10.1 (panel 11 re-review, host-vs-content): the host used to stand at
@@ -3125,8 +3151,8 @@ export function credibilityChipsScene(g: SceneCtx): void {
   // 1392/1.5 — premium area band; the wider core (1392±117) keeps 5px more
   // clearance off the chip stack's registered right edge 1280; the palm
   // still solves onto (1280, 505) with the longer reach. Guard re-arbitrates.
-  hostSmall(g, 1520, 'present', 16, g.H * 0.66, 1.9, 0, 'aha', 1.4, 1, true, 0.4, // F-A4b: +80x/+30y — the card's sub-line clears his torso
-    undefined, undefined, { x: 1280, y: 505, hand: 'palm' }, 'left', true);
+  hostSmall(g, 1520, Math.floor(t / 8000) % 2 ? 'pointL' : 'present', 16, g.H * 0.66, 1.9, 0, 'aha', 1.4, 1, true, 0.4, // VFXW2-F54: the host re-poses on a cycle instead of parking
+    undefined, undefined, { x: W / 2 - cw / 2 - 36, y: g.H * 0.225 + Math.max(0, Math.min(chipsList.length - 1, Math.floor((t - 400) / 340))) * 88 + 42, hand: 'palm' }, 'left', true); // VFXW2-F23-CREDPALM: palm from the measured plate edge + last landed row
 }
 
 // ── gasPump scene ────────────────────────────────────────────────────────────
@@ -3286,6 +3312,18 @@ export function gasPumpScene(g: SceneCtx): void {
   // plus the two receipt lines a pump actually prints. The prop becomes an
   // instrument: the panel reads WHERE the shock came from without the VO.
   {
+    // VFXW2-F24-HOSE: hose + nozzle so the prop reads as a pump at feed
+    // scale (a rounded body + screen alone read as a phone).
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.85);
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(px - 66, py + 108);
+    ctx.quadraticCurveTo(px - 118, py + 116, px - 124, py + 152);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.ink;
+    roundRect(ctx, px - 134, py + 148, 22, 16, 4);
+    ctx.fill();
     const sx0 = px - 62;
     const sy0 = py + 190;
     const sw2 = 124;
@@ -4041,7 +4079,7 @@ export function recessionGaugeScene(g: SceneCtx): void {
         ctx.fillText(`${v}%`, 150 + 14, by + 29);
         ctx.fillStyle = PALETTE.inkSoft;
         setFont(ctx, 34, 400);
-        ctx.fillText(v <= STATS.wsjOdds.avgPct ? 'WSJ average' : 'Zandi\u2019s model', 150 + 70 + 240, by + 29);
+        if (isCur) ctx.fillText(v <= STATS.wsjOdds.avgPct ? 'WSJ average' : 'Zandi\u2019s model', 150 + 70 + 240, by + 29); // VFXU16-GAUGEDEDUP: label only the current rung — past rungs duplicated the dial's model name 3×
         setFont(ctx, 34, 600);
       });
       ctx.restore();
@@ -5207,11 +5245,20 @@ export function statCardsScene(g: SceneCtx): void {
     } else {
       deskRule(ctx, cx2 + 8, cy2 + 8, hw / 2 - 56, easeOutCubic(cp2), 1);
     }
-    setFont(ctx, 62, 700);
+    // VFXW2-F17-NUMSHRINK: the numeral shrinks until the label's 140px
+    // two-row minimum fits — the label never silently yields again.
+    let numSize17 = 62;
+    setFont(ctx, numSize17, 700);
     ctx.textAlign = 'left';
     ctx.fillStyle =
       valuePlane === 'room' ? PALETTE.ink : ct.main;
-    const bw = ctx.measureText(c.big).width;
+    let bw = ctx.measureText(c.big).width;
+    const maxBw17 = hw / 2 - 260;
+    while (numSize17 > 46 && bw > maxBw17) {
+      numSize17 -= 3;
+      setFont(ctx, numSize17, 700);
+      bw = ctx.measureText(c.big).width;
+    }
     ctx.fillText(c.big, cx2 + 34, cy2 + 58);
     // the chip's label — measured, wrapped to 2 rows inside the 84px pill
     // (the v10.1 single-line draw ran long labels past the chip's right
@@ -5282,10 +5329,10 @@ export function statCardsScene(g: SceneCtx): void {
   // presenter physically holds the film's biggest number with both hands.
   // The press squash keyed to the same instant answers the grip.
   hostSmall(g, 1490, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 1.7), 0, 'aha', 1.4, 1, true, 0.4,
-    undefined, undefined, { x: 1338, y: 430, hand: 'fist' }, 'left', true,
+    undefined, undefined, { x: 1292, y: 430, hand: 'fist' }, 'left', true, // VFXW2-F17-HOLDEDGE: fist ON the card edge (x=1290), not 48px in the air
     undefined,
     undefined,
-    { x: 1334, y: 525, hand: 'mitten', easeAt: 2600 });
+    { x: 1288, y: 525, hand: 'mitten', easeAt: 2600 }); // VFXW2-F17-HOLDEDGE2: far hand on the edge too
 }
 
 // ── ownerWorker scene ────────────────────────────────────────────────────────
@@ -5571,7 +5618,7 @@ export function ownerWorkerScene(g: SceneCtx): void {
         // 'PAYCHECK' header shipped as 'AYCHECK' mid-glyph (712s, both
         // renders). Design right edge 1500+150=1650 survives the 1.15 push
         // (1897) with 23px of air; the worker's lunchbox lane (1695+) clears.
-        const sx = 1500, sy = branchBFlat + 6;
+        const sx = 1600, sy = branchBFlat + 6; // VFXU3-STUB: clear of the 34px caption wrap right edge (~1600)
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
         ctx.globalAlpha = tp;
@@ -5651,7 +5698,7 @@ export function ownerWorkerScene(g: SceneCtx): void {
     // raise 22px: baselines 704 / 746, descenders clear 760 with 4px to
     // spare, still clear of the terrain mass above.
     wrapText(ctx, pnl.line, 440, 34, 600).forEach((ln, j) => {
-      ctx.fillText(ln, hx, hy + 56 + j * 42);
+      ctx.fillText(ln, hx, hy + 86 + j * 42); // VFXU3-CAPROWS: rows 734/776 — below the terrain mass (718), descenders < 800
     });
     ctx.restore();
   });
@@ -6348,10 +6395,10 @@ export function oddsSpreadScene(g: SceneCtx): void {
         const highV = markers[markers.length - 1].at as number;
         const avgM = markers.find((m) => String(m.label ?? '').toLowerCase().includes('average'));
         const avgV = (avgM?.at as number) ?? (lowV + highV) / 2;
-        const ix = 180;
-        const iy = 296;
-        const iw = 470;
-        const ih = 168;
+        const ix = 1090; // VFXU7-INSET + VFXW2-F37B-INSETROWS: iy 78 / ih 148 — two label rows, no overprint
+        const iy = 78;
+        const iw = 560;
+        const ih = 148;
         ctx.save();
         ctx.globalAlpha = easeOutCubic(insetP);
         ctx.translate(0, (1 - easeOutCubic(insetP)) * 22);
@@ -6360,35 +6407,35 @@ export function oddsSpreadScene(g: SceneCtx): void {
         setFont(ctx, 34, 700);
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = 'left';
-        ctx.fillText('range vs consensus', ix + 28, iy + 44);
+        ctx.fillText('range vs consensus', ix + 28, iy + 38);
         const bx = ix + 28;
         const bw = iw - 56;
         const span = Math.max(1, highV - lowV);
         // the range bar — gold, the rope's span in miniature
         ctx.fillStyle = rgba(PALETTE.gold, 0.85);
-        roundRect(ctx, bx, iy + 62, bw, 16, 8);
+        roundRect(ctx, bx, iy + 52, bw, 16, 8);
         ctx.fill();
         // the consensus tick
         const avgX = bx + ((avgV - lowV) / span) * bw;
         ctx.strokeStyle = PALETTE.ink;
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(avgX, iy + 54);
-        ctx.lineTo(avgX, iy + 92);
+        ctx.moveTo(avgX, iy + 44);
+        ctx.lineTo(avgX, iy + 84);
         ctx.stroke();
         setFont(ctx, 34, 600);
         ctx.fillStyle = PALETTE.inkSoft;
-        ctx.fillText(`survey average · ${avgV}%`, bx, iy + 122);
+        ctx.fillText(`survey avg · ${avgV}%`, bx, iy + 104); // VFXW2-F37B-AVGLBL: own row, shortened
         // the model-high tick + label
         const hiX = bx + bw;
         ctx.strokeStyle = PALETTE.down;
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(hiX, iy + 54);
-        ctx.lineTo(hiX, iy + 92);
+        ctx.moveTo(hiX, iy + 44);
+        ctx.lineTo(hiX, iy + 84);
         ctx.stroke();
         ctx.fillStyle = PALETTE.down;
-        ctx.fillText(`${highV}% model high`, ix + iw - 28 - ctx.measureText(`${highV}% model high`).width, iy + 154);
+        ctx.fillText(`model high · ${highV}%`, ix + iw - 28 - ctx.measureText(`model high · ${highV}%`).width, iy + 136); // VFXW2-F37B-HILBL: own row — no overprint with the survey label
         ctx.restore();
       }
     }
@@ -6524,9 +6571,16 @@ export function oddsSpreadScene(g: SceneCtx): void {
     kickerPos = placeCard(W * 0.3, kw, 54, false); // F16: the kicker packs left-of-centre — its centre span reserved the whole above band and starved the 80% card's slot
   }
   // the spread chip measures into the same system (rope midpoint)
+  // VFXW2-F39-SPREADTXT: the chip's text derives from the shipped markers —
+  // it can no longer lie if the beat's numbers change.
+  const spreadTxt = (() => {
+    const vs39 = markers.map((m) => m.at as number).filter((v) => typeof v === 'number');
+    const lo = Math.min(...vs39); const hi = Math.max(...vs39);
+    return `${lo}–${hi}% · ${hi - lo}-point spread`;
+  })();
   const spread = markers.length >= 5 ? {
-    txt: '1\u201380% \u00b7 79-point spread',
-    w: (() => { setFont(ctx, LABEL_FLOOR, 700); const w2 = ctx.measureText('1\u201380% \u00b7 79-point spread').width + 48; setFont(ctx, 34, 600); return w2; })(),
+    txt: spreadTxt,
+    w: (() => { setFont(ctx, LABEL_FLOOR, 700); const w2 = ctx.measureText(spreadTxt).width + 48; setFont(ctx, 34, 600); return w2; })(),
     h: 54,
     cx: 0,
   } : null;
@@ -6762,7 +6816,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
   // restated as a second composition. Rise+scale pop per chip, 30px text,
   // registered. Pure fn of beatP — scrub-safe.
   {
-    const seamO = clamp01((g.beatP - 0.55) / 0.02);
+    const seamO = clamp01((g.beatP - 0.55) / 0.02) * (1 - clamp01((g.beatP - 0.70) / 0.02)); // VFXU8-HANDOFF: chips fade as the range inset lands
     const markersO = (s.markers as Array<{ at: number; label?: string }> | undefined) || [];
     if (seamO > 0 && markersO.length >= 3) {
       const cons = markersO.find((m) => m.at === 25)?.at ?? 25;

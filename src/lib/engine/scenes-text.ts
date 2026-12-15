@@ -1020,7 +1020,7 @@ export function takeawaysScene(g: SceneCtx): void {
     // plate's right edge (1824) stays inside the frame under the certified
     // exit push (1857→1898 was the old worst case; 1824→1865).
     const cw = W * 0.5;
-    const x = W * 0.28;
+    const x = focus === 2 ? W * 0.16 : W * 0.28; // VFXW2-F42-CARDSTAGE: the middle focused beat re-stages left
     // FIX 3 (density payload): the "n of 3" kicker chip above the card —
     // the takeaway series' own navigation, content-true furniture at
     // readable register.
@@ -1302,16 +1302,16 @@ export function takeawaysScene(g: SceneCtx): void {
       // lands (shoulder (420, ~365) -> (546, 460) = 158px, inside the
       // 228px arm envelope at this rig).
       // B15 FIX (VISUAL MARKET REVIEW - TITLE PLATING): the 2.0-rig close-up's head top reached y~184 - inside the title band (the 'Know what you actually own' headline plated). The figure grounds at 0.645: the head clears the band, the dominance read holds.
-      drawStickmanV2(ctx, 420, H * 0.645, 2.0, t,
+      drawStickmanV2(ctx, focus === 2 ? 1390 : 420, H * 0.645, 2.0, t,
         {
-          pose, alpha: hp, look: 0.6,
+          pose, alpha: hp, look: focus === 2 ? -0.6 : 0.6, // VFXW2-F42-HOSTSTAGE: the mirrored beat's host presents from the card's right side
           prop: focus === 3 && rP <= 0.5 ? 'thumb' : undefined,
           // AUDIT-PHASE-3: faceScale peak 1.65 -> 1.8 — the face draws
           // larger during the reaction close-up; sclera eyes, brow
           // arches, talk envelope read at feed scale.
-          faceScale: 1 + 0.8 * rP,
+          faceScale: 1 + 0.35 * rP, // VFXW2-F43-FACESCALE: reaction face peaks at the 1.35 law (was 1.8)
           parallax: true,
-          contact: { x: 546, y: 492, hand: 'palm' },
+          contact: { x: focus === 2 ? 1262 : 546, y: 492, hand: 'palm' }, // VFXW2-F42-CONTACT: palm follows the re-staged card's right edge
         }, 35);
     }
   }
@@ -1379,7 +1379,11 @@ export function commentPromptScene(g: SceneCtx): void {
   ctx.save();
   ctx.globalAlpha = ap;
   ctx.textAlign = 'center';
-  setFont(ctx, 84, 700);
+  // VFXW2-F44-QUESTION: the question measures before it prints — a long
+  // question shrinks (84 → 56 floor) instead of running off the frame.
+  let fs44 = 84;
+  setFont(ctx, fs44, 700);
+  while (fs44 > 56 && ctx.measureText(q).width > 1500) { fs44 -= 4; setFont(ctx, fs44, 700); }
   ctx.fillStyle = PALETTE.ink;
   ctx.fillText(q, W / 2, H * 0.32);
   setFont(ctx, 34, 600);
@@ -1657,9 +1661,9 @@ export function endScreenScene(g: SceneCtx): void {
   // R4/U8 (F15 — THE 34PX FLOOR IS THE LAW): the next-video title wrapped
   // at 29px — the sub-floor draw the render log caught at 1182-1192s while
   // SUBFLOOR_HITS went unchecked. It wraps at the floor now.
-  wrapText(ctx, nextVideoTitle, 600, 34, 600).forEach((ln, i) => {
+  wrapText(ctx, nextVideoTitle, 700, 34, 600).forEach((ln, i) => {
     ctx.fillText(ln, nx + 24, ny + 366 + i * 40);
-  });
+  }); // VFXW2-F46-TITLEWRAP: 700px wrap keeps titles at 2 lines, clear of the WATCH NEXT band
   ctx.restore();
 
   // AUDIT-ROUND-2 (fix 24, panel round 2 — "OR NOTHING"): the big soft
@@ -1865,9 +1869,9 @@ export function endScreenScene(g: SceneCtx): void {
       // ("every source," / "linked below") — both fit the plate at the 34px
       // floor with the baseline pitch widened to match.
       setFont(ctx, 34, 600);
-      ctx.fillStyle = rgba(PALETTE.ink, 0.62);
+      ctx.fillStyle = rgba(PALETTE.ink, 0.92); // VFXW2-F45-SUBROWS: sourcing rows in the 0.92 register (was 0.62 whisper on gold)
       ctx.textAlign = 'left';
-      const srcY = by + 132;
+      const srcY = by + 124; // VFXW2-F45-SUBROWS: row 2 baseline lands inside the plate (bottom by+140), descenders included
       registerText('endScreen:sourcing', bx + 92, srcY - 62, 300, 84);
       ctx.fillText('every source,', bx + 92, srcY - 28);
       ctx.fillText('linked below', bx + 92, srcY + 10);

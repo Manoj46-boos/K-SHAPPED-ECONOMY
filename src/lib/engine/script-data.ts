@@ -583,7 +583,11 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 200,
         voice: 'en-US-GuyMultilingualNeural',
         voStyle: 'quote',
-        scene: P('recessionGauge', 'c5-gauge', { gaugeTo: STATS.wsjOdds.avgPct, coinChip: null, promptChip: null }),
+        scene: P('quoteCard', 'c5-quote-gs', {
+          kicker: 'Goldman Sachs',
+          lines: ['“The K-shape narrative is', 'somewhat overstated.”'],
+          icon: 'asterisk',
+        }), // VFXW2-F27-QUOTEGS: the quote voice reads on a quote card
       },
       {
         vo:
@@ -603,7 +607,11 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 250,
         voice: 'en-US-BrianMultilingualNeural',
         voStyle: 'quote',
-        scene: P('recessionGauge', 'c5-gauge', { gaugeTo: 38, coinChip: null, promptChip: null }),
+        scene: P('quoteCard', 'c5-quote-zandi', {
+          kicker: 'Moody’s · Mark Zandi',
+          lines: ['“Lower-income consumers are', 'hanging on by their fingertips.”'],
+          icon: 'asterisk',
+        }), // VFXW2-F27-QUOTEZANDI: Zandi's quote voice reads on a quote card, not a 5th gauge framing
       },
       {
         vo:

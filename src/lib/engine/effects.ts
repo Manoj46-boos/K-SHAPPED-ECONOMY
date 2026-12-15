@@ -297,7 +297,7 @@ export function fgBokeh(
   // 0.05-0.09 -> 0.075-0.13 — the near lens plane finally READS on the
   // sparse host/walk frames (the feed panel's two weakest cells), while
   // staying under the captions and off the reading surfaces.
-  const a = 0.075 + hash01(i * 13.7 + seed) * 0.055;
+  const a = 0.045 + hash01(i * 13.7 + seed) * 0.035; // VFXU12-BOKEH: foreground discs stay under the content (was 0.075-0.13)
     const isGold = hash01(i * 4.3 + seed * 5) < 0.3;
     const g = ctx.createRadialGradient(bx, by, r * 0.25, bx, by, r);
     if (isGold) {
@@ -1279,7 +1279,7 @@ export function kWipe(
   const p = tMs / dur;
   // easeInOut through the frame; alpha peaks mid-sweep
   const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-  const a = Math.sin(p * Math.PI) * 0.07;
+  const a = Math.sin(p * Math.PI) * 0.16; // VFXU13-KWIPE: the brand sweep must read at feed scale (was 0.07)
   const cx = -W * 0.35 + e * W * 1.7;
   ctx.save();
   ctx.globalAlpha = a;
