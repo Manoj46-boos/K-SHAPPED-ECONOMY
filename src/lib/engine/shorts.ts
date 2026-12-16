@@ -228,7 +228,7 @@ function drawShortHost(
 function drawShortSource(ctx: CanvasRenderingContext2D, source: string | undefined): void {
   if (!source) return;
   ctx.save();
-  setFont(ctx, 28, 400, FONT_UI); // v9 (D-07): floor
+  setFont(ctx, 34,400, FONT_UI); // v9 (D-07): floor
   // FRAME-LEDGER FIX (short2 — the source line ghosted BEHIND the host):
   // the centered tag sat in the presenter's feet zone (x 540, y 1690).
   // It left-aligns to the rail-safe margin — its own lane, never plated.
@@ -536,7 +536,7 @@ function drawNativeVerticalStats(
     ctx.fillText(String(c.big), x + 40, y + 118);
     // tag chip, top-right, clear of the numeral
     if (c.tag) {
-      setFont(ctx, 28, 600, FONT_UI); // v9 (D-07): 24→28 floor
+      setFont(ctx, 34,600, FONT_UI); // v9 (D-07): 24→28 floor
       const tw = ctx.measureText(c.tag).width;
       const tagX = x + w - 40 - tw - 28;
       if (tagX > x + 260) {
@@ -548,7 +548,7 @@ function drawNativeVerticalStats(
       }
     }
     // label, up to two wrap lines
-    setFont(ctx, 28, 600, FONT_UI); // v9 (D-07): floor
+    setFont(ctx, 34,600, FONT_UI); // v9 (D-07): floor
     ctx.fillStyle = PALETTE.inkSoft;
     let line = '';
     const words = String(c.label).split(' ');
@@ -634,7 +634,7 @@ function drawNativeVerticalParadox(
     ctx.save();
     ctx.globalAlpha = lp;
     ctx.textAlign = 'center';
-    setFont(ctx, 28, 600, FONT_UI);
+    setFont(ctx, 34,600, FONT_UI);
     ctx.fillStyle = i === 2 ? PALETTE.goldDeep : PALETTE.inkSoft;
     ctx.fillText(ln, cx, 975 + i * 48);
     ctx.restore();
@@ -674,11 +674,11 @@ function drawNativeVerticalGauge(
     ctx.save();
     ctx.globalAlpha = ap;
     card(ctx, x, y, w, 124, { r: 24 });
-    setFont(ctx, 28, 700, FONT_UI); // v9 (D-07): floor
+    setFont(ctx, 34,700, FONT_UI); // v9 (D-07): floor
     ctx.textAlign = 'left';
     ctx.fillStyle = i === 0 ? PALETTE.up : PALETTE.down;
     ctx.fillText(d.who, x + 36, y + 44);
-    setFont(ctx, 28, 600, FONT_UI); // v9 (D-07): 24→28 floor
+    setFont(ctx, 34,600, FONT_UI); // v9 (D-07): 24→28 floor
     ctx.fillStyle = PALETTE.inkSoft;
     let line = '';
     const words = String(d.line).split(' ');
@@ -712,7 +712,7 @@ function drawNativeVerticalGauge(
   if (cp > 0 && s.coinChip) {
     ctx.save();
     ctx.globalAlpha = cp;
-    setFont(ctx, 28, 700, FONT_UI); // v9 (D-07): floor
+    setFont(ctx, 34,700, FONT_UI); // v9 (D-07): floor
     const txt = s.coinChip as string;
     const tw = ctx.measureText(txt).width;
     const x = W * 0.5 - tw / 2 - 28;
@@ -820,7 +820,7 @@ function drawNativeVerticalPump(
     // fit, the tone rule drops under the second row, and the stat block
     // keeps its y+140 start.
     const whoTxt = String(c.who).toUpperCase();
-    setFont(ctx, 28, 700, FONT_UI); // v9 (D-07): floor
+    setFont(ctx, 34,700, FONT_UI); // v9 (D-07): floor
     ctx.fillStyle = tone.main;
     ctx.textAlign = 'left';
     const maxHW = cw2 - 64;
@@ -852,14 +852,18 @@ function drawNativeVerticalPump(
     ((c.stats as string[]) || []).slice(0, 2).forEach((st, j) => {
       let size = 38;
       setFont(ctx, size, 700, FONT_UI);
-      while (ctx.measureText(st).width > maxSW && size > 26) {
+      // U-08 (VFX review F-10): the shrink floor rides the drawn size —
+      // setFont clamps at 34, so a loop floor of 26 kept shrinking PAST the
+      // drawn metrics while the row advance stayed fixed (+56), overlapping
+      // lines by 4-6px. Floor 34; the row advance follows the drawn size.
+      while (ctx.measureText(st).width > maxSW && size > 34) {
         size -= 2;
         setFont(ctx, size, 700, FONT_UI);
       }
       ctx.fillStyle = j === 0 ? tone.main : PALETTE.ink;
       if (ctx.measureText(st).width <= maxSW) {
         ctx.fillText(st, x + 32, sy);
-        sy += 56;
+        sy += size + 22;
       } else {
         const words = String(st).split(' ');
         const rows2: string[] = [];
@@ -934,7 +938,7 @@ function drawNativeVerticalBars(
     // inside x 940; the value pill (which fits) always stays.
     let tag: string | undefined = b.tag;
     if (tag) {
-      setFont(ctx, 28, 600, FONT_UI);
+      setFont(ctx, 34,600, FONT_UI);
       const bw = Math.max(30, (b.value / yMax) * w * clamp01(p / 0.55));
       if (x + bw + 18 + 108 + ctx.measureText(tag).width + 30 > 940) tag = undefined;
     }
@@ -962,7 +966,7 @@ function drawNativeVerticalBars(
       ctx.textAlign = 'left';
       const v = fc.from + (fc.to - fc.from) * easeOutCubic(ap);
       ctx.fillText(`${v.toFixed(0)}%`, x + 36, fy + 76);
-      setFont(ctx, 28, 600, FONT_UI); // v9 (D-07): floor
+      setFont(ctx, 34,600, FONT_UI); // v9 (D-07): floor
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.fillText(fc.label, x + 190, fy + 52);
       ctx.fillStyle = PALETTE.goldDeep;
@@ -981,7 +985,7 @@ function drawNativeVerticalBars(
   if (rc) {
     const ap = clamp01((t - 3600) / 800);
     if (ap > 0) {
-      setFont(ctx, 28, 600, FONT_UI); // v9 (D-07): floor
+      setFont(ctx, 34,600, FONT_UI); // v9 (D-07): floor
       const tw = ctx.measureText(rc).width;
       const cx = W / 2 - tw / 2 - 28;
       const cy = 980;
@@ -1047,7 +1051,7 @@ function drawNativeVerticalJourney(
       ctx.fillStyle = TONE(sr.tone).main;
       roundRect(ctx, lx, 420, 46, 12, 6);
       ctx.fill();
-      setFont(ctx, 28, 600, FONT_UI); // v9 (D-07): floor
+      setFont(ctx, 34,600, FONT_UI); // v9 (D-07): floor
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.textAlign = 'left';
       ctx.fillText(sr.name, lx + 58, 432);
@@ -1102,7 +1106,7 @@ function drawNativeVerticalJourney(
     ctx.fillStyle = c.main;
     ctx.textAlign = 'left';
     ctx.fillText(st.big, 120, cy + 46);
-    setFont(ctx, 28, 600, FONT_UI); // v9 (D-07): floor
+    setFont(ctx, 34,600, FONT_UI); // v9 (D-07): floor
     ctx.fillStyle = PALETTE.inkSoft;
     const label = st.label.length > 42 ? st.label.slice(0, 41) + '…' : st.label;
     ctx.fillText(label, 250, cy + 43);
@@ -1390,7 +1394,7 @@ export function drawShortFrame(
     ctx.lineTo(W - 72, 1712);
     ctx.stroke();
     // channel wordmark + the gold K glyph, centred
-    setFont(ctx, 28, 600);
+    setFont(ctx, 34,600);
     const mark = opts.channelName.toUpperCase();
     const mw = ctx.measureText(mark).width;
     const kx0 = W / 2 - (mw + 46) / 2;

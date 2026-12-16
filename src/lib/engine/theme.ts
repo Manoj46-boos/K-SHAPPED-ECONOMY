@@ -1614,6 +1614,11 @@ export function drawChapterRoom(
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  // U-02 (VFX review F-24): the chapter room draws UNDER the scene but its
+  // furniture was guard-invisible. The desk surface (the one mass that
+  // spans the frame) registers as soft chrome so the harness sees the
+  // layer; alpha-only washes register nothing (they plate no ink mass).
+  registerRect('chapterRoom:desk', W * 0.03, H * 0.640, W * 0.94, H * 0.145, 'content', { edge: false, soft: true });
   // ── 3. the desk surface (drawn first: everything else sits on it) ──
   {
     const hy = H * 0.640;            // the horizon (the wall-floor seam)

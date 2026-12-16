@@ -523,6 +523,10 @@ export const SCRIPT: ChapterSpec[] = [
           title: 'Real retail spending since Jan 2023',
           source: 'NY Fed · Liberty Street Economics',
           yFormat: 'idx100',
+          // U-05 (VFX review F-03): the %-change series rides the zero
+          // baseline — the axis floor clamps to the 100 base so the draw-on
+          // cannot exaggerate the dip below the 0% line.
+          zeroBase: true,
           series: [
             {
               name: 'households earning > $125,000',
@@ -744,6 +748,9 @@ export const SCRIPT: ChapterSpec[] = [
           title: 'A K-shape inside the debt pile',
           source: 'NY Fed',
           yFormat: 'idx100',
+          // U-05 (VFX review F-03): the divergence reads from its own 0%
+          // baseline — no below-zero axis floor under the draw-on.
+          zeroBase: true,
           series: [
             { name: 'prime & super-prime', tone: 'up', points: [[0, 100], [6, 100.3], [12, 100.6], [18, 100.9], [24, 101], [30, 101.2]] },
             { name: 'near-prime & subprime', tone: 'down', points: [[0, 100], [6, 103.5], [12, 107], [18, 111], [24, 114.5], [30, 117]] },

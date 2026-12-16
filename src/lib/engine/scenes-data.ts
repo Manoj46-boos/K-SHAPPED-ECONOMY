@@ -8,13 +8,14 @@
 import { clamp, clamp01, easeInOutCubic, easeInOutSine, easeOutBack, easeOutCubic, hash01, hashStr, lerp, seamArrival, springTo, settleSquash } from './easing';
 import { eventClock } from './beat-events';
 import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, setRoomLook, roomInk, LAB_PLATE , mixHex } from './theme';
-import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
+import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, impactRing, microShake, depthShift, slideUp, popIn } from './effects';
 import { SceneCtx } from './scene-context';
 import { SCRIPT } from './script-data'; // U4: the gauge rung ladder reads the script's own beat list
 import { STATS } from './stats'; // F1/F2: the dial's label and rungs come from the single source of truth
-import { REACTIONS, reactionAt, reactionStart, declareOnScreenHeadline } from './scene-context';
+import { REACTIONS, reactionAt, reactionStart, declareOnScreenHeadline, citeGroupTimeFor } from './scene-context';
 import { pivotTakeStart } from './pivots';
 import { lineChart, lineChartYBounds, pieChart, barRow, dotGrid, gauge, statCard, sourceTag, sceneTitle, wrapText, chartDebug, journeyChipFmt } from './charts';
+import { wrapFit } from './textfx';
 import { Stickman, POSES, blendPose, accentPulse, take, walkIn, ticFor } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { walkStrike, walkPush } from './scenes-host';
@@ -1158,7 +1159,13 @@ export function chartJourneyScene(g: SceneCtx): void {
     // The budget law: ONE chart frame carries ONE pill + ONE chip — the
     // echo group caps at 2 pills, every phase at 2, and the peak/low/now
     // column below shows only the LATEST chip (the rolling window returns).
-    annotations: (s.annotations as any[]).slice(0, Math.min(g.phase === 'echo' ? (s.annotations as any[]).length : g.phaseIdx + 1, 2)),
+    // U-04 (VFX review F-22a): every pill carries a VO cite clock — the
+    // group-clock ms when the narration first speaks the pill's label
+    // token. The pop gates on max(pen, cite): the annotation lands as it
+    // is SPOKEN. Pills the VO never names keep the pen clock (the helper
+    // returns undefined) — no call site can regress.
+    annotations: (s.annotations as any[]).slice(0, Math.min(g.phase === 'echo' ? (s.annotations as any[]).length : g.phaseIdx + 1, 2))
+      .map((a: any) => ({ ...a, citeAt: citeGroupTimeFor(String(a.label ?? ''), g) })),
     band: s.band as any,
     peakBand: s.peakBand as any,
     p: drawP,
@@ -1453,7 +1460,11 @@ export function chartJourneyScene(g: SceneCtx): void {
       // 30px — a sub-floor request the upload gate records. The card reads
       // at the 34px floor and the wrap width accounts for the larger face.
       setFont(ctx, 34, 600);
-      const qLines = wrapText(ctx, quote, qw - 60, 34, 600).slice(0, 3);
+      // U-01 (VFX review F-05): wrapFit shrink instead of a silent slice —
+      // a long quote now draws smaller, never missing its tail lines.
+      const qFit = wrapFit(ctx, quote, qw - 60, 34, 600, 3);
+      const qLines = qFit.lines;
+      setFont(ctx, qFit.size, 600);
       const qh = 64 + qLines.length * 36;
       registerRect('journey:quoteCard', qx, qy, qw, qh);
       card(ctx, qx, qy, qw, qh, { r: 26 });
@@ -2104,7 +2115,11 @@ export function pieChartScene(g: SceneCtx): void {
       if (ap > 0) {
         registerRect(`pieLegend:${sl.label.slice(0, 12)}`, lx, ly, lw, blockH);
         ctx.save();
-        ctx.globalAlpha = ap;
+        // U-03 (VFX review F-21): the legend rows rode an alpha-only pop-in —
+        // they join the film's spring grammar (slideUp: 250ms coil + rise).
+        const en = slideUp(Math.max(0, t - 400 - i * 220), 500, 26);
+        ctx.globalAlpha = ap * en.a;
+        ctx.translate(0, en.dy);
         // swatch — the wedge's own tone, sized to the value line
         // PHASE 2: the muted remainder's swatch matches the pie's new SAGE
         // fill (the legend and the disc must be one register — the old
@@ -2404,7 +2419,10 @@ export function magChipsScene(g: SceneCtx): void {
     const ap = clamp01((t - 2400 - i * 700) / 800);
     if (ap <= 0) return;
     ctx.save();
-    ctx.globalAlpha = ap;
+    // U-03 (VFX review F-21): alpha-only pop -> the spring slideUp grammar.
+    const en = slideUp(Math.max(0, t - 2400 - i * 700), 560, 30);
+    ctx.globalAlpha = ap * en.a;
+    ctx.translate(0, en.dy);
     // B12 FIX (camera-exact): the rows' mapped bottoms hit the pill top at
     // the certified worst camera (40px depth) — the rows raise to bottom
     // 715 design (760 mapped).
@@ -3004,30 +3022,39 @@ export function kDefScene(g: SceneCtx): void {
   ctx.restore();
 
   // definition card
-  const dp = clamp01((t - 900) / 800);
+  // U-07 (VFX review F-06a): the card pre-lands 400ms earlier — the sampled
+  // 434.4s frame showed a lone figure on an empty stage for ~1s.
+  const dp = clamp01((t - 500) / 800);
   if (dp > 0) {
     ctx.save();
     ctx.globalAlpha = dp;
     const dx = W * 0.08;
     const dy = H * 0.24;
-    card(ctx, dx, dy, 620, 300, { r: 30 });
+    // U-01 (VFX review F-04b): the card was a FIXED 300px box under an
+    // unbounded wrap — a long definition printed past the card onto the
+    // room. The card now measures the wrap FIRST and grows to fit (bounded
+    // by the caption-clearance line 760), and the sub-line rides the
+    // measured bottom instead of a fixed offset.
+    const defWrap = wrapText(ctx, `“${s.definition as string}”`, 540, 34, 600);
+    const defBottom = dy + 116 + defWrap.length * 46 + 46;
+    const cardH = Math.max(300, Math.min(defBottom - dy, 760 - dy));
+    card(ctx, dx, dy, 620, cardH, { r: 30 });
     setFont(ctx, 34, 700);
     ctx.fillStyle = PALETTE.goldDeep;
     ctx.textAlign = 'left';
     ctx.fillText('THE RICHMOND FED, PLAINLY', dx + 40, dy + 58);
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, `“${s.definition as string}”`, 540, 34, 600).forEach((ln, i) => {
+    defWrap.forEach((ln, i) => {
       ctx.fillText(ln, dx + 40, dy + 116 + i * 46);
     });
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.inkFaint;
     // AUDIT-F10 (THE HAND NEVER PLATES THE CARD TEXT): the palm solves onto
     // the card's right edge at (774, 470) — its pad band reaches ~485. The
-    // sub-line at dy+262 (baseline 521, glyph band ~490-530) sat directly
-    // under the pad; it now sets at dy+280 (glyph band ~508-548) — 23px of
-    // clear air below the palm, still inside the card's bottom pad.
-    ctx.fillText('same starting point · same economy · two lines that diverge', dx + 40, dy + 280);
+    // sub-line sits below the measured quote block (or the legacy dy+280
+    // slot for short definitions), always inside the grown card.
+    ctx.fillText('same starting point · same economy · two lines that diverge', dx + 40, Math.max(dy + 280, defBottom - 20));
     ctx.restore();
   }
   // arm labels
@@ -3130,8 +3157,11 @@ export function credibilityChipsScene(g: SceneCtx): void {
     // law below keeps a real 18px gap.
     const y = H * 0.225 + i * 88;
     ctx.save();
-    ctx.globalAlpha = ap;
-    ctx.translate((1 - easeOutCubic(ap)) * -50, 0);
+    // U-03 (VFX review F-21): the linear x-slide joins the spring grammar —
+    // same slideUp rise the other chip lanes use (one entrance physics).
+    const en = slideUp(Math.max(0, t - 400 - i * 340), 520, 30);
+    ctx.globalAlpha = ap * en.a;
+    ctx.translate(0, en.dy);
     card(ctx, W / 2 - cw / 2, y, cw, 84, { r: 24 });
     ctx.fillStyle = PALETTE.goldWash;
     roundRect(ctx, W / 2 - cw / 2, y, 14, 84, 7);
@@ -3577,12 +3607,16 @@ export function gasPumpScene(g: SceneCtx): void {
     // road reads bigger — the film's own staged-depth grammar.
     const walker = (
       from: number, to: number, walkAt: number, dur: number,
-      roadPts: Array<[number, number]>, opts: Parameters<typeof drawStickmanV2>[5], seedN: number, flip: boolean, rigN: number
+      roadPts: Array<[number, number]>, opts: Parameters<typeof drawStickmanV2>[5], seedN: number, flip: boolean, rigN: number,
+      // U-02 (VFX review F-17): gait — the climbing (market) walker runs,
+      // the detour worker hurries; emotional state changes the body
+      // (Sam O'Nella personality benchmark), not just the speed.
+      gait: 'walk' | 'run' | 'hurry' | 'slump' = 'walk'
     ): void => {
       const ap = clamp01((t - walkAt) / 600); // the walker EXISTS from his sentence on
       if (ap <= 0) return;
       const arrive = opts.pose as import('./stickman').Pose;
-      const wr = walkIn(Math.max(0, t - walkAt), from, to, dur, arrive, rigN, seedN);
+      const wr = walkIn(Math.max(0, t - walkAt), from, to, dur, arrive, rigN, seedN, gait);
       const gx = wr.x;
       const gy = roadAt(roadPts, gx);
       const slope = (roadAt(roadPts, gx + 40) - roadAt(roadPts, gx - 40)) / 80;
@@ -3610,7 +3644,7 @@ export function gasPumpScene(g: SceneCtx): void {
     // The 'prof' variant (ink torso, rolled sleeves, no vest) makes him a
     // DIFFERENT person from the gold-vest host; the lower-income walker
     // keeps his worker cap. Three silhouettes on one stage, no clones.
-    walker(810, 660, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'market', hostBody: false }, 41, false, 1.45); // U4: the rising (higher-income) road carries The Market — stop 660 clears the leaning host's head zone (panel regression note)
+    walker(810, 660, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'market', hostBody: false }, 41, false, 1.45, 'run'); // U4: the rising (higher-income) road carries The Market — stop 660 clears the leaning host's head zone (panel regression note) · U-02/F-17: climbing the rung RUNS
     // F-09 (visual audit report): the '-7%' shock plate — AUDIT-F13: the old
     // anchor (880, 588) sat ON the detour road's dash run (the dashes plated
     // straight through the plate) and the redundant S16a hose arc hung its
@@ -3664,7 +3698,7 @@ export function gasPumpScene(g: SceneCtx): void {
         ctx.restore();
       }
     }
-    walker(1185, 1150, 4400, 1300, dnPts, { pose: arriveW, look: 0.4, scarf: false, variant: 'main', hostBody: false }, 42, true, 1.15); // U4: the falling (lower-income) road carries Main Street
+    walker(1185, 1150, 4400, 1300, dnPts, { pose: arriveW, look: 0.4, scarf: false, variant: 'main', hostBody: false }, 42, true, 1.15, 'hurry'); // U4: the falling (lower-income) road carries Main Street · U-02/F-17: the worker HURRIES
   }
 
   // four coins used to float around the pump head — the panels read them
@@ -3719,7 +3753,10 @@ export function gasPumpScene(g: SceneCtx): void {
     // the who-label wraps at the plate's measured interior (460 - 2*40):
     // two lines max, the rule and the stat line shift down when wrapped
     const whoTxt = (c.who as string).toUpperCase();
-    const whoLines = wrapText(ctx, whoTxt, 380, 34, 700).slice(0, 2);
+    // U-01 (VFX review F-05): wrapFit shrink instead of a silent slice.
+    const whoFit = wrapFit(ctx, whoTxt, 380, 34, 700, 2);
+    const whoLines = whoFit.lines;
+    setFont(ctx, whoFit.size, 700);
     const wrapped = whoLines.length > 1;
     whoLines.forEach((ln, j) => ctx.fillText(ln, x + 40, y + 62 + j * 40));
     ctx.lineWidth = 3;
@@ -3960,7 +3997,14 @@ export function recessionGaugeScene(g: SceneCtx): void {
   // that evaluates to 0.9705 forever, so the dial printed 24% for the
   // narrated 25% and ~46% for the 48% reveal. Let the spring run to 3000ms:
   // it lands within ±0.2% of 1.0, rounding-safe for every rung (25/38/48).
-  const gSpring = springTo(0, 1, Math.min(Math.max(t - 1200, 0), 3000), 60, 7.5);
+  // U-04 (VFX review F-22b): when the VO cites the rung's value, the spring
+  // window stretches so the number LANDS exactly as the word lands (the
+  // number-voice contract); without a cite the 3000ms clock is unchanged.
+  const gCiteAt = citeGroupTimeFor(String(gTo) + '%', g);
+  const gSpringCap = gCiteAt !== undefined && gCiteAt > 3600
+    ? Math.min(gCiteAt, 30000)
+    : 3000;
+  const gSpring = springTo(0, 1, Math.min(Math.max(t - 1200, 0), gSpringCap), 60, 7.5);
   const gValue = gFrom + (gTo - gFrom) * clamp01(gSpring);
   // F2 (visual-audit U1): the dial's name follows the RUNG — the old
   // hardcoded 'Zandi's model' misattributed the WSJ-survey beats (the 25%
@@ -4319,7 +4363,11 @@ export function aiDatacenterScene(g: SceneCtx): void {
   // scene was the last raw-white room in the film.
   // the aiDatacenter's RACKS are this chapter's scene-level owned object
   // (the audit's own example) — the room keeps its clean top band here.
-  scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.95, null);
+  // U-02 (VFX review F-07): plate strength 0.95 -> 0.8 — nine sampled frames
+  // of this room sat BELOW the repo's own 150-215 luminance band (min 142.7);
+  // the committed light-theme law wins over the moody build-out (the room
+  // keeps its rack-greens and haze; only the plate wash lifts).
+  scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.68, null);
   // P0-4 panel re-review: bokeh trimmed 1.15→0.95 / gold 0.5→0.4 — the
   // corner discs read as "stray decorative circles" at full strength; at
   // 0.95 they stay atmosphere without asserting themselves.
@@ -4623,7 +4671,10 @@ export function aiDatacenterScene(g: SceneCtx): void {
     const rh = 340 / s;
     const baseY = horizon + 183 / s;
     registerRect(`dc-lwall@${k}`, x - rw / 2, baseY - rh, rw, rh, 'content', { edge: false });
-    silhouette(x, baseY, rw, rh, 250 + (6 - k) * 110, 10 + k);
+    // U-07 (VFX review F-06b): the corridor's first second read as a bare
+    // stage (the sampled 616.8s frame) — the rack cascade pre-lands 400ms
+    // earlier (all racks arrive by ~750ms).
+    silhouette(x, baseY, rw, rh, 100 + (6 - k) * 90, 10 + k);
   }
   // RIGHT WALL — the hero's far shoulder stepping to the VP: two deep
   // slabs on the SAME perspective family (s = 5.95, 4.85), listed
@@ -4635,7 +4686,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
   ];
   rwall.forEach(([x, baseY, rw, rh], k) => {
     registerRect(`dc-rwall@${k}`, x - rw / 2, baseY - rh, rw, rh, 'content', { edge: false });
-    silhouette(x, baseY, rw, rh, 380 + k * 110, 20 + k);
+    silhouette(x, baseY, rw, rh, 120 + k * 90, 20 + k); // U-07/F-06b: pre-landed cascade
   });
   // THE HERO RACK — the room's one detailed object, the host's counterpart.
   // P0-4 panel re-review ("gesture vector misses by ~100px"): widened
@@ -5220,8 +5271,11 @@ export function statCardsScene(g: SceneCtx): void {
     // the card's TOP right (y≈hy0+62), the label at y≥hy0+306: no overlap.
     setFont(ctx, 40, 600);
     ctx.fillStyle = valuePlane === 'card' ? PALETTE.inkSoft : PALETTE.ink; // V3b: desk reads ink
-    const labelLines = wrapText(ctx, String(hero.label ?? ''), hw - 140, 40, 600).slice(0, 2);
-    labelLines.forEach((ln, j) => ctx.fillText(ln, hx0 + 72, hy0 + 306 + j * 48));
+    // U-01 (VFX review F-05): wrapFit shrink instead of a silent slice.
+    const labelFit = wrapFit(ctx, String(hero.label ?? ''), hw - 140, 40, 600, 2, 34);
+    setFont(ctx, labelFit.size, 600);
+    ctx.fillStyle = valuePlane === 'card' ? PALETTE.inkSoft : PALETTE.ink;
+    labelFit.lines.forEach((ln, j) => ctx.fillText(ln, hx0 + 72, hy0 + 306 + j * 48));
     // the tag — a tone chip at the card's top right, RIGHT-ALIGNED so it
     // can never reach the side host's envelope (the guard caught the
     // left-anchored version plating the host at 452s)
@@ -5771,7 +5825,12 @@ export function ownerWorkerScene(g: SceneCtx): void {
     // raise 22px: baselines 704 / 746, descenders clear 760 with 4px to
     // spare, still clear of the terrain mass above.
     wrapText(ctx, pnl.line, 440, 34, 600).forEach((ln, j) => {
-      ctx.fillText(ln, hx, hy + 86 + j * 42); // VFXU3-CAPROWS: rows 734/776 — below the terrain mass (718), descenders < 800
+      // U-01 (VFX review F-11): the B12 fix's raised baselines (704/746)
+      // never shipped — the draw kept hy+86 (734/776), so the second row's
+      // descenders reached ~786, inside the 760 caption-clearance floor.
+      // Rows now sit at the documented hy+56 / hy+98, which the terrain
+      // trim at line ~5497 was already built for.
+      ctx.fillText(ln, hx, hy + 56 + j * 42);
     });
     ctx.restore();
   });
@@ -5991,7 +6050,10 @@ export function fundSplitScene(g: SceneCtx): void {
       // of the line toward the presenter (700ms easeOutBack + a 4 degree
       // tilt) — the beat's one prop arrival, so the hold carries a visible
       // event and the brace-on-the-wall contact verb gains an object.
-      const pullP = i === 0 ? easeOutBack(clamp01((t - 7000) / 700)) : 0;
+      // U-02 (VFX review F-19c): the slab-lift promotes from t=7s (beatP
+      // ~0.16) to the 45% seam of the beat's own duration — the 44s hold's
+      // one prop arrival lands at its true midpoint instead of front-load.
+      const pullP = i === 0 ? easeOutBack(clamp01(((g.beatP - 0.45) * g.d) / 700)) : 0;
       // R4/U9 (F23 — THE LIFTED SLAB NEEDS A GROUND): the pulled slab left
       // a white notch on the axis baseline — it read as a BROKEN bar, not
       // a prop arrival (928s full-res). A soft contact shadow fades in
@@ -6175,10 +6237,12 @@ export function fundSplitScene(g: SceneCtx): void {
         ctx.textAlign = 'left';
         registerRect('fundSplit:barNames', gx, gy + 322, 640, 96);
         registerText('fundSplit:barNamesTxt', gx, gy + 322, 640, 96);
-        wrapText(ctx, SEVEN.join(' \u00b7 ') + ' \u00b7 7 stocks', 620, 34, 700)
-          .slice(0, 2).forEach((ln, j) => {
-            ctx.fillText(ln, gx, gy + 350 + j * 42);
-          });
+        // U-01 (VFX review F-05): wrapFit shrink instead of a silent slice.
+        const namesFit = wrapFit(ctx, SEVEN.join(' \u00b7 ') + ' \u00b7 7 stocks', 620, 34, 700, 2);
+        setFont(ctx, namesFit.size, 700);
+        namesFit.lines.forEach((ln, j) => {
+          ctx.fillText(ln, gx, gy + 350 + j * 42);
+        });
         ctx.restore();
       }
     }
@@ -6392,7 +6456,12 @@ export function oddsSpreadScene(g: SceneCtx): void {
   // envelope: chip right edge 1404, mapped ≤ 1550 at the worst sampled
   // camera. Pure function of (beatP, t) — scrub-safe.
   {
-    const ropeP = clamp01((g.beatP - 0.55) / 0.02);
+    // U-02 (VFX review F-19b): the rope promotes to the 45% seam (was 0.55)
+    // so the mid-scene second arrival lands at the hold's true midpoint;
+    // the inset follows at 0.60 (was 0.715) — order preserved (the summary
+    // always follows the rope it summarizes), both events now sit inside
+    // the 45-60% window instead of stacking at the end.
+    const ropeP = clamp01((g.beatP - 0.45) / 0.02);
     if (ropeP > 0 && markers.length >= 5) {
       const x0 = trackX + (clamp01(markers[0].at / 100)) * trackW;
       const x1 = trackX + (clamp01(markers[markers.length - 1].at / 100)) * trackW;
@@ -6462,7 +6531,11 @@ export function oddsSpreadScene(g: SceneCtx): void {
       // the CONSENSUS tick (the marker carrying 'average') and the MODEL
       // HIGH tick (the last marker) — the track above, summarized. Every
       // number derives from the shipped markers; nothing new is claimed.
-      const insetP = clamp01((g.beatP - 0.715) / 0.02);
+      // U-02 (VFX review F-19b): the inset promotes to the 60% seam — just
+      // after the rope's promoted 0.45 arrival, so the 51.5s hold's second
+      // read lands mid-scene (the markers.length >= 5 gate keeps it honest:
+      // if the markers lag, the inset waits).
+      const insetP = clamp01((g.beatP - 0.60) / 0.02);
       if (insetP > 0 && markers.length >= 5) {
         const lowV = markers[0].at as number;
         const highV = markers[markers.length - 1].at as number;

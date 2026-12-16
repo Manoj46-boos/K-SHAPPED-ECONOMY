@@ -10,7 +10,7 @@ import { AMP, K3D } from './perception';
 // coins) registers with the collision guard as SOFT decor — recorded in the
 // registry/perf stats, never a violation. registerRect no-ops when the
 // guard is disabled, so production renders pay nothing.
-import { registerRect } from './collision';
+import { registerRect, guardRects, guardCamera } from './collision';
 
 // ── v3 (panel P1-2): parallax camera state ─────────────────────────────────────
 // cameraV2 scaled the whole frame uniformly — bokeh, cards and host all
@@ -111,11 +111,14 @@ function getGrainTiles(size = 192): Array<HTMLCanvasElement | OffscreenCanvas> {
   return GRAIN_TILES;
 }
 
-export function drawGrain(ctx: CanvasRenderingContext2D, W: number, H: number, alpha = 0.5, t = 0): void {
+export function drawGrain(ctx: CanvasRenderingContext2D, W: number, H: number, alpha = 0.4, t = 0): void {
   const tiles = getGrainTiles();
   // tile cycles on a ~16.7ms quantized clock — a NEW random field every
   // frame at both 30 and 60 fps (frameIndex modulo three, by time): the
   // flicker the film needed.
+  // U-03 (VFX review F-08): default alpha 0.5 -> 0.4 — the uniform overlay
+  // pass cost small-type legibility at feed scale for almost no perceived
+  // texture (the 320px twins showed the grain before the type).
   const tile = tiles[Math.floor(t / 16.67) % GRAIN_TILE_N] ?? tiles[0];
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -292,6 +295,23 @@ export function fgBokeh(
     // slow diagonal drift + camera coupling; wraps at the frame edge
     const bx = (hash01(i * 5.9 + seed) * (W + 240) + Math.sin(t / 6400 + i * 2.1) * 34 - camX * depth + W + 240) % (W + 240) - 120;
     const by = (hash01(i * 11.3 + seed * 2) * (H + 240) + Math.cos(t / 7100 + i * 1.7) * 26 - camY * depth + H + 240) % (H + 240) - 120;
+    // U-03 (VFX review F-08): DATA DODGE — a foreground disc (or its ring)
+    // must never wash a chart's plot area. Skip any disc whose centre
+    // falls inside a registered plot rect (camera-adjusted). Sparse-frame
+    // staging (no chart) keeps every disc — pixels unchanged there.
+    let overPlot = false;
+    try {
+      const cam = guardCamera();
+      for (const gr of guardRects()) {
+        if (!gr.id.startsWith('lineChart:plot')) continue;
+        const rx = (gr.x + (cam?.dx ?? 0)) * (cam?.scale ?? 1);
+        const ry = (gr.y + (cam?.dy ?? 0)) * (cam?.scale ?? 1);
+        const rw = gr.w * (cam?.scale ?? 1);
+        const rh = gr.h * (cam?.scale ?? 1);
+        if (bx > rx - r * 0.4 && bx < rx + rw + r * 0.4 && by > ry - r * 0.4 && by < ry + rh + r * 0.4) { overPlot = true; break; }
+      }
+    } catch { overPlot = false; }
+    if (overPlot) continue;
     // BLUEPRINT Phase 4 (report Table 5 — "foreground bokeh: invisible
   // after transcode, no foreground plane felt"): the register rises
   // 0.05-0.09 -> 0.075-0.13 — the near lens plane finally READS on the
@@ -369,7 +389,10 @@ export function lightRays(
     const dir = hostX < x ? -1 : 1; // extend toward the far edge
     const edge = dir < 0 ? 0 : W;
     const plate = ctx.createLinearGradient(x, 0, edge, 0);
-    plate.addColorStop(0, rgba(PALETTE.shadow, 0.14 * (alpha / 0.5)));
+    // U-03 (VFX review F-08): the crossing shadow plate dims a half-band of
+    // chart ink when a host crosses a shaft over a data scene — 0.14 ->
+    // 0.09 keeps the light event readable without muddying the plot.
+    plate.addColorStop(0, rgba(PALETTE.shadow, 0.09 * (alpha / 0.5)));
     plate.addColorStop(1, rgba(PALETTE.shadow, 0));
     ctx.save();
     ctx.fillStyle = plate;

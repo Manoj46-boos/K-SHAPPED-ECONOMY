@@ -378,6 +378,10 @@ export function drawChapterCard(
   const p = clamp01(t / Math.min(dur, 500));
   const out = clamp01((t - (dur - 380)) / 380);
   const a = Math.min(1, p * 1.4) * (1 - easeInOutSine(out));
+  // U-07 (VFX review F-06): the card's first 250ms were the transition's
+  // emptiest read (the 722.3s bridge frame sampled at 218 luminance) — the
+  // entry window compresses so the numeral + title commit sooner.
+  const ENTRY = 250;
   ctx.save();
   ctx.globalAlpha = a;
   // P1-2 (report §12.2): the card's backdrop wipes in the chapter's OWN room
@@ -427,7 +431,7 @@ export function drawChapterCard(
   // film's most washed element (verified pale ghost on the 1011.4s card).
   // 0.78 keeps the title in front (the R7 mud note) while the numeral reads
   // as the card's hero mass at the feed.
-  ctx.globalAlpha = a * 0.78 * easeOutCubic(clamp01(t / 400));
+  ctx.globalAlpha = a * 0.78 * easeOutCubic(clamp01(t / ENTRY));
   // V3b FIX (bench-caught): the numeral was a fixed 460px — the studio's
   // 720p path threw the B6 assert (capTop went negative at H<1040). The
   // numeral scales with H; at 1080 the size is identical (460).
@@ -770,12 +774,93 @@ function fitShrink(
   // D-4 (100-judge dossier): the family must ride every setFont inside the
   // shrink loop, or the measured-then-drawn face silently differs from the
   // caller's chosen face.
+  // U-01 (VFX review F-23): the shrink floor rides the TYPE_FLOOR (40) via
+  // setFont's own clamp — the old 30 floor let the chapter-card divider
+  // request sizes the renderer would silently clamp, so measured line
+  // breaks no longer matched drawn geometry on the one surface every
+  // viewer passes nine times.
   setFont(ctx, s, 700, family);
-  while (ctx.measureText(text).width > maxW && s > 30) {
+  while (ctx.measureText(text).width > maxW && s > 40) {
     s -= 2;
     setFont(ctx, s, 700, family);
   }
   return s;
+}
+
+/** U-01 (VFX review F-05): the LOUD fallback for wrapped copy — shrink the
+ *  block to fit maxLines at a floor size instead of silently slicing lines
+ *  away. Returns the lines to draw at the returned size; callers draw what
+ *  they get, so overflow becomes visible (a smaller block), never missing
+ *  content. Floor = LABEL_FLOOR by default; below it the block declares
+ *  itself over-full and the caller's box (per F-04) grows instead. */
+export function fitLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxW: number,
+  maxLines: number,
+  maxSize: number,
+  minSize = 34,
+  family?: string
+): { lines: string[]; size: number; fits: boolean } {
+  for (let s = maxSize; s >= minSize; s -= 2) {
+    setFont(ctx, s, 400, family);
+    const words = text.split(/\s+/);
+    const lines: string[] = [];
+    let cur = '';
+    for (const w of words) {
+      const probe = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(probe).width > maxW && cur) { lines.push(cur); cur = w; }
+      else cur = probe;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length <= maxLines) return { lines, size: s, fits: true };
+  }
+  // floor reached and still over-full: report the block honestly
+  setFont(ctx, minSize, 400, family);
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const probe = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(probe).width > maxW && cur) { lines.push(cur); cur = w; }
+    else cur = probe;
+  }
+  if (cur) lines.push(cur);
+  return { lines: lines.slice(0, maxLines), size: minSize, fits: lines.length <= maxLines };
+}
+
+/** U-01 (VFX review F-05): the wrapFit shrink — replaces silent `.slice(0, n)`
+ *  drops on wrapped copy. Shrinks the wrap size (floor = LABEL_FLOOR) until
+ *  the block fits maxLines; the caller draws at the returned size. Overflow
+ *  becomes a smaller visible block, never missing content. (Local wrap —
+ *  importing charts' wrapText here would make a circular import.) */
+export function wrapFit(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxW: number,
+  size: number,
+  weight: 300 | 400 | 600 | 700,
+  maxLines: number,
+  minSize = 34
+): { lines: string[]; size: number } {
+  const wrap = (s: number): string[] => {
+    setFont(ctx, s, weight);
+    const words = text.split(' ');
+    const lines: string[] = [];
+    let cur = '';
+    for (const w of words) {
+      const probe = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(probe).width > maxW && cur) { lines.push(cur); cur = w; }
+      else cur = probe;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  };
+  for (let s = size; s >= minSize; s -= 4) {
+    const lines = wrap(s);
+    if (lines.length <= maxLines) return { lines, size: s };
+  }
+  return { lines: wrap(minSize).slice(0, maxLines), size: minSize };
 }
 
 /** Corner watermark: channel mark + episode chip. */

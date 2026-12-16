@@ -18,7 +18,7 @@
  * Kaggle (one notebook cell):
  *   !git clone https://github.com/Manoj46-boos/K-SHAPPED-ECONOMY
  *   %cd K-SHAPPED-ECONOMY
- *   !npm install --no-save canvas@3.2.0 typescript@5.6.3 ffmpeg-static
+ *   !npm install --no-save canvas@3.2.0 typescript@5.6.3 @types/node ffmpeg-static
  *   [U9: canvas is PINNED to 3.2.0 — verified: canvas@2.11.2 silently renders
  *   PURE BLACK frames on current Node runtimes (getImageData returns zeros)
  *   with a clean exit code. Never ship an unpinned canvas install.]

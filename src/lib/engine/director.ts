@@ -6,7 +6,7 @@
  */
 
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hash01 , hashStr } from './easing';
-import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook, roundRect } from './theme';
+import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook, roundRect } from './theme';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
@@ -73,6 +73,13 @@ export interface RenderOptions {
   nextVideoTitle: string;
   watermark: boolean;
   progressBar: boolean;
+  /** U-02 (VFX review F-18): ECHO CHIPS — the retention layer. Every
+   *  caption word that carries a digit pops a small stat plate restating
+   *  that number at the scene's focal anchor while it is SPOKEN (the
+   *  premium "number lands when it lands" pattern). Capped: min gap
+   *  3.2s, max 4 per beat, plate clamped inside the safe frame and never
+   *  below the caption band. Default on; pass false to disable. */
+  echoChips?: boolean;
 }
 
 /** v8: the chapter color journey — a whisper tint rotation so a 20-minute
@@ -1066,6 +1073,92 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
   ctx.restore();
 }
 
+// ── U-02 (VFX review F-18): THE ECHO-CHIP RETENTION LAYER ────────────────────
+// A caption word carrying a digit pops a small stat plate restating that
+// number at the scene's focal anchor while it is spoken. Evidence base: the
+// 30fps micro-spans showed the presenter freezing for stretches during holds
+// (32-37/60 near-still frame pairs in oddsSpread / aiDatacenter / ownerWorker)
+// — the 1s novelty audit stays clean only because captions churn. The chip is
+// MEANINGFUL secondary motion (it re-presents the cited data — the Plain
+// Bagel number-voice contract), not a decorative sparkle. Deterministic plan
+// (pure function of tl), capped at one chip per 3.2s and 4 per beat so it
+// accents instead of cluttering.
+interface EchoChip { tMs: number; dur: number; token: string; fx: number; fy: number; }
+let echoPlanCache: { tl: Timeline; chips: EchoChip[] } | null = null;
+
+function planEchoChips(tl: Timeline): EchoChip[] {
+  if (echoPlanCache && echoPlanCache.tl === tl) return echoPlanCache.chips;
+  const chips: EchoChip[] = [];
+  const beatKeyOf = (tMs: number): { key: string; type: string } | null => {
+    for (const b of tl.beats) {
+      if (tMs >= b.startMs && tMs < b.endMs) return { key: `${b.chapter}-${b.beatIndex}`, type: b.beat.scene.type };
+    }
+    return null;
+  };
+  const perBeat: Record<string, number> = {};
+  let last = -1e9;
+  for (const cl of tl.captionLines) {
+    for (const w of cl.words) {
+      if (!/\d/.test(w.w)) continue;
+      const bk = beatKeyOf(w.t);
+      if (!bk) continue;
+      perBeat[bk.key] = perBeat[bk.key] || 0;
+      if (w.t - last < 3200 || perBeat[bk.key] >= 4) continue;
+      last = w.t;
+      perBeat[bk.key]++;
+      const focal = ['host', 'bigText', 'stampCard', 'quoteCard', 'takeaways', 'commentPrompt', 'endScreen'].includes(bk.type)
+        ? { x: 1180, y: 330 }
+        : { x: 900, y: 420 };
+      chips.push({ tMs: w.t, dur: Math.min(2200, w.d + 800), token: w.w, fx: focal.x, fy: focal.y });
+    }
+  }
+  echoPlanCache = { tl, chips };
+  return chips;
+}
+
+function drawEchoChips(ctx: CanvasRenderingContext2D, tl: Timeline, t: number): void {
+  for (const c of planEchoChips(tl)) {
+    const dt = t - c.tMs;
+    if (dt < 0 || dt > c.dur) continue;
+    const alpha = dt < 120 ? dt / 120 : dt > c.dur - 240 ? (c.dur - dt) / 240 : 1;
+    const back = (p: number): number => { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+    const pop = dt < 180 ? back(dt / 180) : 1;
+    const size = 46;
+    setFont(ctx, size, 700, FONT_UI);
+    const tw = ctx.measureText(c.token).width;
+    const w = Math.ceil(tw) + 86;
+    const h = 66;
+    const x = Math.max(110, Math.min(1920 - 110 - w, c.fx - w / 2));
+    const y = Math.max(90, Math.min(760 - h, c.fy - h / 2));
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.96;
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.scale(pop, pop);
+    ctx.translate(-w / 2, -h / 2);
+    ctx.fillStyle = PALETTE.card;
+    ctx.strokeStyle = PALETTE.cardBorder;
+    ctx.lineWidth = 2;
+    roundRect(ctx, 0, 0, w, h, 14);
+    ctx.fill();
+    ctx.stroke();
+    // gold K tick — the brand answers the number
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(26, 15); ctx.lineTo(26, h - 15);
+    ctx.moveTo(26, h / 2); ctx.lineTo(48, 15);
+    ctx.moveTo(35, h / 2 + 4); ctx.lineTo(50, h - 15);
+    ctx.stroke();
+    // the spoken number in the AA-safe gold ink
+    ctx.fillStyle = PALETTE.goldDeep;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(c.token, 62, h / 2 + 1);
+    ctx.restore();
+  }
+}
+
 /** Draw one complete frame of the video at absolute time tMs. */
 export function drawFrame(
   ctx: CanvasRenderingContext2D,
@@ -1090,7 +1183,11 @@ export function drawFrame(
   ctx.fillRect(0, 0, W, H);
   // v9 (report P0-1): per-frame collision-guard reset (no-op unless the
   // harness enabled it — zero cost in the studio render path)
-  if (collisionGuard.enabled) resetGuard(`t=${Math.round(t)}ms`);
+  // U-08 (VFX review F-10): thread the ACTUAL frame dimensions into the
+  // guard reset — the old call relied on the 1920x1080 defaults, so any
+  // portrait/letterboxed path reset its registry with landscape bounds and
+  // every registration below y=1080 was silently discarded.
+  if (collisionGuard.enabled) resetGuard(`t=${Math.round(t)}ms`, W, H);
   // PHASE 1 (100-Judge audit Table 6): the scale-law figure registry and
   // the prop-ledger usage registry reset per frame alongside the guard —
   // the harness asserts THIS frame's stagings and props, never stale ones.
@@ -1733,6 +1830,10 @@ export function drawFrame(
       // pill stands down for windows that repeat its words.
       dedup: true,
     });
+    // U-02 (VFX review F-18): the echo chips draw INSIDE the design-space
+    // transform (they scale with letterbox like the captions) and clamp
+    // themselves above the caption band, so the karaoke pill owns its zone.
+    if (opts.captions !== 'off' && opts.echoChips !== false) drawEchoChips(ctx, tl, t);
     ctx.restore();
   }
 

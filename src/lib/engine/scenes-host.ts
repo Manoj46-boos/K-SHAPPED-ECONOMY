@@ -16,6 +16,7 @@ import { pivotTakeStart, stageMoves, stageRestIdx, stageStartIdx } from './pivot
 import { CARD_TEXT_PAD_BOTTOM } from './collision';
 import { reactionAt, reactionStart } from './scene-context';
 import { sourceTag, wrapText } from './charts';
+import { wrapFit } from './textfx';
 import { registerRect, registerText, declareHostContact } from './collision';
 // PHASE 1 (100-Judge audit Table 6): the HOST_SCALE rule + the figure
 // registry — companion rig derives from the tier law, the harness asserts it.
@@ -1045,9 +1046,17 @@ export function hostSceneV2(g: SceneCtx): void {
 
   // kicker chip
   const kick = (g.s.kicker as string) ?? 'THE DATA DESK · THE K-SHAPED ECONOMY';
+  // U-02 (VFX review F-20b): the six host lead-ins shipped one composition.
+  // The column rotates by beat parity — even beats keep the left-flush
+  // column; odd beats RIGHT-ALIGN the kicker chip, the gold hairline and
+  // the sub copy inside the same box (the host, the pointAt target and the
+  // K-fig panel keep their certified geometry; only the type composition
+  // alternates — the premium-tier one-idea-two-stagings grammar).
+  const colRight = (g.beatIdx % 2) === 1;
   setFont(ctx, 34, 600); // v9 (D-07): floor
   const kw = ctx.measureText(kick).width;
-  registerRect('hostV2:kicker', hx2, 168, kw + 48, 52);
+  const kickX = colRight ? W - 96 - (kw + 48) : hx2;
+  registerRect('hostV2:kicker', kickX, 168, kw + 48, 52);
   // V5 FIX (market review §2.2 — NO STACKED BRAND BANDS): the kicker chip
   // and the chapter label pill are the same message in two fonts — drawn
   // together on chapter-entry frames they stacked in the top band
@@ -1060,15 +1069,15 @@ export function hostSceneV2(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = ap;
     ctx.fillStyle = PALETTE.goldWash;
-    roundRect(ctx, hx2, 168, kw + 48, 52, 26);
+    roundRect(ctx, kickX, 168, kw + 48, 52, 26);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.gold, 0.8);
     ctx.lineWidth = 2;
-    roundRect(ctx, hx2, 168, kw + 48, 52, 26);
+    roundRect(ctx, kickX, 168, kw + 48, 52, 26);
     ctx.stroke();
     ctx.fillStyle = PALETTE.goldDeep;
     ctx.textAlign = 'left';
-    ctx.fillText(kick, hx2 + 24, 202);
+    ctx.fillText(kick, kickX + 24, 202);
     ctx.restore();
   }
 
@@ -1077,7 +1086,9 @@ export function hostSceneV2(g: SceneCtx): void {
   // edge on long lines ("vs actually understanding one." clipped mid-word —
   // gold ink measured at x1912). The headline now auto-shrinks to the
   // available column (W - hx2 - 110 safe margin), floor 54px.
-  const hp = clamp01((t - 300) / 650);
+  // U-07 (VFX review F-06c): the column pre-lands 150ms earlier — the entry
+  // second never shows a lone walker on an empty stage.
+  const hp = clamp01((t - 150) / 650);
   if (hp > 0) {
     // PHASE-0 (panel report §7-D2 — the caption-vs-headline dedup): the
     // moment this serif headline is on screen it is DECLARED, and the
@@ -1112,14 +1123,21 @@ export function hostSceneV2(g: SceneCtx): void {
     // headline line now draws in display ink; the gold rule under it carries
     // the brand accent instead.
     const lineCols = [PALETTE.inkDeep, PALETTE.inkDeep, PALETTE.ink];
-    lines.slice(0, 3).forEach((l, i) => {
+    // U-01 (VFX review F-05): a long pull-quote no longer silently loses
+    // its fourth line — a 4th line draws with tightened leading (0.94) and
+    // the hairline anchors below the ACTUAL last line drawn.
+    const maxHeadLines = lines.length > 3 ? 4 : 3;
+    const headLead = lines.length > 3 ? 0.94 : 1.11;
+    lines.slice(0, maxHeadLines).forEach((l, i) => {
       ctx.fillStyle = lineCols[Math.min(i, lineCols.length - 1)];
-      ctx.fillText(l, hx2, 330 + i * hSize * 1.11);
+      ctx.fillText(l, hx2, 330 + i * hSize * headLead);
     });
     // hairline + sub copy — anchored to the (possibly shrunk) headline
-    const hairY = 330 + (Math.min(lines.length, 3) - 1) * hSize * 1.11 + 40;
+    // U-02 (F-20b): odd beats right-align the hairline and sub copy in the
+    // same column (the composition rotation; geometry unchanged).
+    const hairY = 330 + (Math.min(lines.length, maxHeadLines) - 1) * hSize * headLead + 40;
     ctx.fillStyle = PALETTE.gold;
-    roundRect(ctx, hx2, hairY, 96, 6, 3);
+    roundRect(ctx, colRight ? W - 96 - 96 : hx2, hairY, 96, 6, 3);
     ctx.fill();
     setFont(ctx, 34, 400);
     // V3 PATCH (sub copy contrast, verified): inkSoft at 34px washed to ghost
@@ -1132,8 +1150,15 @@ export function hostSceneV2(g: SceneCtx): void {
     // yield-to-K-fig-panel budget applies to the wrapped lines.
     const colW = W - 96 - hx2;
     const subLines = sub.split('\n').flatMap((ln) => wrapText(ctx, ln, colW, 34, 400));
+    // U-01 (VFX review F-05): when the wrap exceeds the panel budget, the
+    // leading tightens to 38 (a reflow) before anything is dropped — the
+    // K-fig panel top (596) still bounds the block.
     const maxSub = Math.max(1, Math.floor((596 - (hairY + 72)) / 44));
-    subLines.slice(0, Math.max(1, maxSub)).forEach((ln, i) => ctx.fillText(ln, hx2, hairY + 72 + i * 44));
+    const subLead = subLines.length > maxSub ? 38 : 44;
+    const maxSub2 = Math.max(1, Math.floor((596 - (hairY + 72)) / subLead));
+    if (colRight) ctx.textAlign = 'right';
+    subLines.slice(0, maxSub2).forEach((ln, i) => ctx.fillText(ln, colRight ? W - 96 : hx2, hairY + 72 + i * subLead));
+    ctx.textAlign = 'left';
     ctx.restore();
   }
 
@@ -3066,7 +3091,11 @@ export function recapSplitScene(g: SceneCtx): void {
     const mp2 = clamp01((t - 2400) / 700);
     if (mp2 > 0) {
       ctx.save();
-      ctx.globalAlpha = mp2;
+      // U-03 (VFX review F-21): the motto rode an alpha-only pop — it joins
+      // the spring grammar (slideUp rise from 18px).
+      const enM = slideUp(Math.max(0, t - 2400), 520, 18);
+      ctx.globalAlpha = mp2 * enM.a;
+      ctx.translate(0, enM.dy);
       ctx.textAlign = 'center';
       setFont(ctx, 40, 700);
       ctx.fillStyle = PALETTE.ink;
@@ -3186,7 +3215,10 @@ function miniPanel(
       ctx.globalAlpha = ap * bp2;
       setFont(ctx, 34, 700);
       let bSize = 34;
-      while (bSize > 26 && ctx.measureText(chart.badge).width > w - 190) {
+      // U-01 (VFX review F-09): the shrink floor rides LABEL_FLOOR (34) —
+      // this was the film's only sub-34px text request (26), violating the
+      // house type law; the pill grows instead of shrinking past the floor.
+      while (bSize > 34 && ctx.measureText(chart.badge).width > w - 190) {
         bSize -= 2;
         setFont(ctx, bSize, 700);
       }

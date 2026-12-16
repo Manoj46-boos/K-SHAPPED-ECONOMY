@@ -3,9 +3,10 @@
  * cards, takeaways, comment prompt, and the end screen.
  */
 
-import { clamp01, easeInOutSine, easeOutBack, easeOutCubic, easeOutQuad } from './easing';
+import { clamp01, easeInOutSine, easeOutBack, easeOutCubic, easeOutQuad, hashStr } from './easing';
 import { PALETTE, TONE, card, rgba, roundRect, setFont, paintBg, scenePlate, glowBlob, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP } from './theme';
-import { bokehField, lightRays, softBloom, sparkles, drawK3D, kMotifs, floatCoins, impactRing, microShake, camState } from './effects';
+import { bokehField, lightRays, softBloom, sparkles, drawK3D, kMotifs, floatCoins, impactRing, microShake, camState, slideUp, popIn } from './effects';
+import { wrapFit } from './textfx';
 import { SceneCtx, declareOnScreenHeadline } from './scene-context';
 import { reactionAt } from './scene-context';
 import { Stickman, POSES, blendPose, take } from './stickman';
@@ -624,6 +625,15 @@ export function quoteCardScene(g: SceneCtx): void {
   const blockR = 1420; // the text zone's right edge (host keeps 80px clear)
   const accent = soft ? PALETTE.inkFaint : PALETTE.gold;
   const accentDeep = soft ? PALETTE.inkFaint : PALETTE.goldDeep;
+  // U-02 (VFX review F-20): the four quoteCards shipped ONE composition —
+  // template recognition across four beats. Two compositions now rotate by
+  // beat parity (the other 25 scene types already rotate): A = the left-bar
+  // editorial column (original), B = the centered plaque (flanking rules,
+  // centered serif, ghost mark on the right). Same measured-wrap furniture,
+  // same host lane — only the composition rotates (the premium-tier grammar:
+  // one idea, alternating stagings).
+  const variantB = (g.beatIdx % 2) === 1;
+  const textCX = 908; // the centered block's anchor (same 396..1420 zone)
   // R3 MARKET FIX (quoteCard overflow — long quotes printed through the
   // fixed foot rule and off the sheet): the wrap is now MEASURED FIRST, so
   // every piece of fixed furniture (sheet height, foot rule, host contact,
@@ -638,6 +648,17 @@ export function quoteCardScene(g: SceneCtx): void {
   let rows = wrapped.reduce((a, ls) => a + ls.length, 0);
   if (rows > 5 && lines.length) {
     quoteSize = 48;
+    setFont(ctx, quoteSize, 700, FONT_DISPLAY);
+    wrapped = lines.map((ln) => wrapText(ctx, ln, quoteSize === 48 ? quoteWrap : quoteWrap, quoteSize, 700));
+    rows = wrapped.reduce((a, ls) => a + ls.length, 0);
+  }
+  // U-01 (VFX review F-04a): the sheet clamps at 618px while the quote wrap
+  // is unbounded — a 7-row quote printed PAST the paper onto the room. A
+  // second shrink pass (48 -> 42px, still above the type floor) pulls long
+  // quotes back onto the sheet, and the sheet itself may grow to 612 (the
+  // 780 caption-clear line) instead of stopping at 618.
+  if (rows > 6 && lines.length) {
+    quoteSize = 42;
     setFont(ctx, quoteSize, 700, FONT_DISPLAY);
     wrapped = lines.map((ln) => wrapText(ctx, ln, quoteWrap, quoteSize, 700));
     rows = wrapped.reduce((a, ls) => a + ls.length, 0);
@@ -663,10 +684,10 @@ export function quoteCardScene(g: SceneCtx): void {
       // The editorial column deepens to 728 — the paper plane closes the
       // dead band (68px above the caption pill) and the quote sits on a
       // full column, not a strip.
-      // R3 FIX: the sheet closes UNDER the measured quote block (lastY +
-      // 108, clamped clear of the caption zone) — a long quote can no
-      // longer print off the paper.
-      const sheetH = Math.max(560, Math.min(618, lastY + 108 - 168));
+      // U-01 (VFX review F-04a): the sheet GROWS with the measured block
+      // (to the 780 caption-clear line) instead of capping at 618 while the
+      // rows kept printing past the paper.
+      const sheetH = Math.max(560, Math.min(612, lastY + 108 - 168));
       ctx.fillRect(0, 168, W, sheetH * easeOutCubic(bp));
       // V8/V1: the sheet's warm top-edge light line — the lit plane reads
       // as an object in the room, not a flat band.
@@ -683,11 +704,21 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = ap * kp;
       ctx.fillStyle = accent;
-      ctx.fillRect(ruleX, 226, 44 * easeOutCubic(kp), 7);
-      setFont(ctx, 34, 700);
-      ctx.fillStyle = accentDeep;
-      ctx.textAlign = 'left';
-      ctx.fillText((s.kicker as string).toUpperCase(), ruleX + 64, 241);
+      if (variantB) {
+        // centered plaque: the gold dash pairs the kicker above the serif
+        const kw = ctx.measureText((s.kicker as string).toUpperCase()).width;
+        ctx.fillRect(W / 2 - kw / 2 - 64, 226, 44 * easeOutCubic(kp), 7);
+        setFont(ctx, 34, 700);
+        ctx.fillStyle = accentDeep;
+        ctx.textAlign = 'left';
+        ctx.fillText((s.kicker as string).toUpperCase(), W / 2 - kw / 2, 241);
+      } else {
+        ctx.fillRect(ruleX, 226, 44 * easeOutCubic(kp), 7);
+        setFont(ctx, 34, 700);
+        ctx.fillStyle = accentDeep;
+        ctx.textAlign = 'left';
+        ctx.fillText((s.kicker as string).toUpperCase(), ruleX + 64, 241);
+      }
       ctx.restore();
     }
   }
@@ -709,7 +740,9 @@ export function quoteCardScene(g: SceneCtx): void {
       // glyph anchors the composition without competing with the serif.
       ctx.globalAlpha = gp * (soft ? 0.10 : 0.13);
       const breath = 1 + Math.sin(t / 2400) * 0.025;
-      ctx.translate(ruleX - 74 + 70, 560 - 130);
+      // U-02 (F-20): variant B parks the ghost mark on the RIGHT of the
+      // centered serif — the composition's anchor swaps sides with the rule.
+      ctx.translate(variantB ? W - 520 : ruleX - 74 + 70, 560 - 130);
       ctx.scale(breath * 0.84, breath * 0.84);
       setFont(ctx, 360, 700, FONT_DISPLAY);
       ctx.textAlign = 'left';
@@ -730,23 +763,31 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = ap;
       ctx.fillStyle = accent;
-      ctx.fillRect(ruleX, 288, 8, (ruleEnd - 288) * e);
+      if (variantB) {
+        // centered plaque: twin bars flank the serif, drawing top→bottom as one
+        ctx.fillRect(ruleX, 288, 8, (ruleEnd - 288) * e);
+        ctx.fillRect(W - ruleX - 8, 288, 8, (ruleEnd - 288) * e);
+      } else {
+        ctx.fillRect(ruleX, 288, 8, (ruleEnd - 288) * e);
+      }
       ctx.restore();
     }
   }
   setFont(ctx, quoteSize, 700, FONT_DISPLAY);
   ctx.fillStyle = soft ? PALETTE.inkSoft : PALETTE.ink;
+  ctx.textAlign = variantB ? 'center' : 'left';
   let lnY = qY0;
   lines.forEach((ln, i) => {
     const lp = clamp01((t - 350 - i * 420) / 650);
     if (lp <= 0) return;
     ctx.globalAlpha = ap * easeOutCubic(lp);
     wrapped[i].forEach((wl) => {
-      ctx.fillText(wl, textX, lnY);
+      ctx.fillText(wl, variantB ? textCX : textX, lnY);
       lnY += leading;
     });
     lnY += 14;
   });
+  ctx.textAlign = 'left';
   // the foot rule + the stamped icon — the quote's editorial foot; the
   // hairline sweeps in from the left, the glyph pops at its far end
   // R3 FIX: the foot rule tracks the measured quote block — 46px under the
@@ -763,7 +804,8 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(ruleX, footY);
-      ctx.lineTo(ruleX + (blockR - ruleX) * e, footY);
+      // U-02 (F-20): variant B's foot rule spans the full plaque width.
+      ctx.lineTo(ruleX + ((variantB ? W - ruleX : blockR) - ruleX) * e, footY);
       ctx.stroke();
       // the icon stamp — the asterisk/shield glyph inside a thin ring,
       // pinned at the eyebrow row's RIGHT end (the footnote-marker
@@ -771,7 +813,7 @@ export function quoteCardScene(g: SceneCtx): void {
       const ip = clamp01((t - 620) / 400);
       if (ip > 0) {
         ctx.globalAlpha = ap * ip;
-        const ix = blockR - 44;
+        const ix = variantB ? W - 384 : blockR - 44;
         const iy = 226;
         const pop = 0.6 + 0.4 * easeOutBack(ip);
         ctx.save();
@@ -1008,7 +1050,13 @@ export function takeawaysScene(g: SceneCtx): void {
         const handoff = i === focus - 1 && (g.sentenceT ?? 1e9) < 900;
         const x = 84 + (i - 1) * 92;
         ctx.save();
-        ctx.globalAlpha = ap * (done ? 0.8 : 0.35);
+        // U-03 (VFX review F-21): the rail numerals popped alpha-only —
+        // they ride popIn's spring scale (0.86→1) like every other entrance.
+        const enNum = popIn(Math.max(0, t - (isFocus ? 150 : 400)), 420);
+        ctx.globalAlpha = ap * (done ? 0.8 : 0.35) * enNum.a;
+        ctx.translate(x, H * 0.3);
+        ctx.scale(enNum.s, enNum.s);
+        ctx.translate(-x, -H * 0.3);
         setFont(ctx, 66, 700, FONT_DISPLAY);
         ctx.fillStyle = done ? PALETTE.gold : PALETTE.inkFaint;
         ctx.textAlign = 'left';
@@ -1228,10 +1276,31 @@ export function takeawaysScene(g: SceneCtx): void {
         // of the 0.5W main card inside the certified camera-safe right edge
         // (1735) — the height + position variance is the fit that clears.
         const aw = 264, ah = 210;
-        const ay = [H * 0.30, H * 0.40, H * 0.35][(focus - 1) % 3];
+        // U-02 (VFX review F-19d): the rail RE-STAGES PER SENTENCE — the
+        // same rotation grammar the statCards' gold edge runs. Each spoken
+        // sentence re-seats the rail ±18px (deterministic hash of the
+        // sentence id, scrub-safe) and fires a 600ms gold ring at the
+        // sentence start, so the 36.8s beat visibly rotates instead of
+        // parking on one composition.
+        const railSeat = ((hashStr(String(g.sentenceId ?? 'rail')) % 3) - 1) * 18;
+        const railPulse = (g.sentenceT ?? 1e9) < 600
+          ? 1 - (g.sentenceT ?? 1e9) / 600
+          : 0;
+        const ay = [H * 0.30, H * 0.40, H * 0.35][(focus - 1) % 3] + railSeat;
         // R4/U1c: floored at 1528 — the card's right edge (1498) + 30px air.
         const ax = Math.max(1528, Math.min(W * 0.805, 1735 - (aw + 32 + 16))); // REPORT-U9: rail shifted right of the card column's right edge
         const popA = easeOutBack(clamp01((t - 900) / 700));
+        if (railPulse > 0) {
+          // the per-sentence ring — the rail re-acknowledges the voice
+          ctx.save();
+          ctx.globalAlpha = 0.55 * railPulse * clamp01((t - 900) / 500);
+          ctx.strokeStyle = PALETTE.gold;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(ax + aw / 2, ay + ah / 2, 150 + 26 * (1 - railPulse), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         card(ctx, ax - 16, ay - 44, aw + 32, ah + 62, { r: 20 });
         ctx.save();
         ctx.globalAlpha = clamp01((t - 900) / 500);
@@ -1424,11 +1493,28 @@ export function commentPromptScene(g: SceneCtx): void {
   ctx.textAlign = 'center';
   // VFXW2-F44-QUESTION: the question measures before it prints — a long
   // question shrinks (84 → 56 floor) instead of running off the frame.
+  // U-01 (VFX review F-04c): below the 56 floor the question WRAPS to two
+  // lines (max width 1500) instead of crossing the frame edges — the
+  // centered pair draws with a 24px line pitch above the sub.
   let fs44 = 84;
   setFont(ctx, fs44, 700);
   while (fs44 > 56 && ctx.measureText(q).width > 1500) { fs44 -= 4; setFont(ctx, fs44, 700); }
   ctx.fillStyle = PALETTE.ink;
-  ctx.fillText(q, W / 2, H * 0.32);
+  if (ctx.measureText(q).width > 1500) {
+    setFont(ctx, 56, 700);
+    const wordsQ = q.split(' ');
+    let l1 = '';
+    for (const wq of wordsQ) {
+      const probe = l1 ? l1 + ' ' + wq : wq;
+      if (ctx.measureText(probe).width > 1500 && l1) break;
+      l1 = probe;
+    }
+    const l2 = q.slice(l1.length).trim();
+    ctx.fillText(l1, W / 2, H * 0.32 - 24);
+    ctx.fillText(l2, W / 2, H * 0.32 + 44);
+  } else {
+    ctx.fillText(q, W / 2, H * 0.32);
+  }
   setFont(ctx, 34, 600);
   ctx.fillStyle = PALETTE.inkSoft;
   const sub = s.sub as string;
@@ -1509,7 +1595,13 @@ export function commentPromptScene(g: SceneCtx): void {
     const y = pl.y + Math.cos(t / 1100 + i) * 10;
     const toneCol = i % 2 ? PALETTE.up : PALETTE.gold;
     ctx.save();
-    ctx.globalAlpha = bp * 0.95;
+    // U-03 (VFX review F-21): the comment bubbles rode an alpha-only pop —
+    // they join the spring grammar (popIn scale + the bob already on y).
+    const enB = popIn(Math.max(0, t - 600 - i * 500), 520);
+    ctx.globalAlpha = bp * 0.95 * enB.a;
+    ctx.translate(x, y);
+    ctx.scale(enB.s, enB.s);
+    ctx.translate(-x, -y);
     ctx.fillStyle = i % 2 ? PALETTE.upSoft : PALETTE.goldWash;
     roundRect(ctx, x - tw / 2 - 26 - AV, y - 34, tw + 52 + AV, 62, 30);
     ctx.fill();
@@ -1704,9 +1796,17 @@ export function endScreenScene(g: SceneCtx): void {
   // R4/U8 (F15 — THE 34PX FLOOR IS THE LAW): the next-video title wrapped
   // at 29px — the sub-floor draw the render log caught at 1182-1192s while
   // SUBFLOOR_HITS went unchecked. It wraps at the floor now.
-  wrapText(ctx, nextVideoTitle, 700, 34, 600).forEach((ln, i) => {
-    ctx.fillText(ln, nx + 24, ny + 366 + i * 40);
-  }); // VFXW2-F46-TITLEWRAP: 700px wrap keeps titles at 2 lines, clear of the WATCH NEXT band
+  // U-01 (VFX review F-04d): the wrap is UNBOUNDED below — a 4-line title
+  // printed past the card onto the WATCH NEXT band. wrapFit caps it at the
+  // card's own line budget (3 lines, shrinking to fit; the WATCH NEXT band
+  // tops out at ny+470, the third line's baseline stays above it).
+  {
+    const tFit = wrapFit(ctx, nextVideoTitle, 700, 34, 600, 3);
+    setFont(ctx, tFit.size, 600);
+    tFit.lines.forEach((ln, i) => {
+      ctx.fillText(ln, nx + 24, ny + 366 + i * 40);
+    });
+  } // VFXW2-F46-TITLEWRAP: bounded wrap, clear of the WATCH NEXT band
   ctx.restore();
 
   // AUDIT-ROUND-2 (fix 24, panel round 2 — "OR NOTHING"): the big soft

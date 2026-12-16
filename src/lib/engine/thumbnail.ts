@@ -74,6 +74,11 @@ export function fitCheck(
   family?: string
 ): number {
   const limit = plateW * (1 - THUMB_CROP_MARGIN);
+  // U-08 (VFX review F-12): fitCheck is clamp-aware — theme.setFont floors
+  // every request at LABEL_FLOOR (34), so a minSize below the floor could
+  // exit the loop believing a smaller size fits while the glyphs render at
+  // 34 (measured-vs-drawn mismatch). The search never goes under the floor.
+  minSize = Math.max(minSize, 34);
   let size = startSize;
   setFont(ctx, size, 700, family);
   const widest = (): number => Math.max(...lines.map((l) => ctx.measureText(l).width));
@@ -157,9 +162,14 @@ export function drawThumbnail(
     variant === 1 || variant === 4 ? 'D'
     : variant < 2 || variant === 2 || variant === 5 ? 'C'
     : 'B'
-  ) as 'A' | 'B' | 'C' | 'D';
+  ) as 'B' | 'C' | 'D';
+  // U-08 (VFX review F-12): layout 'A' was DEAD CODE — the mapping above
+  // routes all six variants to C/D/B, so the 40-line A branch (and its
+  // dissolving-K seam the U17 note retired) could never render. Removed;
+  // the mapping type no longer lists it, so a future `case 'A'` cannot
+  // silently reappear.
 
-  if (layout === 'A') {
+  if (false) {
     // ── A: the two-economy split + the K + the host astride ────────────────
     const gl = ctx.createLinearGradient(0, 0, W * 0.6, H);
     gl.addColorStop(0, '#0C6B5F');

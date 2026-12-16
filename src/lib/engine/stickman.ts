@@ -1301,7 +1301,11 @@ export function walkIn(
    *  everywhere (workers amble, owners stride). Omitted: the personality
    *  derives from the route itself (from→to), so every walk on the same
    *  path still matches — scrub-stable either way. */
-  pSeed?: number
+  pSeed?: number,
+  /** U-02 (VFX review F-17): the gait — 'walk' (default), 'run',
+   *  'hurry', 'slump'. Selects the keyed gait table so emotional state
+   *  changes the body, not just the speed. */
+  gait: 'walk' | 'run' | 'hurry' | 'slump' = 'walk'
 ): { x: number; pose: Pose; walking: boolean; phase: number } {
   const p = dur > 0 ? clamp01(t / dur) : 1;
   const e = walkEase(p);
@@ -1327,7 +1331,17 @@ export function walkIn(
   const phase = ((to - from) * e) / stridePx;
   let pose: Pose;
   if (walking) {
-    pose = Stickman.walkPose(phase, speed * (1 + cruiseWob));
+    // U-02 (VFX review F-17): the gait library goes live — runPose /
+    // hurryWalk / slumpWalk were exported key tables with ZERO call sites
+    // (one gait for every emotional state). `gait` selects the table;
+    // 'walk' (default) is pixel-identical to the old behavior. Benchmarks:
+    // Sam O'Nella personality (state changes the body), CGP Grey motion
+    // density (a walk is an event, not a translation).
+    const gaitTable = gait === 'run' ? Stickman.runPose
+      : gait === 'hurry' ? Stickman.hurryWalk
+      : gait === 'slump' ? Stickman.slumpWalk
+      : Stickman.walkPose;
+    pose = gaitTable(phase, speed * (1 + cruiseWob));
     // PREMIUM UPGRADE M1: WALK ACCELERATION LEAN. The torso leans forward
     // during the first 22% of the walk (acceleration), returns to neutral
     // in the cruise, and leans back -4° in the last 22% (deceleration). A
@@ -1600,7 +1614,10 @@ export function take(pose: Pose, t: number, t0: number): Pose {
     lean: (pose.lean ?? 0) + 2.4 * bounce,
     rootY: (pose.rootY ?? 0) + 1.5 * bounce,
     // the blink: closed through the overshoot, opening across the settle
-    blinkT: dt < 200 ? 0 : undefined,
+    // U-06 (VFX review F-14): blinkT is the CLOSURE amount in the v2
+    // renderer (0 = open). The old `0 : undefined` shipped an open-eyed
+    // take — the designed micro-expression never fired.
+    blinkT: dt < 200 ? 1 : Math.max(0, 1 - (dt - 200) / 180),
   };
 }
 
@@ -1647,7 +1664,10 @@ export function heroTake(pose: Pose, t: number, t0: number): Pose {
     headTilt: (pose.headTilt ?? 0) - 6 * bounce,
     lean: (pose.lean ?? 0) + 4.5 * bounce,
     rootY: (pose.rootY ?? 0) + 2.5 * bounce,
-    blinkT: dt < 200 ? 0 : undefined,
+    // U-06 (VFX review F-14): same closure-convention fix as take() —
+    // the hero take now blinks closed through the strike and opens on
+    // the settle (the audit's "brow/blink spike" actually ships).
+    blinkT: dt < 200 ? 1 : Math.max(0, 1 - (dt - 200) / 180),
   };
 }
 

@@ -38,6 +38,7 @@
 import { rgba, PALETTE, roundRect } from './theme';
 import { hash01 } from './easing';
 import { frameContext, type FrameFamily } from './composition';
+import { registerRect } from './collision'; // U-02/F-24: the plank joins the registry
 
 /** per-family stage tuning: [horizonY, mullionCount, mullionAlpha, floorAlpha] */
 // U9 (market review Table 5 — FILL THE EMPTY FIELDS INSIDE THE VALUE
@@ -184,6 +185,10 @@ export function drawForegroundPlane(
 ): void {
   const ink = PALETTE.inkDeep;
   const plankY = H - 34;
+  // U-02 (VFX review F-24): the plank draws AFTER the scene but was never
+  // registered — a guard-invisible layer. It now registers as soft fixed
+  // chrome (it plates nothing by design: y ≥ H-34), so the harness sees it.
+  registerRect('stage:foregroundPlank', W * 0.40, plankY, W * 0.60 + 40, H - plankY, 'content', { edge: false, soft: true });
   // the plank — a soft ink mass with a lit top edge (left end rounded, the
   // right end bleeds off the frame)
   const g = ctx.createLinearGradient(0, plankY, 0, H);

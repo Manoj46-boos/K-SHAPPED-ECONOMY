@@ -226,8 +226,10 @@ export async function renderVideo(job: RenderJob): Promise<{ bytes: number; gate
   // platform transcode off an 8 Mbps master; 12 Mbps sits in YouTube's
   // recommended 1080p band and stops the register loss. Bitrate does not
   // change render speed (same frames; larger stream writes, ~50% bigger
-  // file). 720p stays the half-price fallback.
-  const bitrate = W >= 1920 ? 12_000_000 : 4_500_000;
+  // file). U-08 (VFX review F-10): the ladder is AREA-based — the old
+  // width-only test gave the 9:16 Shorts master (1080x1920, more pixels
+  // than 720p) the 4.5 Mbps fallback and its visible banding.
+  const bitrate = W * H >= 1920 * 1080 ? 12_000_000 : 8_000_000;
   const video = await pickVideoCodec(W, H, bitrate, fps, onLog);
   const audio = await pickAudioCodec(onLog);
   if (!video || !audio) {
