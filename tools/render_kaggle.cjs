@@ -203,7 +203,17 @@ const ff = process.env.FFMPEG_PATH || 'ffmpeg';
 const args = ['-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-'];
 if (audioFile) args.push('-i', audioFile);
 args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p'); // REPORT-P2 companion: veryfast halves the encoder's memory/CPU on a Kaggle CPU session (crf unchanged; the 2-5 h Kaggle budget tightens accordingly)
-if (audioFile) args.push('-c:a', 'aac', '-b:a', '192k', '-shortest');
+// U-01/F-33 (visual review — THE QUIET MIX): the committed mix measured
+// -21.4 LUFS integrated vs YouTube's -14 LUFS normalization reference — the
+// film shipped ~7 dB quiet next to every competing video. The mux now runs
+// the two-in-one loudness/peak normalizer: dialogue lands at the platform
+// target with a -1.5 dBTP ceiling (streaming-premium loudness benchmark).
+if (audioFile) {
+  args.push(
+    '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11',
+    '-c:a', 'aac', '-b:a', '192k', '-shortest'
+  );
+}
 args.push('-movflags', '+faststart', out);
 const proc = spawn(ff, args, { stdio: ['pipe', 'inherit', 'inherit'] });
 
@@ -217,7 +227,13 @@ const t0 = Date.now();
 // exit code nobody reads.
 const collision = req('collision');
 collision.collisionGuard.enabled = true;
-const SEVERE = new Set(['pill', 'fixed', 'text', 'host', 'cardPad', 'hand']);
+// U-02 (visual review — THE POROUS EDGE CLASS): the guard's 'edge' family
+// existed but was not counted as a render-stopping critical, so text that
+// shipped physically clipped past the frame edge (the PAYCHECK stub at
+// 687s, the takeaway accent rail at 1037-1068s) never gated a render.
+// Frame-edge and caption-clearance convictions now fail the gate exactly
+// like pill/fixed/text classes: clipped reading content is a broken frame.
+const SEVERE = new Set(['pill', 'fixed', 'text', 'host', 'cardPad', 'hand', 'edge', 'bottomEdge', 'captionClearance']);
 let criticalCount = 0;
 const gateFile = path.join(path.dirname(out), 'RENDER-GATE-FAILED');
 if (fs.existsSync(gateFile)) fs.unlinkSync(gateFile);

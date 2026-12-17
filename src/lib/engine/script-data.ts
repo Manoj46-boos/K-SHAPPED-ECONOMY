@@ -606,7 +606,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('quoteCard', 'c5-quote-gs', {
           kicker: 'Goldman Sachs',
           lines: ['“The K-shape narrative is', 'somewhat overstated.”'],
-          icon: 'asterisk',
+          icon: 'mic', // F-08 (visual review): press identity — the quoted economist gets the desk-mic glyph, not the footnote asterisk
         }), // VFXW2-F27-QUOTEGS: the quote voice reads on a quote card
       },
       {
@@ -630,7 +630,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('quoteCard', 'c5-quote-zandi', {
           kicker: 'Moody’s · Mark Zandi',
           lines: ['“Lower-income consumers are', 'hanging on by their fingertips.”'],
-          icon: 'asterisk',
+          icon: 'mic', // F-08: press identity for the quoted economist
         }), // VFXW2-F27-QUOTEZANDI: Zandi's quote voice reads on a quote card, not a 5th gauge framing
       },
       {

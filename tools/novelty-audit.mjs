@@ -207,6 +207,78 @@ const outPath = arg('out', path.join(REPO, 'novelty-report.json'));
 fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
 console.log(`dead windows (≥${DEAD_WINDOW_SEC}s of no visible change): ${dead.length}`);
 
+// ── 2b. U-04 (visual review — THE REPEATED-SLIDE CLASS): the dead-window
+// scan only catches STILLNESS; two consecutive scene groups can churn
+// captions while staging the SAME composition and still pass. One
+// 64-bit dhash per scene-group frame (9x8 grayscale, horizontal-gradient
+// bits — robust to the ambient drift), compared group-to-group inside a
+// chapter: a hamming distance under HAMMING_MIN is a re-used slide.
+const HAMMING_MIN = 12;
+function groupStarts(timeline) {
+  const starts = [];
+  let prevKey = null;
+  for (const b of timeline.beats) {
+    const key = `${b.beat.scene.sceneKey}@${b.chapter}`;
+    if (key !== prevKey) {
+      starts.push({ t: b.startMs, chapter: b.chapter, key });
+      prevKey = key;
+    }
+  }
+  return starts;
+}
+function dhash64(buf, cw, ch) {
+  const G = 9, GH = 8;
+  const grid = new Float32Array(G * GH);
+  for (let gy = 0; gy < GH; gy++) {
+    for (let gx = 0; gx < G; gx++) {
+      let s = 0, n = 0;
+      const x0 = Math.floor((gx * cw) / G), x1 = Math.floor(((gx + 1) * cw) / G);
+      const y0 = Math.floor((gy * ch) / GH), y1 = Math.floor(((gy + 1) * ch) / GH);
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const i = (y * cw + x) * 3;
+        s += 0.299 * buf[i] + 0.587 * buf[i + 1] + 0.114 * buf[i + 2];
+        n++;
+      }
+      grid[gy * G + gx] = n ? s / n : 0;
+    }
+  }
+  let bits = 0n, bit = 0n;
+  for (let gy = 0; gy < GH; gy++) for (let gx = 1; gx < G; gx++) {
+    if (grid[gy * G + gx] > grid[gy * G + gx - 1]) bits |= (1n << bit);
+    bit++;
+  }
+  return bits;
+}
+function hamming64(a, b) {
+  let x = a ^ b, c = 0;
+  while (x) { c += Number(x & 1n); x >>= 1n; }
+  return c;
+}
+const gstarts = groupStarts(tl);
+const hashes = [];
+for (let gi = 0; gi < gstarts.length; gi++) {
+  const gs = gstarts[gi];
+  const gEnd = gi + 1 < gstarts.length ? gstarts[gi + 1].t : SPAN_END_MS;
+  const gDur = Math.max(1500, gEnd - gs.t);
+  // sample DEEP into the group (40%, clamped 1.5-3s): phase-divergent scenes
+  // (chartJourney build vs annotate, trioConverge's K arrival) stage their
+  // second content block mid-group — a +1.5s sample compared entrance
+  // states, not compositions.
+  const sampleT = Math.min(gs.t + Math.min(3000, Math.max(1500, gDur * 0.4)), SPAN_END_MS - 100);
+  const buf = snapAt(Math.max(0, sampleT));
+  hashes.push({ ...gs, h: dhash64(buf, CW, CH) });
+}
+const repeats = [];
+for (let i = 1; i < hashes.length; i++) {
+  if (hashes[i].chapter !== hashes[i - 1].chapter) continue;
+  const dist = hamming64(hashes[i].h, hashes[i - 1].h);
+  if (dist < HAMMING_MIN) {
+    repeats.push({ atSec: +(hashes[i].t / 1000).toFixed(1), key: hashes[i].key, dist });
+  }
+}
+console.log(`repeated compositions (dhash distance < ${HAMMING_MIN} inside a chapter): ${repeats.length}`);
+report.repeatedCompositions = repeats;
+
 // ── 3. PHASE 3 (audit §8 — THE HERO AMPLITUDE REGISTER): sub-floor windows.
 // The audit's prescription: "every scene group must contain at least one
 // body-action event inside each 6-second window, with the hero amplitude
@@ -248,5 +320,8 @@ for (const r of dead) {
   console.log(`  ⚠ ${(r[0] / 1000).toFixed(0)}s → ${((r[r.length - 1] + step) / 1000).toFixed(0)}s (${(r.length * step / 1000).toFixed(0)}s) — swipe risk: fix with a chart draw, prop pop, camera move or cut`);
 }
 console.log(`first 30s: ${report.first30s.eventCount} hard cuts · ${report.first30s.visibleChangeCount} visible-change seconds`);
+for (const r of repeats) {
+  console.log(`  ⚠ @${r.atSec}s ${r.key} — repeated composition (distance ${r.dist}) — re-cut or re-frame it`);
+}
 console.log(`report → ${outPath}`);
-if (dead.length) process.exit(1);
+if (dead.length || repeats.length) process.exit(1);

@@ -1080,6 +1080,16 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
         else addKStrike(L, R, (b.startMs + 2300) / 1000, Math.max(0.4, bgmVolume) * 0.8);
       }
     }
+    // U-08 (visual review — THE END SCREEN ARRIVES): the film's last
+    // transition into the end screen gets the brand strike — the K-wipe
+    // that opens the farewell lands with the same struck-metal event the
+    // chapter cards use (scarcity rule: the film's final SFX beat).
+    for (const b of tl.beats) {
+      if (b.beat.scene.type === 'endScreen') {
+        addKStrike(L, R, (b.startMs + 300) / 1000, Math.max(0.4, bgmVolume) * 0.9);
+        break;
+      }
+    }
     // coin lands — ownerWorker's coins cross the divider; fundSplit's
     // twist wall lands ~2.4s in
     for (const b of tl.beats) {

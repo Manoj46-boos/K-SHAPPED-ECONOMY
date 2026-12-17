@@ -271,7 +271,7 @@ export function drawThumbnail(
     ctx.restore();
   }
 
-  if (layout === 'A' || layout === 'D') {
+  if (layout === 'D') { // 'A' is dead code (line-166 note); D reuses the face-led bust
     // ── CHARACTER FIRST (fix 5; U17: layout D reuses the face-led bust -
     // the certified shock close-up IS the click asset): the worried host,
     // LARGE, standing ACROSS the
@@ -453,7 +453,7 @@ export function drawThumbnail(
     // quadrant belongs to the question). B: bottom-LEFT — the small
     // figure owns the bottom-right. C: bottom-left (the reactor owns the
     // right). Bottom edge keeps the 5% crop margin (720·0.95 = 684).
-    const bx = layout === 'A' ? W - plateW - 36 : 36;
+    const bx = 36; // 'A' is dead code — the B/C/D path bottoms left
     const by = H - plateH - 45;
     ctx.save();
     // PHASE-0 (§7-D4): the badge's drop shadow used to fall (+7, +11) —

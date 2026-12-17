@@ -150,7 +150,13 @@ export const PALETTE: Palette = {
   sage: '#7E9C88',      // PHASE 2: visible sage — pie remainder, muted swatches
   goldNumeral: '#B08414', // PHASE 2: chapter numeral — one register deeper than goldDisplay
   gold: '#C9A227',
-  goldDeep: '#8F6E12',
+  // F-06 (visual review — ONE DEEP REGISTER, AA ON EVERY PLATE): the old
+  // #8F6E12 cleared 4.8:1 on white but measured 3.69:1 on the goldWash
+  // plates the chips and kicker pills print on. One deep step fixes the
+  // whole register: #7A5C0E measures 6.24:1 on white, 5.97:1 on card and
+  // 4.83:1 on goldWash — AA everywhere the small gold text actually sits,
+  // same hue family (the fill gold #D9B224 is untouched for fills/wedges).
+  goldDeep: '#7A5C0E',
   /** v8: the DISPLAY gold — bright gold for large fills, wedges and
    *  display numerals. v8.1 recheck: the first pass used bronze #B08A1E
    *  (chosen for 3.2:1 large-text AA) and the recheck judge still read the
@@ -163,7 +169,7 @@ export const PALETTE: Palette = {
   // the platform transcode at 320 px; pie wedges and big numerals read
   // as gold, not brown.
   goldDisplay: '#D9B224',
-  goldInk: '#8F6E12',
+  goldInk: '#7A5C0E', // F-06: same deep register as goldDeep — AA on wash plates too
   // PHASE-0 (report §6, Fix 1 — THE REGISTER PASS, round 2): the first
   // pass deepened bgTop/bgBottom but the rendered frames barely moved —
   // because the FRAME's brightness is set by the PLATE BLEND, not the

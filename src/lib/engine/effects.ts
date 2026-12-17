@@ -1038,17 +1038,20 @@ export function drawK3D(
     // object sat one step above the background and effectively vanished
     // (the editorial host beat). Two changes, both in the film's own ink
     // language:
-    //   • INK OUTLINE — the letterform is contoured in the film's ink
+    //   • DEEP-GOLD CONTOUR — the letterform is contoured in goldDeep
     //     (W_K+7 under the face): a silhouette edge that survives any room
     //     tone AND the entrance windows where the letter still rides
-    //     partial alpha — the printed-ink read the thumbnail K tag and
-    //     every pill shadow already speak.
+    //     partial alpha. F-05/U-07 (visual review): the former INK contour
+    //     put a second, heavier line-weight system next to the host's thin
+    //     ink figure; the deep-gold contour keeps the silhouette separation
+    //     while the object reads as one struck-gold mass (one contour
+    //     hierarchy per frame).
     //   • TWO-TONE REBALANCE — the lit zone drops from the pastel #F5E6A8
     //     to the ramp's own bright gold #E9C94A: two values with a hard
     //     edge (base goldDisplay / lit #E9C94A), keyed to the SAME light
     //     the depth wall obeys — the Kurzgesagt flat-gold read without the
     //     wash.
-    drawK(ctx, x, y, s, W_K + 7, PALETTE.ink, grow);
+    drawK(ctx, x, y, s, W_K + 7, PALETTE.goldDeep, grow);
     // the painted face — base gold
     drawK(ctx, x, y, s, W_K, colLit, grow);
     // the lit zone — one flat tone clipped to the light's half-plane

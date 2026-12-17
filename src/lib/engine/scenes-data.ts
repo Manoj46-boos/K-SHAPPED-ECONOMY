@@ -851,7 +851,14 @@ export function chartJourneyScene(g: SceneCtx): void {
     // band (camera-exact bottom 715) sits clear of the plate; the chart
     // stays hero-sized (~0.33H) and every derived band (walker crown,
     // pills, camera floors) moves with it.
-    - (((s.chips as string[]) || []).length ? 96 : 0); // U2: floorY holds (see chartY note)
+    // F-28 (visual review — THE CHIP ROW OVERPRINTS THE AXIS): at 762s the
+    // bottom chip band printed straight through the chart's x-label row
+    // ("-2.5% April 2023 +10 mo" under "the 'safe' office job…"). The 96px
+    // allowance only cleared the plot floor, not the label row UNDER it —
+    // chip-only beats now yield 150px so the x-label row owns its own lane
+    // between the plot and the chip stack (stat beats keep the certified
+    // 96 — their own D10 lanes are already measured clear).
+    - (((s.chips as string[]) || []).length ? (extraStats.length >= 1 ? 96 : 150) : 0); // U2: floorY holds (see chartY note)
   // PHASE 2 item 4 (report §6 Phase 2 — TERRAIN STAGING): the plot floor is
   // the host's walkway — feet ON the axis while the pen draws. The
   // annotation pills yield ABOVE his crown (crownTopY below).
@@ -3134,6 +3141,71 @@ export function credibilityChipsScene(g: SceneCtx): void {
   bg(g, 141, 0.6);
   sceneTitle(ctx, 'This isn\u2019t an internet theory', 180, 220, clamp01(t / 600));
   const chipsList = (s.chips as string[]) || [];
+  // F-07 (visual review — THE RECEIPT STACK): the credibility beat's metaphor
+  // was a bare list; the frame now carries the physical object the line
+  // promises — a small stack of primary-source receipts in the free top-left
+  // zone (left of the chip stack's measured left edge 437): two offset
+  // papers, ruled rows, a gold check stamp on the top sheet, and the
+  // "primary sources" micro-label. Rise+settle entrance, guard-registered.
+  {
+    const rp = clamp01((t - 700) / 700);
+    if (rp > 0) {
+      const e = easeOutCubic(rp);
+      const rx = 190, ry = 306;
+      ctx.save();
+      ctx.globalAlpha = rp;
+      // the back sheet — offset along the one-light diagonal
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.10);
+      roundRect(ctx, rx + 10, ry + 10 + (1 - e) * 14, 168, 118, 10);
+      ctx.fill();
+      ctx.fillStyle = PALETTE.card;
+      roundRect(ctx, rx, ry + (1 - e) * 14, 168, 118, 10);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = PALETTE.cardBorder;
+      roundRect(ctx, rx, ry + (1 - e) * 14, 168, 118, 10);
+      ctx.stroke();
+      // the top sheet — lands second, one rule row per row of the stack
+      const topY = ry - 26 - (1 - e) * 14;
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.08);
+      roundRect(ctx, rx + 26, topY + 8, 168, 112, 10);
+      ctx.fill();
+      ctx.fillStyle = PALETTE.white;
+      roundRect(ctx, rx + 16, topY, 168, 112, 10);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.cardBorder;
+      roundRect(ctx, rx + 16, topY, 168, 112, 10);
+      ctx.stroke();
+      ctx.strokeStyle = PALETTE.grid;
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 3; k++) {
+        const ly = topY + 30 + k * 26;
+        ctx.beginPath();
+        ctx.moveTo(rx + 34, ly);
+        ctx.lineTo(rx + 34 + (60 + k * 34) * e, ly);
+        ctx.stroke();
+      }
+      // the gold check stamp — the sources are verified
+      if (rp > 0.55) {
+        const cp = clamp01((rp - 0.55) / 0.45);
+        ctx.strokeStyle = rgba(PALETTE.upVivid, cp);
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(rx + 140, topY + 78);
+        ctx.lineTo(rx + 152, topY + 92);
+        ctx.lineTo(rx + 176, topY + 56);
+        ctx.stroke();
+      }
+      setFont(ctx, 34, 600);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.textAlign = 'left';
+      ctx.fillText('primary sources', rx + 16, ry + 158);
+      registerRect('credibilityChips:receipts', rx - 6, ry - 46, 200, 210);
+      ctx.restore();
+    }
+  }
   // G5 (report): the plate fits its longest chip — measured at each chip's
   // fitted size (44 shrinking to the 34 floor), the stack widens just
   // enough instead of the text running past the card edge under the host.
@@ -5743,9 +5815,11 @@ export function ownerWorkerScene(g: SceneCtx): void {
         // AUDIT-F12 iterate (THE STUB STAYS ON THE COUNTER): the stub at 1596
         // mapped past the frame edge under the beat's exit camera — the
         // 'PAYCHECK' header shipped as 'AYCHECK' mid-glyph (712s, both
-        // renders). Design right edge 1500+150=1650 survives the 1.15 push
-        // (1897) with 23px of air; the worker's lunchbox lane (1695+) clears.
-        const sx = 1600, sy = branchBFlat + 6; // VFXU3-STUB: clear of the 34px caption wrap right edge (~1600)
+        // renders). F-29 (visual review re-render): even the 1650 right edge
+        // clips under the worst push+truck stack (header cut at 686.6s in the
+        // committed render). The stub now sits fully INSIDE the B5-certified
+        // camera-safe right bound (1590 design px): right edge 1440+150=1590.
+        const sx = 1440, sy = branchBFlat + 6; // VFXU3-STUB: clear of the 34px caption wrap right edge (~1600)
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
         ctx.globalAlpha = tp;

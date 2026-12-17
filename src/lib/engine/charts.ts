@@ -1752,8 +1752,15 @@ export function barRow(
       // CLAMPED draw position (vx), and the under-cap fallback clamps
       // inside the row band so the chip can never reach the next row's
       // label zone either.
+      // F-27b (visual review — THE TAG PAST THE SAFE BOUND): the old fits
+      // test bounded the chip by the TRACK end (x+w ≈ 1840 design) — the
+      // longest row's 'best year since 2003' chip shipped past the certified
+      // camera-safe text bound (1590) and clipped mid-word at 209.4s. The
+      // fit law now bounds by the certified bound; over-long rows fall back
+      // to the under-cap lane, which stays inside the track.
+      const SAFE_TEXT_R = 1590;
       const valClear = (vx - capX) + valWid + 16;
-      const fitsRight = vx + valWid + 16 + chipW <= x + w;
+      const fitsRight = vx + valWid + 16 + chipW <= Math.min(x + w, SAFE_TEXT_R);
       let chipX: number;
       let chipY: number;
       if (fitsRight) {

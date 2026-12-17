@@ -3469,13 +3469,20 @@ export function paradoxResolveScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = roadA * 0.95;
       const kx = W * 0.28, ky = H * 0.40;
+      // F-13 (visual review — THE 13s STATIC HOLD): after the entrance the
+      // roads sat frozen for the rest of the beat. They now BREATHE on the
+      // film's ambient clock (±14px, 5.2s period): the fork end stays
+      // anchored ON the K's arms, the far ends drift — the hold keeps the
+      // alive-register the K's own wobble sets, and the per-second pixel
+      // delta stays above the audit's dead-window floor.
+      const und = Math.sin(t / 2600) * 14 * roadA;
       // the market road — rising band off the up-arm
       ctx.fillStyle = rgba(PALETTE.up, 0.48);
       ctx.beginPath();
       ctx.moveTo(kx + 60, ky - 30);
-      ctx.quadraticCurveTo(W * 0.52, ky - 120, W * 0.72, ky - 190);
-      ctx.lineTo(W * 0.72, ky - 132);
-      ctx.quadraticCurveTo(W * 0.52, ky - 66, kx + 60, ky + 26);
+      ctx.quadraticCurveTo(W * 0.52, ky - 120 + und * 0.5, W * 0.72, ky - 190 + und);
+      ctx.lineTo(W * 0.72, ky - 132 + und);
+      ctx.quadraticCurveTo(W * 0.52, ky - 66 + und * 0.5, kx + 60, ky + 26);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.upVivid, 0.8);
@@ -3485,9 +3492,9 @@ export function paradoxResolveScene(g: SceneCtx): void {
       ctx.fillStyle = rgba(PALETTE.down, 0.46);
       ctx.beginPath();
       ctx.moveTo(kx + 60, ky + 30);
-      ctx.quadraticCurveTo(W * 0.52, ky + 150, W * 0.74, ky + 250);
-      ctx.lineTo(W * 0.74, ky + 306);
-      ctx.quadraticCurveTo(W * 0.52, ky + 208, kx + 60, ky + 86);
+      ctx.quadraticCurveTo(W * 0.52, ky + 150 - und * 0.5, W * 0.74, ky + 250 - und);
+      ctx.lineTo(W * 0.74, ky + 306 - und);
+      ctx.quadraticCurveTo(W * 0.52, ky + 208 - und * 0.5, kx + 60, ky + 86);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.downVivid, 0.8);
