@@ -1584,7 +1584,7 @@ function splitNumbersScene(g) {
         // contact verbs live on the single-panel modes as certified.
         (0, stickman_v2_1.drawStickmanV2)(ctx, W * 0.862, H * 0.645, 1.7 + 0.025 * Math.sin((g.sceneT ?? t) / 7000), t, {
             pose: stickman_1.Stickman.poseAt(t, { gesture: ((g.sentenceId ?? '').split('').reduce((a3, c3) => a3 + c3.charCodeAt(0), 0)) % 2 ? 'talkA' : 'talkB', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }), // VFXW2-F03C-SENTENCE: the pose rotates per sentence (deterministic hash, like the repo's gesture vocabulary) — the 40s run no longer holds one arm
-            alpha: (0, easing_1.clamp01)((t - 500) / 500),
+            alpha: (0, easing_1.clamp01)((t - 220) / 380), // A3: solid by 600ms — no translucent figure mid-VO
             look: Math.floor((g.sceneT ?? t) / 9000) % 2 ? -0.55 : -0.8, // VFXW2-F03B-LOOK: head turn alternates with the pose family
             talk: g.speaking ? (0, stickman_v2_1.talkAt)(g.beatT, g.wordTimes) : 0,
             parallax: true,
@@ -1609,7 +1609,7 @@ function splitNumbersScene(g) {
         const halfTone = mode === 'left' ? theme_1.PALETTE.up : theme_1.PALETTE.down;
         const bandLabel = mode === 'left' ? 'THE MARKET HALF' : 'THE MOOD HALF';
         {
-            const bandP = (0, easing_1.clamp01)((t - 700) / 700);
+            const bandP = (0, easing_1.clamp01)((t - 450) / 450); // A3: band lands by 900ms
             if (bandP > 0) {
                 ctx.save();
                 ctx.globalAlpha = bandP * 0.85;
@@ -1641,10 +1641,19 @@ function splitNumbersScene(g) {
                 // label drew inkSoft at 28px — legal, not legible after the platform
                 // transcode on a mid-tone field. Contrast is the binding constraint:
                 // ink at 0.9 alpha on the 34px label floor (the report's own numbers).
+                // I1 (visual review — THE SLICED LABEL, Critical): the label drew at
+                // startX = 0.07W inside the camera transform, and the camera truck
+                // (drift ±52 + whip 48) pushed its first glyph past the left edge —
+                // "HE MARKET HALF" shipped on screen for ~12 s while the guard's
+                // edge pass ran on other registries. The anchor clamps to the
+                // 128px camera-safe margin and the label registers: the guard now
+                // asserts the full word under the worst camera at every frame.
                 (0, theme_1.setFont)(ctx, 34, 700);
                 ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.ink, 0.9);
                 ctx.textAlign = 'left';
-                ctx.fillText(bandLabel, startX, byY + 76);
+                const labelX = Math.max(startX, 160);
+                ctx.fillText(bandLabel, labelX, byY + 76);
+                (0, collision_2.registerText)('band:half-label', labelX, byY + 76 - 30, 300, 42);
                 ctx.restore();
             }
         }
@@ -1662,7 +1671,7 @@ function splitNumbersScene(g) {
             // PHASE 3 COMPOSITION: single-panel mode — the panel system is the
             // hero; the host presents at the certified 1.55 participant band.
             pose: stickman_1.Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
-            alpha: (0, easing_1.clamp01)((t - 400) / 500),
+            alpha: (0, easing_1.clamp01)((t - 220) / 380), // A3: solid by 600ms
             look: mode === 'left' ? -0.7 : 0.7,
             talk: g.speaking ? (0, stickman_v2_1.talkAt)(g.beatT, g.wordTimes) : 0,
             parallax: true,
@@ -1696,12 +1705,20 @@ function splitNumbersScene(g) {
             if (bp > 0) {
                 ctx.save();
                 ctx.globalAlpha = bp;
-                const cols = 62;
-                const rows2 = Math.ceil(500 / cols);
+                // I3 (visual-review — THE FEED NOISE BAND): 500 dots at 8.4px
+                // radius merge into texture at the 320px feed — the population
+                // read dies into decoration. The band now draws 100 households in
+                // TWO countable rows (50 × 2) at 11.5px radius: the same
+                // statistic, discrete units at feed size (the repo's own feed320
+                // gate philosophy). The band drops to y 0.689H so its labels sit
+                // BETWEEN the panel bottom (702) and the dot field — the cardPad
+                // storm of the first pass dies with the geometry.
+                const cols = 50;
+                const rows2 = 2;
                 const fx = W * 0.08;
-                const fy = H * 0.655;
+                const fy = H * 0.689;
                 const fw = W * 0.72; // clears the host column at the right edge
-                const fh = H * 0.12;
+                const fh = H * 0.0555;
                 const pitX = fw / cols;
                 const pitY = fh / rows2;
                 // F-S2a (audit — THE CHIP PLATED THE BAND): the statement chip drew
@@ -1720,10 +1737,14 @@ function splitNumbersScene(g) {
                     // ran 16px past the plate on every side — a dot-free moat that read
                     // as a hole in the field at 320px. The pad trims to 6px: dots sit
                     // close to the plate edge, the inset reads as designed furniture.
-                    x: W / 2 - chipTw / 2 - 30, y: slotY - chipH / 2 - 10,
-                    w: chipTw + 60, h: chipH + 20,
+                    // B2 (visual review — THE DESIGNED INSET): 6px read as dots stuck
+                    // to the pill (the review's "chip over band" frames); 14px keeps
+                    // the inset look while the plate visibly owns its clearances
+                    // (pill pad 24 + moat 14 = the exclusion runs 38 from the text).
+                    x: W / 2 - chipTw / 2 - 38, y: slotY - chipH / 2 - 18,
+                    w: chipTw + 76, h: chipH + 36,
                 };
-                for (let i = 0; i < 500; i++) {
+                for (let i = 0; i < 100; i++) {
                     const col = i % cols;
                     const row = Math.floor(i / cols);
                     const dcx = fx + col * pitX + 6;
@@ -1740,26 +1761,42 @@ function splitNumbersScene(g) {
                     // a heavier ring — the band must read as discrete households a
                     // viewer can count, not as a gradient wash (the premium
                     // data-viz benchmark: dots are units, not decoration).
+                    // I3: the 100-dot band carries the size step further (16.4px
+                    // body) so a single household is a UNIT at 320px, not a pixel.
                     const isMarket = dcx < W / 2;
                     ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.card, 0.9);
-                    ctx.lineWidth = 2.2;
+                    ctx.lineWidth = 3;
                     ctx.beginPath();
-                    ctx.arc(dcx, dcy, 9.6, 0, Math.PI * 2);
+                    ctx.arc(dcx, dcy, 12.6, 0, Math.PI * 2);
                     ctx.stroke();
                     ctx.fillStyle = isMarket ? (0, theme_1.rgba)(theme_1.PALETTE.up, 0.88) : (0, theme_1.rgba)(theme_1.PALETTE.down, 0.88);
                     ctx.beginPath();
-                    ctx.arc(dcx, dcy, 8.4, 0, Math.PI * 2);
+                    ctx.arc(dcx, dcy, 11.5, 0, Math.PI * 2);
                     ctx.fill();
                 }
                 // the half labels — the band says what it shows (LABEL_FLOOR: the
                 // 26px labels were below the film's own 34px label floor)
+                // B2 (visual review — THE WHISPER LEGEND): teal-on-sage 34px labels
+                // failed the contrast read at feed — the half names now ride INK
+                // with a color swatch carrying the coding, and both register.
                 (0, theme_1.setFont)(ctx, 34, 700);
                 ctx.textAlign = 'left';
+                const labY = 728; // the 702..744 slot between the panels and the band
                 ctx.fillStyle = theme_1.PALETTE.up;
-                ctx.fillText('the market half', fx + 4, fy - 14);
+                ctx.beginPath();
+                ctx.arc(fx + 14, labY - 12, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = theme_1.PALETTE.ink;
+                ctx.fillText('the market half', fx + 34, labY);
+                (0, collision_2.registerText)('vsband:label-market', fx + 34, labY - 26, 260, 34);
                 ctx.textAlign = 'right';
                 ctx.fillStyle = theme_1.PALETTE.down;
-                ctx.fillText('the mood half', fx + fw - 4, fy - 14);
+                ctx.beginPath();
+                ctx.arc(fx + fw - 24, labY - 12, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = theme_1.PALETTE.ink;
+                ctx.fillText('the mood half', fx + fw - 4, labY);
+                (0, collision_2.registerText)('vsband:label-mood', fx + fw - 264, labY - 26, 260, 34);
                 ctx.restore();
             }
         }
@@ -1807,9 +1844,14 @@ function splitNumbersScene(g) {
             const pp = (0, easing_1.clamp01)((t - 700) / 500);
             ctx.globalAlpha = ap * pp;
             chipLine('TWO COMPLETELY DIFFERENT STORIES.', slotY, 36, theme_1.PALETTE.goldDeep, theme_1.PALETTE.goldWash);
+            // J2: the statement declares into the 30s recent-chip history, so a
+            // caption echoing the PREVIOUS chip stands down while this one shows.
+            (0, scene_context_1.declareRecentHeadline)('SAME COUNTRY. SAME YEAR.', t);
+            (0, scene_context_1.declareRecentHeadline)('TWO COMPLETELY DIFFERENT STORIES.', t);
         }
         else {
             chipLine('SAME COUNTRY. SAME YEAR.', slotY, 34, theme_1.PALETTE.ink, (0, theme_1.rgba)('#FFFFFF', 0.96));
+            (0, scene_context_1.declareRecentHeadline)('SAME COUNTRY. SAME YEAR.', t);
         }
         ctx.restore();
     }
@@ -1840,12 +1882,18 @@ function splitNumbersScene(g) {
 }
 function drawNumberPanel(g, x, y, w, h, kicker, stats, t, delay) {
     const { ctx } = g;
-    const ap = (0, easing_1.clamp01)((t - delay) / 650);
+    // A3 (visual review — THE 1.9s ASSEMBLY): plate 650ms + rows to 1.4s +
+    // host ghost to 900ms + band to 1.4s = the frame assembling itself for
+    // ~1.9s while the VO talks (the 12.5-14.4s samples). The whole entrance
+    // now completes <=0.9s: plate 430ms, rows 80+90i over 260ms, host solid
+    // by 600ms, band by 900ms (the first-30s abandonment benchmark: no
+    // assemble-in inside a spoken beat).
+    const ap = (0, easing_1.clamp01)((t - delay) / 430);
     if (ap <= 0)
         return;
     ctx.save();
     ctx.globalAlpha = ap;
-    ctx.translate(0, (1 - (0, easing_1.easeOutCubic)(ap)) * 40);
+    ctx.translate(0, (1 - (0, easing_1.easeOutCubic)(ap)) * 28);
     (0, theme_1.card)(ctx, x, y, w, h, { r: 34 });
     (0, theme_1.setFont)(ctx, 34, 600);
     ctx.fillStyle = theme_1.PALETTE.inkFaint;
@@ -1897,8 +1945,8 @@ function drawNumberPanel(g, x, y, w, h, kicker, stats, t, delay) {
         // carry a 0.35 alpha floor once the plate is past half-arrival: a
         // panel plate NEVER renders as a bare white card, at any beat state,
         // at any group re-split seam. Scrub-safe: still a pure function of t.
-        const sa = Math.max(ap > 0.12 ? 0.35 : 0, // F10 (visual-audit U6): the 0.35 floor engages as soon as the plate is visibly present — the old 0.45 gate let the first ~300ms of every stat beat render a bare card (the 12.5s sample)
-        (0, easing_1.clamp01)((t - delay - 100 - i * 110) / 320));
+        const sa = Math.max(ap > 0.08 ? 0.45 : 0, // F10 floor, A3: engages earlier and holds higher — a plate NEVER reads as a bare card or a ghost stack mid-entrance
+        (0, easing_1.clamp01)((t - delay - 80 - i * 90) / 260));
         if (sa <= 0)
             return;
         const sy = y + ROW_TOP + i * rowGap;
@@ -2220,13 +2268,31 @@ function divergeKScene(g) {
             // label and "SAME COUNTRY." used to share the 389px baseline.
             ctx.fillText('+18%', xL, H * 0.26);
             ctx.restore();
+            // C2 (visual review — THE LABEL EATS ITSELF): the 200px numeral's
+            // descender inked to ≈0.26H+31 and the label's cap top sat at
+            // 0.26H+25 — the glyph printed over its own caption ("THE MARKET ·
+            // PAST YEAR" half-hidden behind the +18% at film 1.6s). The label
+            // drops to +72: cap top ≈0.26H+47 clears the descender by 16px, and
+            // both rects are registered so the guard proves the separation at
+            // every frame of the slam.
             (0, theme_1.setFont)(ctx, 34, 700);
             ctx.fillStyle = theme_1.PALETTE.up;
             ctx.globalAlpha = 0.95 * rA * exitA;
-            ctx.fillText('THE MARKET · PAST YEAR', xL, H * 0.26 + 50);
+            ctx.fillText('THE MARKET · PAST YEAR', xL, H * 0.26 + 72);
+            (0, collision_2.registerText)('hook:+18 numeral', xL - 215, H * 0.26 - 150, 430, 190);
+            (0, collision_2.registerText)('hook:+18 label', xL - ctx.measureText('THE MARKET · PAST YEAR').width / 2, H * 0.26 + 72 - 26, ctx.measureText('THE MARKET · PAST YEAR').width, 34);
         }
         if (bP > 0) {
-            const xR = slam(bP, 2350, 1450) + recoil;
+            // C1 (visual review — THE FIRST-SECOND OVERPRINT): the 16% numeral
+            // slammed BEFORE the serif line settled and micro-shake lifted its cap
+            // band across "SAME YEAR." — two text layers in the film's first
+            // second. The slam now starts at 4700 — 210ms AFTER the serif settles
+            // (wP completes at 4490) — and its transit (x 2350 → 1560 at y 0.70H)
+            // passes ~70px BELOW the serif's descender band at every frame; the
+            // rest anchor moves 1450 → 1560 for extra horizontal margin. Both
+            // rects are registered: the guard's text-vs-text pass asserts the
+            // separation on every frame, not just the sampled ones.
+            const xR = slam(bP, 2350, 1560) + recoil;
             ctx.textAlign = 'center';
             (0, theme_1.setFont)(ctx, 200, 700, theme_1.FONT_DISPLAY);
             ctx.fillStyle = theme_1.PALETTE.downVivid;
@@ -2244,6 +2310,8 @@ function divergeKScene(g) {
             ctx.fillStyle = theme_1.PALETTE.down;
             ctx.globalAlpha = 0.95 * rB * exitA;
             ctx.fillText('AMERICANS CALL THE ECONOMY GOOD', xR, H * 0.70 + 54);
+            (0, collision_2.registerText)('hook:16 numeral', xR - 190, H * 0.70 - 150, 380, 190);
+            (0, collision_2.registerText)('hook:16 label', xR - ctx.measureText('AMERICANS CALL THE ECONOMY GOOD').width / 2, H * 0.70 + 54 - 26, ctx.measureText('AMERICANS CALL THE ECONOMY GOOD').width, 34);
             ctx.globalAlpha = dim * exitA;
         }
         ctx.restore();
@@ -2278,11 +2346,21 @@ function divergeKScene(g) {
                 // V3b PATCH (verified stack): the serif conflict block owns the
                 // 0.40–0.545 band — clear of the +18% label above (baseline 0.26H+50)
                 // and of the 16% numeral below (cap top 0.70H−146).
-                ctx.fillText('SAME COUNTRY.', 1150 - wob, H * 0.40 + wrise);
-                ctx.fillText('SAME YEAR.', 1150 - wob * 0.6, H * 0.515 + wrise);
+                // C2b (visual review — THE HAND PLATES THE SERIF): the serif block
+                // sat at x 1150 — inside the shocked host's raised-arm envelope
+                // (tip x≈1187): the forearm printed across "SAME COUNTRY."'s first
+                // glyphs. The block anchors at 1230, 43px clear of the hand tip at
+                // the worst shake, registration included.
+                ctx.fillText('SAME COUNTRY.', 1230 - wob, H * 0.40 + wrise);
+                ctx.fillText('SAME YEAR.', 1230 - wob * 0.6, H * 0.515 + wrise);
+                // U3 (visual-review upgrade 3): the serif conflict block registers —
+                // the text-vs-text pass now arbitrates it against the two numerals
+                // at every frame of the hook (the C1 overprint class).
+                (0, collision_2.registerText)('hook:serif-line1', 1230 - wob, H * 0.40 - 60, 560, 74);
+                (0, collision_2.registerText)('hook:serif-line2', 1230 - wob * 0.6, H * 0.515 - 60, 470, 74);
                 // the gold rule sweeps under the words
                 ctx.fillStyle = theme_1.PALETTE.gold;
-                (0, theme_1.roundRect)(ctx, 1150, H * 0.545 + wrise, 620 * (0, easing_1.easeOutCubic)(wP) * wR, 7, 3.5);
+                (0, theme_1.roundRect)(ctx, 1230, H * 0.545 + wrise, 620 * (0, easing_1.easeOutCubic)(wP) * wR, 7, 3.5);
                 ctx.fill();
                 ctx.restore();
             }
@@ -2354,25 +2432,36 @@ function divergeKScene(g) {
         ctx.save();
         ctx.globalAlpha = 0.94 * pinP;
         ctx.textAlign = 'left';
-        (0, theme_1.setFont)(ctx, 34, 700);
+        // I2 (visual-review — THE SPECK CHIPS): the pinned conflict chips set
+        // their numerals at 34px — at the 320px feed that is 5.7px of ink, and
+        // the film's central conflict collapsed to specks exactly where the
+        // click decision happens. The numeral steps to 64px/700 (the report's
+        // feed-first law), the pill grows to 56px to hold its own baseline, and
+        // both rows register with the guard.
+        (0, theme_1.setFont)(ctx, 64, 700);
         const pinRows = [
             ['+18%', 'THE MARKET · PAST YEAR'],
             ['16%', 'THE MOOD · GOOD/ECONOMY'],
         ];
         pinRows.forEach(([num, lab], i) => {
-            const py = 240 + i * 64;
+            const py = 228 + i * 84;
             ctx.fillStyle = i === 0 ? theme_1.PALETTE.up : theme_1.PALETTE.down;
-            ctx.fillText(num, 96, py + 26);
+            ctx.fillText(num, 96, py + 46);
             const nw = ctx.measureText(num).width;
+            (0, theme_1.setFont)(ctx, 34, 700);
+            const pw = ctx.measureText(lab).width + 36;
+            const pillY = py + 46 - 22;
             ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.card, 0.92);
-            (0, theme_1.roundRect)(ctx, 96 + nw + 14, py, ctx.measureText(lab).width + 36, 44, 22);
+            (0, theme_1.roundRect)(ctx, 96 + nw + 18, pillY, pw, 56, 28);
             ctx.fill();
             ctx.lineWidth = 2;
             ctx.strokeStyle = (0, theme_1.rgba)(i === 0 ? theme_1.PALETTE.up : theme_1.PALETTE.down, 0.55);
-            (0, theme_1.roundRect)(ctx, 96 + nw + 14, py, ctx.measureText(lab).width + 36, 44, 22);
+            (0, theme_1.roundRect)(ctx, 96 + nw + 18, pillY, pw, 56, 28);
             ctx.stroke();
             ctx.fillStyle = theme_1.PALETTE.inkSoft;
-            ctx.fillText(lab, 96 + nw + 32, py + 30);
+            ctx.fillText(lab, 96 + nw + 36, pillY + 38);
+            (0, collision_2.registerText)(`hook:pin-num-${i}`, 96, py + 46 - 52, nw, 60);
+            (0, collision_2.registerText)(`hook:pin-lab-${i}`, 96 + nw + 18, pillY, pw, 56);
         });
         ctx.restore();
     }

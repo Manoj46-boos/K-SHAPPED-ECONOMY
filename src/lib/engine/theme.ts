@@ -1660,15 +1660,78 @@ export function drawChapterRoom(
     ctx.lineTo(W * 0.97, fy);
     ctx.stroke();
   }
-  // ── 1. the wall object — RETIRED (B3, market review — GHOST PLACEHOLDER
-  // PANELS): the family's framed plaque drew a washed wireframe (ink 0.16
-  // fill, ivory 0.34 strokes) of a ticker / chart / dial / list at the
-  // right flank of EVERY data frame — the audit convicted them all as
-  // "unfinished wireframes in a shipped film". The film's own rule:
-  // declare or disappear. The plaque disappears; the room keeps the real
-  // architecture (the desk surface below, the scenePlate window/shelf, the
-  // stage world's floor planes) — furniture that is actually finished.
-  void deep2; void ivory; void family;
+  // ── 1. the wall object — RESTORED FINISHED (B1/H1/U7, visual review —
+  // THE BARE ROOMS): the wireframe plaque was convicted ("unfinished
+  // wireframes in a shipped film") and the rooms went bare — the OTHER
+  // failure mode (large flat fields doing no work; the review's B1/H1).
+  // Upgrade 7's middle path: ONE FINISHED framed piece per chapter family
+  // — filled shapes and an ink frame only (no wireframe strokes), hung on
+  // the right flank at background grade (alpha 0.55, registered soft so
+  // the guard sees the layer and never flags it). Families: the K
+  // chapters (market/debt/odds) hang the brand K on a cream plate; the
+  // data chapters (charts/data) a three-bar market tape; the survey and
+  // machine chapters a three-dot sentiment strip. Pure function of
+  // family — background plane, never a competing layer.
+  {
+    // Collision-aware hang (B1/H1/U7): the top-right wall is free in the
+    // market/charts/debt chapters; the survey/machines/data/odds rooms
+    // stage their own top-right furniture (stat rows, the dial, the gold
+    // build-out card) — their plaque hangs as a desk-front nameplate in
+    // the bottom-right band every sampled scene leaves free (the caption
+    // pill is centered, max x ≈ 1360).
+    const wallFamilies = new Set(['market', 'charts', 'debt']);
+    const deskFamilies = new Set(['survey', 'machines', 'data', 'odds']);
+    const onWall = wallFamilies.has(family);
+    const wx = onWall ? W * 0.845 : W * 0.885;
+    const wy = onWall ? H * 0.150 : H * 0.790;
+    const ww = onWall ? W * 0.100 : W * 0.104;
+    const wh = onWall ? H * 0.185 : H * 0.148;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = rgba(PALETTE.card, 0.92);
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.38);
+    ctx.lineWidth = 3;
+    roundRect(ctx, wx, wy, ww, wh, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+    ctx.lineWidth = 2;
+    roundRect(ctx, wx + 9, wy + 9, ww - 18, wh - 18, 7);
+    ctx.stroke();
+    const pcx = wx + ww / 2, pcy = wy + wh / 2;
+    const kFamilies = new Set(['market', 'debt', 'odds']);
+    const tapeFamilies = new Set(['charts', 'data']);
+    if (kFamilies.has(family)) {
+      // the brand K — filled gold letterform on the cream plate
+      setFont(ctx, Math.round(wh * 0.52), 700, FONT_DISPLAY);
+      ctx.fillStyle = rgba(PALETTE.gold, 0.85);
+      ctx.textAlign = 'center';
+      ctx.fillText('K', pcx, pcy + wh * 0.18);
+    } else if (tapeFamilies.has(family)) {
+      // the market tape — three filled bars rising (gold tops the step)
+      const bw = ww * 0.13, gap = ww * 0.09;
+      const hs = [0.30, 0.46, 0.62];
+      hs.forEach((hh, i) => {
+        ctx.fillStyle = i === 2 ? rgba(PALETTE.gold, 0.85) : rgba(PALETTE.up, 0.55);
+        const bh = wh * hh;
+        roundRect(ctx, pcx - (bw * 3 + gap * 2) / 2 + i * (bw + gap), wy + wh * 0.80 - bh, bw, bh, 3);
+        ctx.fill();
+      });
+    } else {
+      // the sentiment strip — three filled dots stepping down (coral)
+      const dys = [0.34, 0.52, 0.70];
+      dys.forEach((dd, i) => {
+        ctx.fillStyle = i === 2 ? rgba(PALETTE.down, 0.72) : rgba(PALETTE.down, 0.40);
+        ctx.beginPath();
+        ctx.arc(pcx + (i - 1) * ww * 0.22, wy + wh * dd, wh * 0.072, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    ctx.textAlign = 'left';
+    ctx.restore();
+    registerRect('chapterRoom:wallPlaque', wx, wy, ww, wh, 'content', { edge: false, soft: true });
+  }
+  void deep2;
   // ── 2. the horizon prop — the console + one silhouette, left floor ──
   {
     const py = H * 0.655, px0 = W * 0.055, pw = W * 0.075;

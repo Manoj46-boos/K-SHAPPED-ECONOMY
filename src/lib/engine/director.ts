@@ -598,7 +598,15 @@ function cameraV2(
    *  the film ENDS on its host; an exit animation on the outro both crops
    *  the full-figure close-up (the lift pushed the apex band past the top
    *  edge, sweep-verified) and animates a cut to nothing. */
-  isFinalGroup = false
+  isFinalGroup = false,
+  /** U2 (visual-review upgrade 2 — THE ACT ENTRY): ms since the current
+   *  beat's start when that beat is an act-2 continuation (timeline.ts
+   *  splitLongBeats), else −1. Act boundaries inside a continuous scene
+   *  get their own distinct camera re-entry — a ~72px eased truck plus a
+   *  2.2% push over 450ms, twice the group whip — so a >22s hold breaks
+   *  with a visible operator re-frame, not a cut. */
+  actEntryMs = -1,
+  actDir = 1
 ): void {
   const p = clamp01(gt / Math.max(1, groupDur));
   // scenes that present a single subject push in; comparison scenes pull out
@@ -721,6 +729,21 @@ function cameraV2(
     // with the Phase-4 smear on the slam cuts.
     camX += dir * AMP.whipPx * whip;
     camY += 4 * whip;
+  }
+  // U2 (visual-review upgrade 2 — THE ACT ENTRY): a >22s beat split by the
+  // pacing splitter re-enters the camera at its act boundary — an eased
+  // ~72px truck + 2.2% push + 6px drop over 450ms (0.8× the group whip,
+  // 1.8× the capped continuation whip), direction alternating by sceneKey
+  // parity so consecutive act entries travel opposite ways. The staging
+  // sub-state is exposed to drawers via g.beat.act. Pure function of
+  // (actEntryMs, sceneKey) — scrub-safe, exactly 0 outside the entry
+  // window so the drift handoff stays pop-free.
+  if (actEntryMs >= 0 && actEntryMs < 450) {
+    const dir = hashStr(sceneKey) % 2 === 0 ? 1 : -1 * actDir;
+    const e = 1 - easeOutCubic(clamp01(actEntryMs / 450));
+    camX += dir * AMP.whipPx * 0.8 * e;
+    camY += 6 * e;
+    camScale += 0.022 * e;
   }
   // P2 U10 (SIMPLIFY THE CAMERA — RETIRED): the micro-event scheduler
   // (a 700ms push + 14px truck every ~4s in chapters 1-3) fought the
@@ -1415,8 +1438,10 @@ export function drawFrame(
   // reaction-shot push (sceneKey) — both deterministic in (gt, groupDur)
   const allGroups = groupsFor(tl);
   const groupIdx = allGroups.indexOf(group);
+  // U2: act-2 beats re-enter the camera on their own clock (bt = t - beat.startMs).
+  const actEntryMs = beat.beat.act === 2 ? Math.max(0, t - beat.startMs) : -1;
   cameraV2(ctx, gt, groupDur, beat.beat.scene.type, beat.chapter, groupIdx, beat.beat.scene.sceneKey,
-    groupIdx === allGroups.length - 1);
+    groupIdx === allGroups.length - 1, actEntryMs);
   // 1-2% scale punch that decays over 160ms right after each hard cut
   // PANEL-12 / P2-3 (report §14.3): bigText and stampCard land the film's
   // loudest words — their punch amplifies 0.035 → 0.05 so the cut itself

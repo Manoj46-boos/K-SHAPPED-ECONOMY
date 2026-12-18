@@ -46,7 +46,7 @@ const ENGINE_FILES = [
   'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
   'collision', 'composition', 'scene-context', 'scene-props', 'scale-law', 'scenes-host',
   'scenes-data', 'scenes-text', 'perception', 'pivots', 'stage',
-  'analytics', 'beat-tone', 'script-data', 'timeline', 'director',
+  'analytics', 'beat-tone', 'script-data', 'timeline', 'director', 'audio',
 ];
 const srcHash = crypto.createHash('sha256')
   .update(ENGINE_FILES
@@ -63,7 +63,7 @@ if (flag('rebuild') || !stampFresh || !fs.existsSync(path.join(BUILD, 'director.
     'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'collision', 'composition', 'scene-context', 'scene-props', 'scale-law', 'scenes-host',
     'scenes-data', 'scenes-text', 'perception', 'pivots', 'stage',
-    'analytics', 'script-data', 'timeline', 'director',
+    'analytics', 'script-data', 'timeline', 'director', 'audio',
   ].map((f) => path.join(REPO, 'src/lib/engine', f + '.ts')).filter((f) => fs.existsSync(f));
   execSync(['node_modules/.bin/tsc', ...files,
     '--outDir', BUILD, '--module', 'commonjs', '--moduleResolution', 'node',
@@ -198,6 +198,14 @@ const GUARD_SEVERITY = {
   cardPad: 'critical', hand: 'critical', edge: 'warn', captionClearance: 'warn',
 };
 const EDGE_CRITICAL_DEPTH = 12;
+// Visual-review fix L1 (the two-sided gate): (a) READING TEXT that crosses
+// the frame edge is critical from 4px — a sliced glyph is the trust kill,
+// and the old flat 12px rule let "THE MARKET HALF" ship sliced; (b) a
+// HAIRLINE decorative rule (h or w ≤ 4px) crossing the edge is a WARN up to
+// 24px depth — the fund-split span shipped 79 "criticals" on one 3px rule,
+// which buried the operator in noise while real defects passed unregistered.
+const TEXT_EDGE_CRITICAL_DEPTH = 4;
+const HAIRLINE_MAX_DEPTH = 24;
 const guardEntries = [];
 let criticalCount = 0;
 let lastLoggedCritical = 0;
@@ -211,9 +219,15 @@ for (let t = start; t < end; t += 1000 / FPS) {
   // furniture, texts) for this frame is filled by then.
   for (const v of collision.collectViolations()) {
     let severity = GUARD_SEVERITY[v.kind] || 'warn';
-    if (v.kind === 'edge' && v.depth > EDGE_CRITICAL_DEPTH) severity = 'critical';
+    const r0 = v.rect || {};
+    const hairline = Math.max(1, r0.h || 0) <= 4 || Math.max(1, r0.w || 0) <= 4;
+    if (v.kind === 'edge') {
+      if (v.isText && v.depth > TEXT_EDGE_CRITICAL_DEPTH) severity = 'critical';
+      else if (!v.isText && hairline && v.depth <= HAIRLINE_MAX_DEPTH) severity = 'warn';
+      else if (v.depth > EDGE_CRITICAL_DEPTH) severity = 'critical';
+    }
     if (severity === 'critical') criticalCount++;
-    guardEntries.push({ t: Math.round(t), scene: sceneAt(t), kind: v.kind, severity, depth: v.depth, rects: [v.rect, v.pill] });
+    guardEntries.push({ t: Math.round(t), scene: sceneAt(t), kind: v.kind, severity, depth: v.depth, isText: v.isText === true, rects: [v.rect, v.pill] });
   }
   const buf = canvas.toBuffer('image/png');
   if (!proc.stdin.write(buf)) { // backpressure: wait for ffmpeg to drain
@@ -269,13 +283,24 @@ fs.writeFileSync(guardPath, JSON.stringify({
 }, null, 2));
 
 // 5. U9 — AUDIO MUX (the headless cut is upload-ready, no manual editing):
-//    build the repo's own voice+bed master (tools/build_voice.cjs: real TTS
-//    clips at their sentence startMs + the sf2 bed loops at 0.18 under
-//    speech), then mux it onto the video without re-encoding.
+//    build the FULL event-layer master (tools/build_sound_v3.cjs: real TTS
+//    clips at their sentence startMs + the sf2 bed tiled under a ducking
+//    envelope + the complete SFX pass ported 1:1 from audio.ts renderMix —
+//    velocity whooshes on every cut, dings on count-ups, K strikes, coins,
+//    card pops, pen ticks, walk plants, slams, silence-window chimes — then
+//    master glue and loudness normalization to the ≈-14 LUFS streaming
+//    target). Falls back to the voice+bed-only master (build_voice.cjs) if
+//    the v3 build throws, so the render never ships silent.
 if (flag('audio') && fs.existsSync(path.join(REPO, '.render-assets', 'tts'))) {
   const wav = path.join(path.dirname(path.resolve(out)), 'audio-mix.wav');
-  execSync(`node ${JSON.stringify(path.join(REPO, 'tools', 'build_voice.cjs'))}`,
-    { stdio: 'inherit', cwd: REPO, env: { ...process.env, REPO, OUT: wav, FFMPEG_PATH: ff } });
+  try {
+    execSync(`node ${JSON.stringify(path.join(REPO, 'tools', 'build_sound_v3.cjs'))}`,
+      { stdio: 'inherit', cwd: REPO, env: { ...process.env, REPO, OUT: wav, FFMPEG_PATH: ff } });
+  } catch (e) {
+    console.log(`WARNING: build_sound_v3 failed (${e.message}) — falling back to the voice+bed master`);
+    execSync(`node ${JSON.stringify(path.join(REPO, 'tools', 'build_voice.cjs'))}`,
+      { stdio: 'inherit', cwd: REPO, env: { ...process.env, REPO, OUT: wav, FFMPEG_PATH: ff } });
+  }
   const muxed = out.replace(/\.mp4$/, '') + '-vo.mp4';
   execSync(`${JSON.stringify(ff)} -y -i ${JSON.stringify(out)} -i ${JSON.stringify(wav)} ` +
     `-c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart ${JSON.stringify(muxed)}`,

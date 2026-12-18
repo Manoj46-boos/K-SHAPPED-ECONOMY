@@ -1073,7 +1073,18 @@ export function drawK3D(
     ctx.closePath();
     ctx.clip();
     // R3 (F59): the painted lit zone rides its palette token.
-    drawK(ctx, x, y, s, W_K, PALETTE.kLitZone, grow);
+    // B3 (visual review — THE STICKER SEAM): the lit zone's hard clip edge
+    // read as extrusion banding at close-up — a sticker's mold line, not a
+    // light. The seam now feathers over ~36px along the light's own normal
+    // (a linear-gradient stroke, same two values): the flat two-tone
+    // language keeps its Kurzgesagt read, the mold-line artifact dies.
+    const gSeam = ctx.createLinearGradient(
+      cxS - nxS * 26, cyS - nyS * 26,
+      cxS + nxS * 26, cyS + nyS * 26,
+    );
+    gSeam.addColorStop(0, rgba(PALETTE.kLitZone, 0));
+    gSeam.addColorStop(1, rgba(PALETTE.kLitZone, 1));
+    drawK(ctx, x, y, s, W_K, gSeam as unknown as string, grow);
     ctx.restore();
     // U-16 (THE K IS THE DATA) — RETIRED (R4/U3, F8): the 0.30 arm re-stroke
     // tinted the brand letter olive/rust at every diverge site — one mascot

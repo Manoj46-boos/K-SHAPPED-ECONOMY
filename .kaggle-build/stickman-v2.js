@@ -1795,7 +1795,7 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // PANEL ACCEPTANCE (audit FIX 5 — THE RE-GRIP): a slow 3.1s finger flex
     // shared by both hands (phase-shifted per seed). Between sentence springs
     // the hands never freeze as rigid glyphs — the fingers breathe.
-    const grip = 1 + 0.16 * Math.sin(t / 3100 + seed * 2.1);
+    const grip = 1 + 0.26 * Math.sin(t / 3100 + seed * 2.1); // U5: raised to visibility (was 0.16)
     const pose = {
         ...pose0,
         lAU: pose0.lAU - counter * perception_1.AMP.shoulderCounterDeg,
@@ -1807,6 +1807,35 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // seconds running. Pure function of the rig's own smear term.
         lean: (pose0.lean ?? 0) - (r.smear ?? 0) * 1.5,
     };
+    // F2 (visual review — THE HERO-SCALE STRIDE, Medium): the gait tables
+    // swing the legs in rig-local units, so at hero rigs the same swing
+    // reads as a near-horizontal split (the aiDatacenter walk-in at hero
+    // push). Mid-stride swing now damps toward vertical as the rig rises —
+    // up to 22% at scale >= 2.3 — while the stride PLANT machinery stays
+    // exact (walkIn's ground coupling is untouched; only the drawn swing
+    // amplitude eases). Walking only: idle stances are unaffected.
+    if (r.walkPhase !== undefined && scale >= 1.8) {
+        const damp = Math.min(0.22, (scale - 1.8) * 0.37 + 0.08);
+        pose.rLL = (pose.rLL ?? 0) * (1 - damp);
+        pose.lLL = (pose.lLL ?? 0) * (1 - damp);
+        pose.rLift = (pose.rLift ?? 0) * (1 - damp * 0.5);
+        pose.lLift = (pose.lLift ?? 0) * (1 - damp * 0.5);
+    }
+    // U5/G1 (visual review upgrade 5 — CONTACT HOLDS ARE PERFORMANCES): the
+    // twelve-principles layer the holds were missing. While a contact verb
+    // is live (and the figure is not walking), the body carries a slow
+    // WEIGHT-SHIFT cycle — a ±1.2° lean + ±1.5° pelvis sway on a ~3.7s
+    // period, layered on the contrapposto counter — so the presenter keeps
+    // shifting weight on the object instead of dying into a diorama pose
+    // (the gauge hold measured identical poses across 09:19/09:26/09:34).
+    // The re-grip flex below is raised to visibility (±0.16 → ±0.26). The
+    // data-landing pop is the existing F13c impulse flinch (the body
+    // already answers each count-up land).
+    if (r.contact && r.walkPhase === undefined) {
+        const ws = Math.sin(t / 3700 + seed * 1.3);
+        pose.lean = (pose.lean ?? 0) + ws * 1.2;
+        pose.pelvisTilt = (pose.pelvisTilt ?? 0) + ws * 1.5;
+    }
     // BLUEPRINT Phase 2: the two rotation terms the rig never had —
     // PELVIS TILT (the hip line tilts; the torso grows from the tilted
     // pelvis) and SHOULDER TILT (the shoulder anchors counter it). Walked
@@ -2928,9 +2957,17 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         const atEnv = r.contact?.easeAt !== undefined
             ? (0, easing_1.easeInOutSine)((0, easing_1.clamp01)((t - r.contact.easeAt) / 500))
             : 1;
-        ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.42 * atEnv);
+        // F1 (visual review — THE GRIP GHOST, Medium-High): at 0.42 alpha and
+        // 30x12 the press disc printed as a translucent grey mitten-ghost over
+        // the gold K stem in the film's close-ups (the 00:09 crop) — the
+        // artifact class the review flagged on the contact itself. The disc
+        // drops to the report's <=0.12 register at 22x9: it stays a pressure
+        // cue at feed scale and stops reading as a rendering error at hero
+        // scale, and it draws BEFORE the hand ink (the hand lands over it,
+        // never under it).
+        ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.shadow, 0.12 * atEnv);
         ctx.beginPath();
-        ctx.ellipse(hand.ex, hand.ey, 30, 12, Math.PI / 2 - pose.rAL * D2R, 0, Math.PI * 2);
+        ctx.ellipse(hand.ex, hand.ey, 22, 9, Math.PI / 2 - pose.rAL * D2R, 0, Math.PI * 2);
         ctx.fill();
     }
     // P0-2 + AUDIT-2 / 1.3 (report §10.2, C5): TWO GLYPHS — the fan at hero
@@ -3210,6 +3247,30 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         const nb = boilOff();
         const topX = headCX + nb.dx, topY = headCY + 30 + nb.dy;
         drawnBone(ctx, neckX, neckY + 2, topX, topY, 8.5, 7.5, ink, 0);
+    }
+    // E2 (visual review — THE SIGNATURE ACCESSORY, Low): the scarf existed as
+    // code (gold knot + verlet tail) but the knot itself never drew — the
+    // neck junction rendered as the vest collar + the ink neck bone
+    // merging into one dark clump, and the character's one owned cloth
+    // element was unreadable. A FINISHED gold knot now draws at hero rigs
+    // (>= 1.5): a rounded gold wedge with a goldDeep contour and the hanging
+    // tail stub, on top of the vest collar (the cloth over the garment) —
+    // the signature reads at a glance in every close-up.
+    if ((r.scarf !== false && !prof && scale >= 1.5)) {
+        const kx2 = neckX + 2, ky2 = neckY + 7;
+        ctx.save();
+        ctx.fillStyle = theme_1.PALETTE.gold;
+        ctx.strokeStyle = theme_1.PALETTE.goldDeep;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        (0, theme_1.roundRect)(ctx, kx2 - 9, ky2 - 6, 18, 13, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        (0, theme_1.roundRect)(ctx, kx2 - 4, ky2 + 5, 8, 11, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
     }
     // P1-1 (report): face scale for close staging — applied around the head
     // centre so the neck attachment point stays put; only the face grows.

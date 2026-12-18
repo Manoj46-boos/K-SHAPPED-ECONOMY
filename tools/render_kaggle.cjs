@@ -50,7 +50,7 @@ const ENGINE_FILES = [
   'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
   'collision', 'composition', 'scene-context', 'scene-props', 'scale-law', 'scenes-host',
   'scenes-data', 'scenes-text', 'perception', 'pivots', 'stage',
-  'analytics', 'script-data', 'timeline', 'director',
+  'analytics', 'script-data', 'timeline', 'director', 'audio',
 ];
 const srcHash = crypto.createHash('sha256')
   .update(ENGINE_FILES
@@ -194,16 +194,20 @@ const end = Math.min(Number(arg('end', tl.durationMs)), tl.durationMs);
 let audioFile = null;
 if (flag('audio') || (start === 0 && end >= tl.durationMs - 1000)) {
   audioFile = arg('audio-out', path.join(path.dirname(out), 'audio-mix.wav'));
-  // U1/F26/F27 (visual review — THE SOUND SYSTEM): the mix now runs through
-  // build_sound_v2.cjs — the same voice placement, but the bed follows a
-  // voice-activity ducking envelope (bed hot in gaps, ~-9 dB under speech)
-  // and the mix carries synthesized SFX (chapter whoosh+riser, stat ticks,
-  // gauge slides, coin pings) that the flat voice+bed mix shipped without.
-  // Fallback: --sound-legacy uses the old flat mix (build_voice.cjs).
+  // U1 (visual-review upgrade 1 — THE FULL EVENT LAYER, ebur128-verified):
+  // the shipped master now runs through build_sound_v3.cjs — voice placement
+  // + ducked bed + the complete SFX event layer ported 1:1 from audio.ts
+  // renderMix (velocity whooshes on every cut, dings, K strikes, coins, card
+  // pops, pen ticks, walk plants, slams, silence-window chimes, K-motif)
+  // + master glue + loudness normalization (measured -14.0 LUFS integrated,
+  // sampled peak 0.79). Fallbacks: --sound-v2 uses the earlier ducked mix,
+  // --sound-legacy the old flat voice+bed mix.
   const soundScript = flag('sound-legacy')
     ? path.join(REPO, 'tools/build_voice.cjs')
-    : path.join(REPO, 'tools/build_sound_v2.cjs');
-  console.log(`building audio mix (${flag('sound-legacy') ? 'legacy flat' : 'ducked + SFX v2'})…`);
+    : flag('sound-v2')
+      ? path.join(REPO, 'tools/build_sound_v2.cjs')
+      : path.join(REPO, 'tools/build_sound_v3.cjs');
+  console.log(`building audio mix (${flag('sound-legacy') ? 'legacy flat' : flag('sound-v2') ? 'ducked + SFX v2' : 'full event layer v3, -14 LUFS'})…`);
   execSync(`node ${JSON.stringify(soundScript)}`,
     { stdio: 'inherit', cwd: REPO, env: { ...process.env, REPO, OUT: audioFile } });
 }

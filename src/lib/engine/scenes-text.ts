@@ -788,6 +788,46 @@ export function quoteCardScene(g: SceneCtx): void {
     lnY += 14;
   });
   ctx.textAlign = 'left';
+  // C3 (visual review — THE HALF-EMPTY EDITORIAL CARD): the quote block
+  // filled the sheet's top half and left ~40% bare — a pull-quote that ran
+  // out of content. The editorial standard closes the quote: an attribution
+  // rule + the quoted party (mic cards) or the context tag (asterisk cards)
+  // plus the film's own sources line, drawn from the metadata the scene
+  // already receives — no invented facts, one editorial row, sheet-filling.
+  {
+    const atP = clamp01((t - 900) / 600);
+    if (atP > 0 && lines.length) {
+      const isMic = s.icon === 'mic';
+      ctx.save();
+      ctx.globalAlpha = ap * atP;
+      const rowY = 606;
+      const colA = variantB ? textCX : textX + 8;
+      // the attribution rule — a short gold dash, the quote bar's grammar
+      ctx.fillStyle = accent;
+      if (variantB) ctx.fillRect(W / 2 - 22, rowY - 30, 44, 5);
+      else ctx.fillRect(textX + 8, rowY - 30, 44, 5);
+      setFont(ctx, 34, 700, FONT_DISPLAY);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.textAlign = variantB ? 'center' : 'left';
+      if (isMic) ctx.fillText(`— ${(s.kicker as string) ?? 'the desk'}`, colA + (variantB ? 0 : 56), rowY);
+      setFont(ctx, 34, 400);
+      ctx.fillStyle = PALETTE.ink;
+      // L1 fix (guard round): the first pass ran 'sources for every stat in
+      // this film are linked below' — 1000px wide, its tail sitting under
+      // the host's hand envelope (the guard's hand-vs-text pass convicted
+      // it, 67 criticals). The line shortens to the film's own tag and the
+      // registered rect wraps ONLY the drawn text.
+      const ctxLine = isMic
+        ? 'on the record · sources linked below'
+        : 'methodology note · sources linked below';
+      const ctxW = ctx.measureText(ctxLine).width;
+      const ctxX = variantB ? W / 2 - ctxW / 2 : textX + 8 + (isMic ? 56 : 0);
+      ctx.fillText(ctxLine, ctxX, rowY + 46);
+      registerText('quoteCard:attribution', Math.min(colA, ctxX) - 8, rowY - 34, ctxW + (isMic ? 64 : 8), 92);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+  }
   // U-06/F-01 (visual review — THE MID-HOLD EVENT): a quote hold is 15-25s;
   // after the sheet lands the composition sat still between the entrance
   // and the foot rule. At ~55% of the group a gold pen underline sweeps

@@ -206,7 +206,11 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
     // under the quote text); partial overlaps keep the caption.
     if (style.dedup) {
         const winWords = rows.flat().map((wd) => wd.w);
-        const covered = winWords.filter((wd) => (0, scene_context_1.captionDuplicatesHeadline)([wd])).length;
+        // J2 (visual review — THE ECHOED CHIP): the window-level RECENT-chip
+        // pass runs first — a caption echoing a statement chip from the last
+        // 30s ("Same country Same year" under "TWO COMPLETELY DIFFERENT
+        // STORIES.") stands down even though the chip is no longer on screen.
+        const covered = winWords.filter((wd) => (0, scene_context_1.captionDuplicatesHeadline)([wd], tMs)).length;
         // U-06/FL-11: a short declared MOTTO (<=6 words) stands the caption down
         // at a 0.45 word-overlap floor — the trio motto shares 3 of its 6 words
         // with the spoken window and still printed the same words twice. Long

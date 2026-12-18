@@ -28,6 +28,13 @@ export interface BeatSpec {
    *  payoff line. Used twice in the whole film (the twist, the paradox
    *  strike) — scarcity is what makes it work. */
   dropOut?: boolean;
+  /** Visual-review upgrade U2 (retention pacing): act index when the
+   *  pacing splitter (timeline.ts splitLongBeats) breaks a >22s beat at a
+   *  sentence seam into two acts of one continuous scene. Act 2 = a real
+   *  beat boundary (the director fires its act-entry camera move) with a
+   *  sub-scene state the drawers can read (g.beat.act === 2) — the hold
+   *  breaks without re-cutting a single audio clip. */
+  act?: number;
 }
 
 export interface ChapterSpec {

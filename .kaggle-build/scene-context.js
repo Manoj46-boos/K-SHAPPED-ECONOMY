@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.REACTIONS = void 0;
+exports.declareRecentHeadline = declareRecentHeadline;
 exports.resetHeadlineDedup = resetHeadlineDedup;
 exports.declareOnScreenHeadline = declareOnScreenHeadline;
 exports.declaredHeadlineWords = declaredHeadlineWords;
@@ -19,6 +20,24 @@ const perception_1 = require("./perception");
 // ever suppresses captions on ITS OWN frame — scrub-safe, deterministic.
 const DEDUP_THRESHOLD = 0.6; // ≥60% of the window's words on screen = duplicate
 let headlineWords = [];
+// J2 (visual review — THE ECHOED CHIP): the dedup compared the caption only
+// against the CURRENT frame's declared headline — a caption echoing a chip
+// that had already left the screen ("Same country Same year" under the
+// "TWO COMPLETELY DIFFERENT STORIES." chip) passed the gate. A recent
+// history (30s, pruned per declaration) lets the gate also stand down on
+// captions that echo a RECENT chip, at a stricter 0.85 overlap so real
+// narration never gets suppressed.
+const RECENT_HEADLINE_MS = 30000;
+const RECENT_THRESHOLD = 0.85;
+const recentHeadlines = [];
+function declareRecentHeadline(text, tMs) {
+    const words = text.split(/\s+/).map(normWord).filter(Boolean);
+    if (!words.length)
+        return;
+    recentHeadlines.push({ words, until: tMs + RECENT_HEADLINE_MS });
+    while (recentHeadlines.length && recentHeadlines[0].until < tMs)
+        recentHeadlines.shift();
+}
 const normWord = (w) => w.toLowerCase().replace(/[^a-z0-9%]/g, '');
 function resetHeadlineDedup() {
     headlineWords = [];
@@ -35,12 +54,28 @@ function declareOnScreenHeadline(text) {
 function declaredHeadlineWords() {
     return headlineWords.length;
 }
-function captionDuplicatesHeadline(windowWords) {
-    if (!headlineWords.length || !windowWords.length)
+function captionDuplicatesHeadline(windowWords, tMs) {
+    const wsIn = windowWords.map(normWord).filter(Boolean);
+    if (!wsIn.length)
         return false;
-    const ws = windowWords.map(normWord).filter(Boolean);
-    if (!ws.length)
+    // J2: the recent-chip pass (stricter overlap) runs first — a caption that
+    // echoes a chip from the last 30s stands down even if the chip is gone.
+    if (tMs !== undefined && recentHeadlines.length) {
+        for (const rh of recentHeadlines) {
+            if (rh.until < tMs)
+                continue;
+            const head = new Set(rh.words);
+            let hits = 0;
+            for (const w of wsIn)
+                if (head.has(w))
+                    hits++;
+            if (hits / wsIn.length >= RECENT_THRESHOLD)
+                return true;
+        }
+    }
+    if (!headlineWords.length)
         return false;
+    const ws = wsIn;
     const head = new Set(headlineWords);
     let hits = 0;
     for (const w of ws)
@@ -103,6 +138,14 @@ exports.REACTIONS = {
         windows: [{ atFrac: 0.78, durMs: perception_1.AMP.reactionWindowMs, amp: 0.15, px: 340, py: 560 }] },
     'c5-pump': { atFrac: 0.45, durMs: perception_1.AMP.reactionWindowMs, amp: 0.15, px: 960, py: 470 },
     'c4-trio': { atFrac: 0.38, durMs: perception_1.AMP.reactionWindowMs, amp: 0.15, px: 1520, py: 560 },
+    // G2 (visual review — THE EMOTION BUDGET IN THE MIDDLE): the film's
+    // longest stretch without a designed camera beat ran 12:00-14:55
+    // (chapter 5's bottom-of-the-K data runs). The anxiety strip (the
+    // chapter's emotional peak — job-security confidence at a 2008-09 low)
+    // takes two NUDDLE windows: the camera answers the data at the strip's
+    // build and again at its payoff.
+    'c7-anxiety': { atFrac: 0.32, durMs: perception_1.AMP.reactionWindowMs, amp: 0.16, px: 1520, py: 560,
+        windows: [{ atFrac: 0.68, durMs: perception_1.AMP.reactionWindowMs, amp: 0.18, px: 1520, py: 560 }] },
 };
 /**
  * The reaction envelope 0..1 for this frame — a pure function of

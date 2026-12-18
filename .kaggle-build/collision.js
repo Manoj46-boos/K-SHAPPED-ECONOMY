@@ -210,7 +210,7 @@ function registerText(id, x, y, w, h, screen = false) {
         return;
     const entry = { id, x, y, w, h, screen };
     if (!screen)
-        g.content.push({ id, x, y, w, h });
+        g.content.push({ id, x, y, w, h, isText: true });
     g.texts.push(entry);
 }
 /** U2 (visual-audit upgrade 2 — THE MEASURED REFEREE): the frame's registered
@@ -473,6 +473,7 @@ function collectViolations() {
                         pill: { x: overL >= Math.max(overR, overT) ? 0 : g.W, y: overT > Math.max(overL, overR) ? 0 : r.y, w: 0, h: 0 },
                         depth: Math.round(depth),
                         kind: 'edge',
+                        isText: r0.isText === true,
                     });
                 }
             }
@@ -640,7 +641,12 @@ function collectViolations() {
                 continue;
             // the text must actually sit INSIDE the card horizontally — a rect
             // merely passing over a plate edge is some other element's business
+            // L1 fix (visual review): and INSIDE it vertically — a label that
+            // lives BELOW the plate (the splitNumbers band label under the
+            // panel) is not card content; the pad rule never applied to it.
             if (t.x < c.x - 2 || t.x + t.w > c.x + c.w + 2)
+                continue;
+            if (t.y >= c.y + c.h - 1)
                 continue;
             const pad = c.y + c.h - (t.y + t.h);
             if (pad < exports.CARD_TEXT_PAD_BOTTOM - 1) {

@@ -38,6 +38,10 @@ export interface GuardRect {
   y: number;
   w: number;
   h: number;
+  /** U3/L1 (visual review): the rect came from registerText — the harness's
+   *  edge pass treats a sliced READING GLYPH as critical from 4px (the
+   *  trust-kill class), while decorative hairlines stay warns. */
+  isText?: boolean;
 }
 
 export interface CollisionViolation {
@@ -46,6 +50,9 @@ export interface CollisionViolation {
   rect: GuardRect; // the content rect (design-grid px)
   pill: GuardRect; // the obstacle rect, camera-envelope expanded
   depth: number; // overlap depth in px (max of x/y penetration)
+  /** U3/L1: true when the content rect came from registerText — the harness
+   *  grades reading-text edge crops critical from 4px (the trust kill). */
+  isText?: boolean;
   /** PANEL-10 (guard v2): which class of check produced this — 'pill',
    *  'fixed:<id>' (unmoving furniture, e.g. the watermark), or 'edge'.
    *  v10 (PANEL-11): 'text:<id>' — a reading-text vs reading-text overlap.
@@ -273,7 +280,7 @@ export function registerText(id: string, x: number, y: number, w: number, h: num
   // R3 (F66): threaded frame size, not hard-coded 1920×1080.
   if (x > g.W || y > g.H || x + w < 0 || y + h < 0) return;
   const entry = { id, x, y, w, h, screen };
-  if (!screen) g.content.push({ id, x, y, w, h });
+  if (!screen) g.content.push({ id, x, y, w, h, isText: true });
   g.texts.push(entry);
 }
 
@@ -531,6 +538,7 @@ export function collectViolations(): CollisionViolation[] {
           pill: { x: overL >= Math.max(overR, overT) ? 0 : g.W, y: overT > Math.max(overL, overR) ? 0 : r.y, w: 0, h: 0 },
           depth: Math.round(depth),
           kind: 'edge',
+          isText: r0.isText === true,
         });
       }
     }
@@ -691,7 +699,11 @@ export function collectViolations(): CollisionViolation[] {
       if (!c.id.startsWith('card@')) continue;
       // the text must actually sit INSIDE the card horizontally — a rect
       // merely passing over a plate edge is some other element's business
+      // L1 fix (visual review): and INSIDE it vertically — a label that
+      // lives BELOW the plate (the splitNumbers band label under the
+      // panel) is not card content; the pad rule never applied to it.
       if (t.x < c.x - 2 || t.x + t.w > c.x + c.w + 2) continue;
+      if (t.y >= c.y + c.h - 1) continue;
       const pad = c.y + c.h - (t.y + t.h);
       if (pad < CARD_TEXT_PAD_BOTTOM - 1) {
         out.push({

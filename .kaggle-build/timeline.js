@@ -134,6 +134,65 @@ function buildTimeline(manifest, fps) {
             now += beatDur;
         });
     });
+    // ── Visual-review upgrade U2 (retention pacing — THE ACT SPLITTER) ────
+    // The measured defect (A1): 24 of 56 beats hold ONE staging over 22 s —
+    // the worst three run 44-57 s (aiDatacenter 56.9 s, oddsSpread 50.9 s,
+    // fundSplit 44.0 s) — while the retention bar re-hooks every 10-20 s.
+    // Fix: any beat longer than MAX_ACT_MS with 2+ sentences splits at the
+    // sentence seam nearest its midpoint into ACT 1 / ACT 2 of the SAME
+    // continuous scene (same sceneKey — no hard cut, no audio re-cut: the
+    // voiceover plays exactly as synthesized, so the film keeps its full
+    // length and language). Act 2 is a real beat boundary, so the director
+    // fires its act-entry camera move (director.ts), and drawers can read
+    // g.beat.act === 2 for a sub-scene state. Deterministic: pure function
+    // of the sentence clock. Duration is unchanged (19.83 min in, 19.83 out).
+    const MAX_ACT_MS = 22000;
+    {
+        const splitBeats = [];
+        for (const b of beats) {
+            const dur = b.endMs - b.startMs;
+            if (dur <= MAX_ACT_MS || b.sentences.length < 2) {
+                splitBeats.push(b);
+                continue;
+            }
+            const mid = b.startMs + dur / 2;
+            let best = 1;
+            for (let i2 = 1; i2 < b.sentences.length; i2++) {
+                if (Math.abs(b.sentences[i2].startMs - mid) < Math.abs(b.sentences[best].startMs - mid))
+                    best = i2;
+            }
+            const a1 = b.sentences.slice(0, best);
+            const a2 = b.sentences.slice(best);
+            if (!a1.length || !a2.length) {
+                splitBeats.push(b);
+                continue;
+            }
+            const splitMs = a2[0].startMs;
+            const lastA1 = a1[a1.length - 1];
+            const lastA2 = a2[a2.length - 1];
+            splitBeats.push({
+                ...b,
+                endMs: splitMs,
+                sentences: a1,
+                speakStartMs: b.speakStartMs,
+                speakEndMs: Math.max(b.speakStartMs, lastA1.startMs + lastA1.audioDurMs - b.startMs),
+                beat: { ...b.beat, act: 1 },
+            });
+            splitBeats.push({
+                ...b,
+                startMs: splitMs,
+                sentences: a2,
+                // act 2's speech clock is relative to ITS start: clamp the lead-in
+                // to the first sentence's own offset (the seam lands mid-speech of
+                // the original beat by construction — the seam IS a sentence start).
+                speakStartMs: Math.max(0, a2[0].startMs - splitMs),
+                speakEndMs: Math.max(a2[0].startMs - splitMs, lastA2.startMs + lastA2.audioDurMs - splitMs),
+                beat: { ...b.beat, act: 2 },
+            });
+        }
+        beats.length = 0;
+        beats.push(...splitBeats);
+    }
     // chapter ranges
     // R7 (visual audit report — THE DIVIDER PAYLOAD): each chapter carries
     // its PROMISE — the chapter's first spoken sentence — so the divider can
@@ -159,8 +218,11 @@ function buildTimeline(manifest, fps) {
         }
     }
     // data moments = 1.4s after each counting scene starts (counters settle)
+    // U2: act-2 continuations skip the ding — the counter settled on act 1.
     const dataDingTimes = [];
     for (const b of beats) {
+        if (b.beat.act === 2)
+            continue;
         if (['statCards', 'recessionGauge', 'barsCompare'].includes(b.beat.scene.type)) {
             dataDingTimes.push(b.startMs + 1400);
         }

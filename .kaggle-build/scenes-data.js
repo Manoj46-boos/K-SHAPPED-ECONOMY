@@ -3827,7 +3827,17 @@ function gasPumpScene(g) {
         // The 'prof' variant (ink torso, rolled sleeves, no vest) makes him a
         // DIFFERENT person from the gold-vest host; the lower-income walker
         // keeps his worker cap. Three silhouettes on one stage, no clones.
-        walker(810, 660, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'market', hostBody: false }, 41, false, 1.45, 'run'); // U4: the rising (higher-income) road carries The Market — stop 660 clears the leaning host's head zone (panel regression note) · U-02/F-17: climbing the rung RUNS
+        // A2 (visual review — THE PARKED GHOST, Critical): the owner's stop
+        // (x 660) predated the household card's move to 0.10W — his body
+        // (±95px at rig 1.45) ended up BEHIND the card's right half (card
+        // right edge 652), so only the ivory head and one raised arm showed
+        // above the plate: a pale faceless "ghost" parked beside the teal
+        // walker for the whole scene. The stop re-derives from the CURRENT
+        // card edge: walk 880 → 760 keeps the full silhouette on the road's
+        // visible run (body 665-855, 13px clear of the card edge, 55px clear
+        // of the leaning host at ~910) — the walker READS as a person beside
+        // his card, not a specter behind it.
+        walker(880, 760, 4200, 1500, upPts, { pose: arriveO, look: -0.4, scarf: false, variant: 'market', hostBody: false }, 41, false, 1.45, 'run'); // A2: stop 760 — full silhouette clear of the 0.10W card · U4: the rising road carries The Market · U-02/F-17: climbing the rung RUNS
         // F-09 (visual audit report): the '-7%' shock plate — AUDIT-F13: the old
         // anchor (880, 588) sat ON the detour road's dash run (the dashes plated
         // straight through the plate) and the redundant S16a hose arc hung its
@@ -5085,6 +5095,17 @@ function aiDatacenterScene(g) {
     // cream card for the chapter cards' own full-bleed tone slab, same
     // footprint, gold rule accent, numeral stepped to the text-safe tone.
     const valuePlane = (0, theme_1.valuePlaneFor)(g.chapterIdx);
+    // U2 act-2 sub-stage (visual-review upgrade 2 — the report's named
+    // example: act 1 = corridor + stat row; act 2 = the hero-rack close-up
+    // framing). Act 2 docks the reading band UP and COMPACTS it — the hero
+    // rack + host then own the lower two-thirds, and the act-entry camera
+    // truck lands the re-frame. All card geometry flows through one set of
+    // locals so the persistent focus edge stays exactly on the plate.
+    const act2 = g.beat.act === 2;
+    const cardW = act2 ? 420 : 480;
+    const cardH = act2 ? 148 : 176;
+    const cardX = (i) => (act2 ? 150 : 180) + i * (cardW + 50); // L1 fix: act1 keeps its certified 180 start (the 140 pass clipped card 1 at the left edge under the hero truck); act2's compact row hangs at 150
+    const cardY = (i) => (i === 0 ? (act2 ? 142 : 186) : (act2 ? 60 : 104));
     // U-04/FL-08 (visual review): the focused card's acknowledgment was a
     // 120ms re-press shake — sampled frames showed the same three plates for
     // ~50s. The spoken card now keeps a PERSISTENT gold edge that ROTATES
@@ -5118,7 +5139,7 @@ function aiDatacenterScene(g) {
             // D-2 (100-judge dossier): labels now wrap to TWO rows and the plate
             // grows to fit (188px) — cards 2-3 rise to y 104 so the grown bottoms
             // (292) clear the host envelope (308) by 16px under the same camera.
-            x: 180 + i * 540, y: i === 0 ? 186 : 104, w: 480, h: 176,
+            x: cardX(i), y: cardY(i), w: cardW, h: cardH,
             compact: true,
             plane: valuePlane,
             bigIsNumber: false, // '¾' / '$700–730B' are strings; count-up mangles them
@@ -5146,7 +5167,7 @@ function aiDatacenterScene(g) {
         if (g.speaking && i === focusIdx) {
             ctx.strokeStyle = theme_1.PALETTE.gold;
             ctx.lineWidth = 3;
-            (0, theme_1.roundRect)(ctx, 180 + i * 540, i === 0 ? 186 : 104, 480, 176, 20);
+            (0, theme_1.roundRect)(ctx, cardX(i), cardY(i), cardW, cardH, 20);
             ctx.stroke();
         }
         ctx.restore();
@@ -6331,7 +6352,7 @@ function fundSplitScene(g) {
         (0, theme_1.setFont)(ctx, 34, 700);
         const wl = '493 others';
         const wlW = ctx.measureText(wl).width + 36;
-        const wlX = grayX + 513 - wlW;
+        const wlX = grayX + 513 - wlW - 14; // L1 fix: 14px more margin — the pill grazed 6px of edge depth under camera (reading-text law: critical from 4px)
         const wlY = gy + 132 - 50;
         (0, collision_1.registerText)('fundSplit:wallLabel', wlX, wlY, wlW, 44);
         ctx.fillStyle = (0, theme_1.rgba)(theme_1.PALETTE.white, 0.94);
@@ -6352,7 +6373,11 @@ function fundSplitScene(g) {
         // names/value captions ride the VO unchanged; the structure is drawn.
         {
             const slL = gx - 26;
-            const slR = grayX + 19 * 27 + 46;
+            // L1 fix (guard round): the axis ran to grayX+559 — up to 13px past
+            // the right frame edge under camera (the guard's 79 "criticals" on
+            // one 3px rule). The instrument clamps 34px inside the frame; the
+            // wall's own pillar grid ends at grayX+513, so nothing is lost.
+            const slR = Math.min(grayX + 19 * 27 + 46, W - 8);
             const slT = gy - 62;
             const slB = gy + 430;
             const fl = gy + 312;
