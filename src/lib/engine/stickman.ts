@@ -5,7 +5,7 @@
  * breathing, blinking, brow expressions, and a signature gold scarf.
  */
 
-import { clamp01, drift, easeOutCubic, hash01, hashStr, lerp, mix, springTo } from './easing';
+import { clamp01, drift, easeOutCubic, hash01, hashStr, landPulse, lerp, mix, springTo } from './easing';
 import { PALETTE, rgba } from './theme';
 import { AMP, HERO } from './perception';
 
@@ -715,17 +715,34 @@ export class Stickman {  /** deterministic time-based pose evaluation */
     // benchmark the film is judged against.
     const smileCeil = SMILE_CEILING[BEAT_TONE];
     const browMin = BROW_FLOOR[BEAT_TONE];
+    // F13c: the data-landing flinch — a 300ms dip+settle keyed to the
+    // nearest registered landing (statCard hero, chip rows). Subtle at
+    // feed scale; the point is the body ANSWERS the data.
+    let impP = 0;
+    for (const imp of IMPULSES) {
+      if (t >= imp.at - 40 && t <= imp.at + 300) {
+        impP = Math.max(impP, landPulse(t - imp.at) * imp.mag);
+      }
+    }
+    const recoiled = impP > 0
+      ? {
+          ...leaned,
+          rootY: leaned.rootY + 7 * impP,
+          lean: leaned.lean - 3.5 * impP,
+          headTilt: leaned.headTilt - 2 * impP,
+        }
+      : leaned;
     if (smileCeil < 1 || browMin > 0) {
       return {
-        ...leaned,
-        smile: Math.min(leaned.smile, smileCeil),
-        browAngle: Math.max(leaned.browAngle, browMin),
-        headTilt: leaned.headTilt + headLag,
+        ...recoiled,
+        smile: Math.min(recoiled.smile, smileCeil),
+        browAngle: Math.max(recoiled.browAngle, browMin),
+        headTilt: recoiled.headTilt + headLag,
       };
     }
     return {
-      ...leaned,
-      headTilt: leaned.headTilt + headLag,
+      ...recoiled,
+      headTilt: recoiled.headTilt + headLag,
     };
   }
 
@@ -1279,6 +1296,17 @@ function walkEase(p: number): number {
   if (p <= B) return vMax * (A / 2 + (p - A));
   const m = (1 - p) / (1 - B);
   return 1 - vMax * (1 - B) * sInt(m);
+}
+
+/** VISUAL-REVIEW UPGRADE (F13c — DATA-LANDING RECOIL): scenes register
+ *  deterministic stat/chip landing instants; poseAt consumes them so the
+ *  figure FLINCHES (dips, settles back) when data lands beside it — the
+ *  body answers the data instead of floating past it. Pure function of t:
+ *  the director re-pushes the same list every frame, so scrubbing is safe. */
+const IMPULSES: Array<{ at: number; mag: number }> = [];
+export function clearImpulses(): void { IMPULSES.length = 0; }
+export function noteImpulse(at: number, mag = 1): void {
+  if (Number.isFinite(at) && at >= 0) IMPULSES.push({ at, mag });
 }
 
 export function walkIn(

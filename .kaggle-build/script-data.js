@@ -93,7 +93,7 @@ exports.SCRIPT = [
             },
             {
                 vo: 'Economists have a name for this now — the “K-shaped economy.” If you\u2019ve got money in the market, this isn\u2019t trivia. And stick around, because there\u2019s a twist later in this video that applies directly to your portfolio — not just to people watching from the sidelines. Let\u2019s go through the real data — all of it, not just the parts that make the better headline.',
-                pauseAfter: 800,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 800),
                 voStyle: 'calm',
                 scene: P('divergeK', 'c1-k', {
                     twistChip: { label: 'THE TWIST \u00b7 15:08' },
@@ -268,7 +268,7 @@ exports.SCRIPT = [
             },
             {
                 vo: 'But here\u2019s the twist almost nobody\u2019s covering: 2026 actually broke that pattern, at least for a while. The Russell 2000 — small-cap stocks — is having its best year since 2003, up roughly 20% year-to-date as of mid-July. That\u2019s ahead of the S&P 500\u2019s 11% YTD, and it\u2019s crushed the Magnificent Seven\u2019s roughly 4% YTD gain over the same stretch. For the first time in a few years, “the market” hasn\u2019t simply meant “seven tech stocks.” Keep that in mind — it matters a lot later in this video.',
-                pauseAfter: 800,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 800),
                 scene: P('barsCompare', 'c3-russell', {
                     title: `2026 year-to-date · as of ${stats_1.DATA_AS_OF}`, // VFXW2-F56: derived from the one constant
                     source: '24/7 Wall St.',
@@ -329,22 +329,40 @@ exports.SCRIPT = [
             {
                 vo: 'Here\u2019s the part a lot of coverage missed, because it happened after most of that coverage was published: that number has since climbed back to around negative 33 to negative 35 in June and July. So if you\u2019re the kind of person who double-checks a video essay\u2019s numbers — good, you should be — no, confidence hasn\u2019t stayed frozen at a 2022 low. It clawed back real ground.',
                 pauseAfter: 550,
-                scene: P('chartJourney', 'c4-gallup', {
-                    spanLabel: 'past 12 months', // U-FIX F-04
-                    pinComp: 1, // VFXW2-F34: comp 1 — the desk-drop staging, walker parks left
-                    title: 'Gallup Economic Confidence Index',
+                scene: P('chartTwin', 'c4-gallup', {
+                    // F1 DE-MONOTONY (visual review): this staging re-rendered the
+                    // SAME chartJourney grammar the previous beat ran (two consecutive
+                    // chartJourney stagings of one key — the repo's own anchor lint
+                    // definition of a re-render run). The beat now stages as a TWIN:
+                    // the crash window (12 mo ago → May, −45) vs the rebound window
+                    // (May → Jul, −33 to −35) — same numbers, split into the two
+                    // windows the VO narrates ("climbed back to around negative 33 to
+                    // negative 35 in June and July"), in a different drawer grammar.
                     source: 'Gallup',
                     yFormat: 'eci',
-                    phase: 'recovery',
-                    points: [
-                        [0, -18], [2, -22], [4, -28], [6, -34], [8, -39], [10, -43],
-                        [11, -45], [12, -44], [13, -41], [14, -37], [15, -33], [16, -35],
+                    charts: [
+                        {
+                            title: 'The crash · to May',
+                            badge: '−45',
+                            tone: 'down',
+                            points: [[0, -18], [2, -22], [4, -28], [6, -34], [8, -39], [10, -43], [11, -45]],
+                            xLabels: [
+                                { at: 0, label: '12 mo ago', anchor: 'start' },
+                                { at: 11, label: 'May', anchor: 'end' },
+                            ],
+                        },
+                        {
+                            title: 'The rebound · since May',
+                            badge: '−33',
+                            tone: 'up',
+                            points: [[0, -45], [1, -44], [2, -41], [3, -37], [4, -33], [5, -35]],
+                            xLabels: [
+                                { at: 0, label: 'May', anchor: 'start' },
+                                { at: 5, label: 'Jul', anchor: 'end' },
+                            ],
+                        },
                     ],
-                    annotations: [
-                        { at: 11, label: '−45 · May', tone: 'down', dy: 42 },
-                        { at: 15, label: 'climbed back to −33 to −35 · June–July', tone: 'up', dy: 46 },
-                    ],
-                    extraStats: [{ big: '✓', label: 'double-check every number in this video — please do', tone: 'up' }],
+                    extraBadge: { big: '✓', label: 'double-check every number in this video — please do' },
                 }),
             },
             {
@@ -422,7 +440,7 @@ exports.SCRIPT = [
             },
             {
                 vo: 'Three surveys. Three different methodologies. Three organizations with no reason to coordinate. All landing on the same shape at the same time: a real crash this spring, a real but partial recovery since, and a level that\u2019s still historically weak on every single one of them. That shape — not one scary number — is the honest picture. A channel that only shows you the negative-45 and never mentions the bounce-back is technically telling you a true fact in service of a less-true story. We\u2019re not doing that here.',
-                pauseAfter: 800,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 800),
                 scene: P('trioConverge', 'c4-trio', {
                     motto: 'the SHAPE — not one scary number',
                     sub: 'a real crash · a real but partial recovery · a still-weak level',
@@ -471,6 +489,10 @@ exports.SCRIPT = [
                     title: 'Real retail spending since Jan 2023',
                     source: 'NY Fed · Liberty Street Economics',
                     yFormat: 'idx100',
+                    // U-05 (VFX review F-03): the %-change series rides the zero
+                    // baseline — the axis floor clamps to the 100 base so the draw-on
+                    // cannot exaggerate the dip below the 0% line.
+                    zeroBase: true,
                     series: [
                         {
                             name: 'households earning > $125,000',
@@ -548,7 +570,7 @@ exports.SCRIPT = [
                 scene: P('quoteCard', 'c5-quote-gs', {
                     kicker: 'Goldman Sachs',
                     lines: ['“The K-shape narrative is', 'somewhat overstated.”'],
-                    icon: 'asterisk',
+                    icon: 'mic', // F-08 (visual review): press identity — the quoted economist gets the desk-mic glyph, not the footnote asterisk
                 }), // VFXW2-F27-QUOTEGS: the quote voice reads on a quote card
             },
             {
@@ -571,12 +593,12 @@ exports.SCRIPT = [
                 scene: P('quoteCard', 'c5-quote-zandi', {
                     kicker: 'Moody’s · Mark Zandi',
                     lines: ['“Lower-income consumers are', 'hanging on by their fingertips.”'],
-                    icon: 'asterisk',
+                    icon: 'mic', // F-08: press identity for the quoted economist
                 }), // VFXW2-F27-QUOTEZANDI: Zandi's quote voice reads on a quote card, not a 5th gauge framing
             },
             {
                 vo: 'At his most alarmed point, in that same spring, as the Iran conflict escalated, Zandi\u2019s own recession model briefly hit 48% — practically a coin flip. Reasonable, serious people are reading the same data differently, which tells you this is genuinely contested, not a settled slam dunk in either direction.',
-                pauseAfter: 800,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 800),
                 scene: P('recessionGauge', 'c5-gauge', {
                     gaugeTo: 48,
                     coinChip: `${stats_1.STATS.zandiOdds.value} — ${stats_1.STATS.zandiOdds.note}`,
@@ -634,7 +656,7 @@ exports.SCRIPT = [
             },
             {
                 vo: 'Put simply: a huge amount of the market\u2019s gain is a historically narrow, capital-intensive AI build-out, funded and owned by a small number of enormous companies. Their profits show up as gains for whoever owns their shares. Their spending doesn\u2019t show up as a paycheck for whoever doesn\u2019t.',
-                pauseAfter: 750,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 750),
                 scene: P('ownerWorker', 'c6-split', {
                     left: { title: 'their profits', line: 'gains for whoever owns the shares', tone: 'up' },
                     right: { title: 'their spending', line: '…not a paycheck for whoever doesn\u2019t', tone: 'down' },
@@ -681,6 +703,9 @@ exports.SCRIPT = [
                     title: 'A K-shape inside the debt pile',
                     source: 'NY Fed',
                     yFormat: 'idx100',
+                    // U-05 (VFX review F-03): the divergence reads from its own 0%
+                    // baseline — no below-zero axis floor under the draw-on.
+                    zeroBase: true,
                     series: [
                         { name: 'prime & super-prime', tone: 'up', points: [[0, 100], [6, 100.3], [12, 100.6], [18, 100.9], [24, 101], [30, 101.2]] },
                         { name: 'near-prime & subprime', tone: 'down', points: [[0, 100], [6, 103.5], [12, 107], [18, 111], [24, 114.5], [30, 117]] },
@@ -764,7 +789,7 @@ exports.SCRIPT = [
             },
             {
                 vo: 'Put that all together, and the “paradox” in the headline stops being a paradox. The market can be at record highs and genuinely be leaving most of the country behind — because most of the country was never really in the market to begin with, and the people who are in it have more riding on it than ever.',
-                pauseAfter: 800,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 800),
                 voStyle: 'urgent',
                 dropOut: true, // v8: the bed cuts out before the paradox resolves
                 scene: P('paradoxResolve', 'c7-paradox', {}),
@@ -822,7 +847,7 @@ exports.SCRIPT = [
             },
             {
                 vo: 'One more piece of nuance before we get to takeaways. That “1 in 4” recession number from the Journal\u2019s survey is an average, not a consensus. Individual forecasts in that same July survey ranged from 1% all the way to 80%. Prediction markets and yield-curve models — the bond-market signals that have historically been decent recession predictors — put the odds closer to 12 to 15%. Zandi\u2019s model, at its most alarmed point that spring, was pushing 48%. That\u2019s not a rounding error — that\u2019s some of the most credentialed people in the field looking at the same economy and landing in wildly different places. Anyone who tells you they know what happens next is selling you something.',
-                pauseAfter: 800,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 800),
                 scene: P('oddsSpread', 'c8-odds', {
                     source: 'Prediction markets / WSJ survey / Moody\u2019s Analytics',
                     markers: [
@@ -934,7 +959,7 @@ exports.SCRIPT = [
             },
             {
                 vo: 'Quick, necessary disclaimer: none of this is personalized financial advice, and I\u2019m not a licensed advisor. This is general education built on public data — your own situation may call for very different decisions, so talk to a professional about your specific numbers.',
-                pauseAfter: 700,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 700),
                 scene: P('quoteCard', 'c9-disc', {
                     kicker: 'necessary disclaimer',
                     lines: [
@@ -971,7 +996,7 @@ exports.SCRIPT = [
             },
             {
                 vo: 'If you want the follow-up to this — what actual portfolio concentration looks like right now, sector by sector, and how to check your own exposure in five minutes — that\u2019s next week\u2019s video. Subscribe if you want it in your feed. See you in the next one.',
-                pauseAfter: 400,
+                pauseAfter: 250, // F7: chapter-boundary dead air capped (was 400),
                 scene: P('endScreen', 'c10-end', {}),
             },
         ],

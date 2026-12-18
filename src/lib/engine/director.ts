@@ -13,9 +13,9 @@ import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawW
 import { Timeline, beatAt } from './timeline';
 import { SCRIPT } from './script-data';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, activeReaction, resetHeadlineDedup } from './scene-context';
-import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction, registeredBounds } from './collision';
+import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction, registeredBounds, resetFrameRects, frameRectHit } from './collision';
 import { AMP, HERO } from './perception';
-import { setBeatTone } from './stickman';
+import { setBeatTone, clearImpulses, noteImpulse } from './stickman';
 import { toneOf } from './beat-tone';
 import { drawForegroundPlane } from './stage';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
@@ -1117,6 +1117,23 @@ function planEchoChips(tl: Timeline): EchoChip[] {
 }
 
 function drawEchoChips(ctx: CanvasRenderingContext2D, tl: Timeline, t: number): void {
+  // VISUAL-REVIEW FIX (F19 root cause + U7): the echo layer stamped its
+  // token plates over chart furniture — at 500s the 'January'/'2023' pair
+  // plated straight through the band label ('Jan 2023 level') and other
+  // tokens printed gray bars across the x-label row. Two fixes, one law:
+  //   1. the layer is SCALE-AWARE — focal points and clamps derive from the
+  //      canvas size (the old constants were 1920x1080 design-space, so at
+  //      720p chips clamped below the canvas and drifted under the camera);
+  //   2. the layer is COLLISION-AWARE — each chip tests its design-space
+  //      rect against the frame ledger (everything the scene registered) and
+  //      against chips already drawn this frame; a hit skips the chip (the
+  //      spoken word stays in the caption — the echo is decoration, never
+  //      worth covering reading content).
+  const SW = ctx.canvas.width;
+  const SH = ctx.canvas.height;
+  const sx = SW / 1920;
+  const sy = SH / 1080;
+  const drawnThisFrame: Array<{ x: number; y: number; w: number; h: number }> = [];
   for (const c of planEchoChips(tl)) {
     const dt = t - c.tMs;
     if (dt < 0 || dt > c.dur) continue;
@@ -1126,10 +1143,20 @@ function drawEchoChips(ctx: CanvasRenderingContext2D, tl: Timeline, t: number): 
     const size = 46;
     setFont(ctx, size, 700, FONT_UI);
     const tw = ctx.measureText(c.token).width;
-    const w = Math.ceil(tw) + 86;
-    const h = 66;
-    const x = Math.max(110, Math.min(1920 - 110 - w, c.fx - w / 2));
-    const y = Math.max(90, Math.min(760 - h, c.fy - h / 2));
+    const w = (Math.ceil(tw) + 86) * sx;
+    const h = 66 * sy;
+    const fx = c.fx * sx;
+    const fy = c.fy * sy;
+    const x = Math.max(110 * sx, Math.min(SW - 110 * sx - w, fx - w / 2));
+    const y = Math.max(90 * sy, Math.min(SH - 260 * sy - h, fy - h / 2));
+    // collision arbitration (design space = the space the scenes register in)
+    if (frameRectHit(x, y, w, h, 18)) continue;
+    let stacked = false;
+    for (const d of drawnThisFrame) {
+      if (x - 12 < d.x + d.w && x + w + 12 > d.x && y - 12 < d.y + d.h && y + h + 12 > d.y) { stacked = true; break; }
+    }
+    if (stacked) continue;
+    drawnThisFrame.push({ x, y, w, h });
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.96;
     ctx.translate(x + w / 2, y + h / 2);
@@ -1188,6 +1215,8 @@ export function drawFrame(
   // portrait/letterboxed path reset its registry with landscape bounds and
   // every registration below y=1080 was silently discarded.
   if (collisionGuard.enabled) resetGuard(`t=${Math.round(t)}ms`, W, H);
+  resetFrameRects(); // U7 ledger: repopulated by every register* call this frame
+  clearImpulses(); // F13c: scenes/director re-push the same landings each frame
   // PHASE 1 (100-Judge audit Table 6): the scale-law figure registry and
   // the prop-ledger usage registry reset per frame alongside the guard —
   // the harness asserts THIS frame's stagings and props, never stale ones.
@@ -1200,6 +1229,22 @@ export function drawFrame(
   resetHeadlineDedup();
 
   const beat = beatAt(tl, t);
+  // F13c: deterministic data-landing impulses for the figure's recoil —
+  // statCard hero/chips, magChips phase landings, splitNumbers card pops.
+  // Pure function of the timeline (re-pushed every frame), so scrub-safe.
+  {
+    const bt = beat.startMs;
+    const type = String(beat.beat?.scene?.type || '');
+    if (type === 'statCards') {
+      noteImpulse(bt + 1300, 1);
+      noteImpulse(bt + 1850, 0.7);
+      noteImpulse(bt + 2400, 0.7);
+    } else if (type === 'magChips') {
+      for (let k = 0; k < 4; k++) noteImpulse(bt + 690 + k * 1400, 0.7);
+    } else if (type === 'splitNumbers') {
+      noteImpulse(bt + 900, 0.8);
+    }
+  }
   const group = groupAt(tl, t);
   if (!beat || !group) {
     ctx.restore();
@@ -1833,6 +1878,72 @@ export function drawFrame(
     // U-02 (VFX review F-18): the echo chips draw INSIDE the design-space
     // transform (they scale with letterbox like the captions) and clamp
     // themselves above the caption band, so the karaoke pill owns its zone.
+  // VISUAL-REVIEW UPGRADE (F2/U4c — THE SECOND-LAYER REVEAL): holds longer
+  // than 8s gain one extra committed event — the beat's own hero stat
+  // re-pops as a small gold chip in the top-right rail at 55% of the hold.
+  // Benchmark: change-density (new visual information every few seconds on
+  // long holds). Placement self-guards against the U7 frame ledger: if the
+  // slot meets anything the scene registered, the chip is skipped — a
+  // reveal never covers reading content.
+  {
+    const type = String(beat.beat?.scene?.type || '');
+    const dur = (beat.endMs || 0) - beat.startMs;
+    if (dur > 8000 && (type === 'statCards' || type === 'splitNumbers')) {
+      const sceneProps = beat.beat.scene as { cards?: any[]; stats?: any[] };
+      const heroBig = sceneProps.cards?.[0]?.big ?? sceneProps.stats?.[0]?.big;
+      if (heroBig) {
+        const layer2At = beat.startMs + dur * 0.55;
+        const dt = t - layer2At;
+        if (dt > 0 && dt < 3400) {
+          const lp = clamp01(dt / 420);
+          const back = (pp: number): number => { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(pp - 1, 3) + c1 * Math.pow(pp - 1, 2); };
+          const pop = dt < 220 ? back(lp) : 1;
+          const fade = dt > 3000 ? clamp01((3400 - dt) / 400) : 1;
+          const chipText = String(heroBig);
+          ctx.save();
+          setFont(ctx, 40, 700, FONT_UI);
+          const cw2 = ctx.measureText(chipText).width + 74;
+          const ch2 = 62;
+          // two candidate slots (top-right rail, then low-left rail above
+          // the caption zone); the ledger picks — a slot that meets anything
+          // the scene registered is rejected, so the reveal never plates.
+          const slots: Array<[number, number]> = [
+            [Math.round(W / 2 - cw2 / 2), Math.round(H * 0.045)],
+            [W - 64 - cw2, Math.round(H * 0.043)],
+          ];
+          let placed2 = false;
+          let x2 = 0, y2 = 0;
+          for (const [sx2, sy2] of slots) {
+            if (!frameRectHit(sx2, sy2, cw2, ch2, 10)) { x2 = sx2; y2 = sy2; placed2 = true; break; }
+          }
+          if (placed2) {
+            ctx.globalAlpha = fade;
+            ctx.translate(x2 + cw2 / 2, y2 + ch2 / 2);
+            ctx.scale(pop, pop);
+            ctx.translate(-(x2 + cw2 / 2), -(y2 + ch2 / 2));
+            ctx.fillStyle = PALETTE.card;
+            ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
+            ctx.lineWidth = 2.5;
+            roundRect(ctx, x2, y2, cw2, ch2, 16);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = PALETTE.gold;
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.moveTo(x2 + 26, y2 + 14); ctx.lineTo(x2 + 26, y2 + ch2 - 14);
+            ctx.moveTo(x2 + 26, y2 + ch2 / 2); ctx.lineTo(x2 + 44, y2 + 14);
+            ctx.moveTo(x2 + 34, y2 + ch2 / 2 + 3); ctx.lineTo(x2 + 46, y2 + ch2 - 14);
+            ctx.stroke();
+            ctx.fillStyle = PALETTE.goldDeep;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(chipText, x2 + 58, y2 + ch2 / 2 + 1);
+          }
+          ctx.restore();
+        }
+      }
+    }
+  }
     if (opts.captions !== 'off' && opts.echoChips !== false) drawEchoChips(ctx, tl, t);
     ctx.restore();
   }

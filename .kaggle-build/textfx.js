@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.drawCaptions = drawCaptions;
 exports.drawChapterCard = drawChapterCard;
+exports.fitLines = fitLines;
+exports.wrapFit = wrapFit;
 exports.drawWatermark = drawWatermark;
 exports.drawChapterLabel = drawChapterLabel;
 exports.drawProgressBar = drawProgressBar;
@@ -43,8 +45,8 @@ function drawCaptions(ctx, W, H, tMs, lines, style) {
         return;
     let active = null;
     for (const l of lines) {
-        if (tMs >= l.start - 120 && tMs <= l.end + 260)
-            active = l;
+        if (tMs >= l.start - 120 && tMs <= l.end + 600)
+            active = l; // F8: the caption holds 600ms past the last word — inter-beat pauses stop dropping the reading text (chapter cards still own their frame: the next line has not started)
     }
     if (!active)
         return;
@@ -346,6 +348,10 @@ promise = '') {
     const p = (0, easing_1.clamp01)(t / Math.min(dur, 500));
     const out = (0, easing_1.clamp01)((t - (dur - 380)) / 380);
     const a = Math.min(1, p * 1.4) * (1 - (0, easing_1.easeInOutSine)(out));
+    // U-07 (VFX review F-06): the card's first 250ms were the transition's
+    // emptiest read (the 722.3s bridge frame sampled at 218 luminance) — the
+    // entry window compresses so the numeral + title commit sooner.
+    const ENTRY = 250;
     ctx.save();
     ctx.globalAlpha = a;
     // P1-2 (report §12.2): the card's backdrop wipes in the chapter's OWN room
@@ -394,7 +400,7 @@ promise = '') {
     // film's most washed element (verified pale ghost on the 1011.4s card).
     // 0.78 keeps the title in front (the R7 mud note) while the numeral reads
     // as the card's hero mass at the feed.
-    ctx.globalAlpha = a * 0.78 * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(t / 400));
+    ctx.globalAlpha = a * 0.78 * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(t / ENTRY));
     // V3b FIX (bench-caught): the numeral was a fixed 460px — the studio's
     // 720p path threw the B6 assert (capTop went negative at H<1040). The
     // numeral scales with H; at 1080 the size is identical (460).
@@ -425,8 +431,14 @@ promise = '') {
     // (The draw is the layout contract; this guard trips a build-gate
     // regression the same way the collision guard does.)
     {
+        // VISUAL-REVIEW FIX (F29a — scale-independent crop assert): the old
+        // floor was a px constant (12), so the same layout threw below ~502p
+        // renders while passing at 1080p. The threshold is now H-relative
+        // (12px at 1080p — the identical contract at the shipping resolution,
+        // proportional everywhere else), so small-canvas previews and QC scans
+        // no longer crash mid-run.
         const capTop = H * 0.335 - numeralSize * 0.73; // Fraunces cap-height ~0.73em (V3b: scaled size)
-        if (capTop < 12) {
+        if (capTop < Math.max(6, H * 0.0111)) {
             throw new Error('chapterCard: ghost numeral cap enters the top crop-safe area (B6 regression)');
         }
     }
@@ -501,17 +513,24 @@ promise = '') {
     ctx.stroke();
     // chapter number — goldInk (v4, audit P0-4): 30px small text needs the
     // AA-safe gold, not the display gold
+    // VISUAL-REVIEW FIX (F22 — KICKER↔TITLE OVERLAP): the kicker row sat at
+    // 0.485H, its glyph box descending into the title's cap band (title line 1
+    // baseline 0.525H) — rendered evidence shipped 'CHAPTER 02' printing over
+    // 'The market: record highs' on every card. The kicker now owns the band
+    // BETWEEN the ghost numeral (bottom ≈0.355H) and the gold rule (0.44H):
+    // baseline 0.415H, box 0.404–0.415H, clear of both by construction.
     (0, theme_1.setFont)(ctx, 34, 600); // REPORT-P3: request the floor it renders at
     ctx.fillStyle = theme_1.PALETTE.goldInk;
     ctx.textAlign = 'center';
     const kicker = `CHAPTER ${String(index).padStart(2, '0')}`;
     const kw = ctx.measureText(kicker).width;
-    ctx.fillText(kicker, W / 2, H * 0.485);
+    ctx.fillText(kicker, W / 2, H * 0.415);
+    (0, collision_1.registerText)('chapterCard:kicker', W / 2 - kw / 2, H * 0.415 - 34, kw + 8, 44);
     // D-10 (100-judge dossier): the chapter's ACCENT OBJECT — the brand K
     // mark flanks the kicker, so the transition carries the film's owned
     // object instead of type alone (the panel's "add the chapter accent" fix;
     // paired with the ghost numeral deepened 0.30 → 0.42).
-    const kY = H * 0.485;
+    const kY = H * 0.415;
     for (const side of [-1, 1]) {
         const kx = W / 2 + side * (kw / 2 + 40);
         ctx.save();
@@ -594,7 +613,15 @@ promise = '') {
             // (~709px) printed into the walker's head/signpost band (~660-700px)
             // on long promises (the finale card). The two elements now own
             // separate bands by construction.
-            const py = H * (0.585 + i * 0.042);
+            // VISUAL-REVIEW FIX (F22 — TITLE↔PROMISE↔RAIL RE-BAND): with two-line
+            // titles the old promise rows (0.585/0.627H) printed INTO title line 2
+            // (baseline 0.58H) and the rail (0.665H) ringed the promise's second
+            // line — three elements stacked in one band (rendered evidence, ch03
+            // card). The promise now owns 0.645/0.683H, the rail drops to 0.735H,
+            // and the signpost board shortens so every band is disjoint:
+            // title ≤0.58H < promise 0.634–0.693H < rail 0.714–0.756H < plate ≥0.726H
+            // (plate is x-limited to the left 390px; the rail starts at x≥0.41W).
+            const py = H * (0.645 + i * 0.038);
             ctx.fillText(ln, W / 2, py);
             (0, collision_1.registerText)('chapterCard:promise' + i, W / 2 - ctx.measureText(ln).width / 2, py - 34, ctx.measureText(ln).width + 8, 44);
         });
@@ -613,7 +640,7 @@ promise = '') {
     // PHASE-0 round 2: the rail drops from 0.5H+96 (0.59H) to 0.63H — it
     // now sits between the title (0.56H) and the signpost host (0.78H),
     // keeping every band on the card occupied.
-    const dotY = H * 0.665; // U4: the rail sits INTO the card's dead band (the phone gate's 26% empty-band flag)
+    const dotY = H * 0.735; // VISUAL-REVIEW FIX (F22 re-band): rail drops below the promise band (0.645/0.683H) — the old 0.665H ringed the promise's second line
     // connector rail — the traveled span in gold, the rest in grid
     if (total > 1) {
         ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.grid, 0.55);
@@ -666,7 +693,7 @@ promise = '') {
     {
         // F9 (visual-audit U2): the walker drops with the promise's rise —
         // 0.78H → 0.82H keeps the signpost + figure clear of the promise band.
-        const sy = H * 0.82;
+        const sy = H * 0.86; // VISUAL-REVIEW FIX (F22): walker + board own the bottom-left corner below the promise band
         ctx.save();
         ctx.globalAlpha = a;
         // signpost: pole + tilted board with the chapter number + chevron
@@ -678,10 +705,10 @@ promise = '') {
         ctx.globalAlpha = a * wp;
         ctx.beginPath();
         ctx.moveTo(px, sy + 6);
-        ctx.lineTo(px, sy - 148);
+        ctx.lineTo(px, sy - 72); // VISUAL-REVIEW FIX (F22): shorter pole keeps the CH plate clear of the promise rows
         ctx.stroke();
         ctx.save();
-        ctx.translate(px, sy - 148);
+        ctx.translate(px, sy - 72); // VISUAL-REVIEW FIX (F22): board rides the shortened pole
         ctx.rotate(-0.05);
         (0, theme_1.setFont)(ctx, 34, 700); // REPORT-P3: request the floor it renders at
         const label = `CH. ${String(index).padStart(2, '0')}`;
@@ -729,12 +756,92 @@ function fitShrink(ctx, text, maxW, size, family) {
     // D-4 (100-judge dossier): the family must ride every setFont inside the
     // shrink loop, or the measured-then-drawn face silently differs from the
     // caller's chosen face.
+    // U-01 (VFX review F-23): the shrink floor rides the TYPE_FLOOR (40) via
+    // setFont's own clamp — the old 30 floor let the chapter-card divider
+    // request sizes the renderer would silently clamp, so measured line
+    // breaks no longer matched drawn geometry on the one surface every
+    // viewer passes nine times.
     (0, theme_1.setFont)(ctx, s, 700, family);
-    while (ctx.measureText(text).width > maxW && s > 30) {
+    while (ctx.measureText(text).width > maxW && s > 40) {
         s -= 2;
         (0, theme_1.setFont)(ctx, s, 700, family);
     }
     return s;
+}
+/** U-01 (VFX review F-05): the LOUD fallback for wrapped copy — shrink the
+ *  block to fit maxLines at a floor size instead of silently slicing lines
+ *  away. Returns the lines to draw at the returned size; callers draw what
+ *  they get, so overflow becomes visible (a smaller block), never missing
+ *  content. Floor = LABEL_FLOOR by default; below it the block declares
+ *  itself over-full and the caller's box (per F-04) grows instead. */
+function fitLines(ctx, text, maxW, maxLines, maxSize, minSize = 34, family) {
+    for (let s = maxSize; s >= minSize; s -= 2) {
+        (0, theme_1.setFont)(ctx, s, 400, family);
+        const words = text.split(/\s+/);
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+            const probe = cur ? cur + ' ' + w : w;
+            if (ctx.measureText(probe).width > maxW && cur) {
+                lines.push(cur);
+                cur = w;
+            }
+            else
+                cur = probe;
+        }
+        if (cur)
+            lines.push(cur);
+        if (lines.length <= maxLines)
+            return { lines, size: s, fits: true };
+    }
+    // floor reached and still over-full: report the block honestly
+    (0, theme_1.setFont)(ctx, minSize, 400, family);
+    const words = text.split(/\s+/);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+        const probe = cur ? cur + ' ' + w : w;
+        if (ctx.measureText(probe).width > maxW && cur) {
+            lines.push(cur);
+            cur = w;
+        }
+        else
+            cur = probe;
+    }
+    if (cur)
+        lines.push(cur);
+    return { lines: lines.slice(0, maxLines), size: minSize, fits: lines.length <= maxLines };
+}
+/** U-01 (VFX review F-05): the wrapFit shrink — replaces silent `.slice(0, n)`
+ *  drops on wrapped copy. Shrinks the wrap size (floor = LABEL_FLOOR) until
+ *  the block fits maxLines; the caller draws at the returned size. Overflow
+ *  becomes a smaller visible block, never missing content. (Local wrap —
+ *  importing charts' wrapText here would make a circular import.) */
+function wrapFit(ctx, text, maxW, size, weight, maxLines, minSize = 34) {
+    const wrap = (s) => {
+        (0, theme_1.setFont)(ctx, s, weight);
+        const words = text.split(' ');
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+            const probe = cur ? cur + ' ' + w : w;
+            if (ctx.measureText(probe).width > maxW && cur) {
+                lines.push(cur);
+                cur = w;
+            }
+            else
+                cur = probe;
+        }
+        if (cur)
+            lines.push(cur);
+        return lines;
+    };
+    for (let s = size; s >= minSize; s -= 4) {
+        const lines = wrap(s);
+        if (lines.length <= maxLines)
+            return { lines, size: s };
+    }
+    return { lines: wrap(minSize).slice(0, maxLines), size: minSize };
 }
 /** Corner watermark: channel mark + episode chip. */
 function drawWatermark(ctx, W, channelName, alpha = 0.85, 

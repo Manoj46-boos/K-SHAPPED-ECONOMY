@@ -938,7 +938,13 @@ export function quoteCardScene(g: SceneCtx): void {
     // beside the K mark, palm still ON the foot rule's end (contact verb
     // preserved; the guard sweep re-arbitrates the wider envelope).
     // REPORT-U4: 1.7 law tier (was 1.55)
-    drawStickmanV2(ctx, 1585, H * 0.72, 1.7, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
+    // U6 (visual review — THE CAST GETS THE QUOTES): a beat that carries
+    // its own `voice` prop is a quoted economist speaking IN_scene — the
+    // figure switches to the coral-vest Main-Street cast silhouette
+    // (variant 'main', the film's second character) instead of the gold-vest
+    // host quoting someone else. The debate becomes a two-hander.
+    const quoted = Boolean((g.beat as { voice?: string } | undefined)?.voice);
+    drawStickmanV2(ctx, 1585, H * 0.72, 1.7, t, { pose, alpha: hp, look: -0.7, parallax: true, variant: quoted ? 'main' : undefined, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
   }
 }
 

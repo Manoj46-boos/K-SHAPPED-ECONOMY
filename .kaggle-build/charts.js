@@ -72,6 +72,16 @@ function yBounds(opts) {
     if (!isFinite(min) || !isFinite(max) || max === min)
         return [0, 100];
     const pad = (max - min) * 0.18 || 1;
+    // U-05 (VFX review F-03): zero-clamp option for non-index level series.
+    // Callers opt in (zeroBase: true) so the draw-on slope cannot exaggerate
+    // a move on a truncated axis; index charts keep the conventional
+    // truncation. The zero rides the format's own baseline (idx100 = the
+    // 100 base reads as '0%'); clamps only when the data sits above it.
+    if (opts.zeroBase) {
+        const zero = opts.yFormat === 'idx100' ? 100 : 0;
+        if (min >= zero)
+            return [zero, max + pad];
+    }
     return [min - pad, max + pad];
 }
 /** v10 (panel CHART-1): "nice" axis steps — 1 / 2 / 2.5 / 5 × 10^k. The v8
@@ -110,7 +120,10 @@ function lineChart(ctx, opts) {
     if (opts.xLabels && opts.xLabels.length) {
         const lastX = series[0].points[series[0].points.length - 1][0] || 1;
         // Fix 5.7: the feed-scale axis — one size/weight/tone for both axes
-        const axScale = opts.axisScale ?? 1;
+        // U-01 (VFX review F-01): default axis scale 1.0 -> 1.2. At 1.0 the axis
+        // printed 40px type that measured dead at the 320px feed gate; 48px
+        // keeps the axis inside the 40-60px read band on the phone feed.
+        const axScale = opts.axisScale ?? 1.2;
         const axSize = Math.round(theme_1.TYPE_FLOOR * axScale);
         const axWeight = opts.axisWeight ?? 600; // VFXU9-AXISW: axis labels carry real weight at feed scale
         axSizeTop = axSize;
@@ -219,11 +232,13 @@ function lineChart(ctx, opts) {
         step *= 2; // cap tick count
     const v0 = Math.ceil(yMin / step) * step;
     const label = (v) => yFormat === 'ndx' ? Math.round(v / 100) / 10 + 'k'
-        : yFormat === 'eci' ? Math.round(v).toString()
+        // U-05 (VFX review F-02): thousands separators on the y axis (one
+        // numeric register across the film).
+        : yFormat === 'eci' ? Math.round(v).toLocaleString('en-US')
             : yFormat === 'pct' ? v.toFixed(1) + '%'
                 : yFormat === 'idx100'
                     ? (v === 100 ? '0%' : (v >= 100 ? '+' : '') + Math.round(v - 100) + '%') // S3: the baseline tick reads '0%', not '+0%'/'00%'
-                    : Math.round(v).toString();
+                    : Math.round(v).toLocaleString('en-US');
     // VFXU18-UNITS: state the y units at feed scale — a terse chip at the
     // top of the y-label gutter (standard axis-title position), from yFormat.
     const unitLabel = yFormat === 'idx100' ? 'Δ% 12mo'
@@ -264,7 +279,8 @@ function lineChart(ctx, opts) {
         ctx.setLineDash([]);
         if (showYAxis) {
             // Fix 5.7: the feed-scale axis — same size/weight/tone as the x-labels
-            const axScale = opts.axisScale ?? 1;
+            // U-01 (VFX review F-01): default rides the same 1.2 feed scale as x.
+            const axScale = opts.axisScale ?? 1.2;
             (0, theme_1.setFont)(ctx, Math.round(theme_1.TYPE_FLOOR * axScale), opts.axisWeight ?? 400);
             ctx.fillStyle = opts.axisColor ?? (0, theme_1.rgba)((0, theme_1.roomInk)().ink, 0.92); // VFXU9-AXISC2: whisper axis ink lifted to 0.92
             ctx.fillText(label(v), x - 14 * axScale, gy);
@@ -744,7 +760,13 @@ function lineChart(ctx, opts) {
             // (a) the pen clock — the pill pops just after the pen clears its
             // point, over ~10% of the reveal
             const app = (0, easing_1.clamp01)((reveal - xf) / 0.1);
-            if (app <= 0)
+            // (a2) U-04 (VFX review F-22): the VO clock — when the beat declares
+            // the sentence that cites this pill (citeAt), the pop is gated on the
+            // spoken word landing too. max(pen, cite): the pill never appears
+            // before EITHER its data exists or its number is being said.
+            const citeApp = a.citeAt !== undefined ? (0, easing_1.clamp01)((opts.t - a.citeAt) / 220) : 1;
+            const appGated = Math.min(app, citeApp);
+            if (appGated <= 0)
                 return;
             // (b) the two-pill rule — the exit LEADS the arrival: as the pill two
             // slots later approaches (4% of reveal before its pop), the oldest
@@ -758,7 +780,7 @@ function lineChart(ctx, opts) {
                 const xf2 = lxP2 / opts.series[later.series ?? 0].points[opts.series[later.series ?? 0].points.length - 1][0];
                 exit = (0, easing_1.clamp01)((reveal - xf2 + 0.04) / 0.1);
             }
-            const alpha = app * (1 - exit);
+            const alpha = appGated * (1 - exit);
             if (alpha <= 0.01) {
                 // the plate is gone, but its data dot persists — the anchor is
                 // series ink, not text (rule b)
@@ -766,7 +788,7 @@ function lineChart(ctx, opts) {
                 const pxKeep = x + xf * w;
                 const toneKeep = (0, theme_1.TONE)(a.tone).main;
                 ctx.save();
-                ctx.globalAlpha = app;
+                ctx.globalAlpha = appGated;
                 ctx.fillStyle = toneKeep;
                 ctx.beginPath();
                 ctx.arc(pxKeep, pyKeep, 6, 0, Math.PI * 2);
@@ -1595,7 +1617,10 @@ function barRow(ctx, opts) {
     // so the ring can stop short of the numeral.)
     const isGold = tone === 'gold';
     (0, theme_1.setFont)(ctx, 34, 700);
-    const valStr = `+${value}${suffix}`;
+    // U-05 (VFX review F-02): signed, locale-formatted values — a down-tone
+    // bar can now print its negative sign, and thousands group for large
+    // values (Plain Bagel numeric-credibility benchmark: one register).
+    const valStr = `${value < 0 ? '' : '+'}${value.toLocaleString('en-US')}${suffix}`;
     const valWid = ctx.measureText(valStr).width;
     const capXv = x + Math.max(30, bw);
     let vx = capXv + 18;
@@ -1639,8 +1664,15 @@ function barRow(ctx, opts) {
             // CLAMPED draw position (vx), and the under-cap fallback clamps
             // inside the row band so the chip can never reach the next row's
             // label zone either.
+            // F-27b (visual review — THE TAG PAST THE SAFE BOUND): the old fits
+            // test bounded the chip by the TRACK end (x+w ≈ 1840 design) — the
+            // longest row's 'best year since 2003' chip shipped past the certified
+            // camera-safe text bound (1590) and clipped mid-word at 209.4s. The
+            // fit law now bounds by the certified bound; over-long rows fall back
+            // to the under-cap lane, which stays inside the track.
+            const SAFE_TEXT_R = 1590;
             const valClear = (vx - capX) + valWid + 16;
-            const fitsRight = vx + valWid + 16 + chipW <= x + w;
+            const fitsRight = vx + valWid + 16 + chipW <= Math.min(x + w, SAFE_TEXT_R);
             let chipX;
             let chipY;
             if (fitsRight) {
@@ -1760,9 +1792,17 @@ function gauge(ctx, opts) {
     // narrated 25% and ~46% for the chip's 48% — the hero instrument
     // contradicting the narration in the same frame. Lockstep kept: the
     // needle rides the same term.
-    const wob = (0, easing_1.springTo)(0, 1, (0, easing_1.clamp01)(p / 0.8) * 900, 60, 12);
+    // U-04 (VFX review F-22b): when the VO cites the gauge's value (citeAt =
+    // absolute ms of the cited word), the spring window STRETCHES so the
+    // number lands exactly as the word lands — number-voice contract
+    // (Plain Bagel credibility benchmark). Without a cite, the spring stays
+    // beat-clocked (legacy behaviour, pixels unchanged).
+    const settleP = opts.citeAt !== undefined && opts.beatStart !== undefined && opts.citeAt > opts.beatStart
+        ? (0, easing_1.clamp01)((t - opts.beatStart) / (opts.citeAt - opts.beatStart))
+        : (0, easing_1.clamp01)(p / 0.8);
+    const wob = (0, easing_1.springTo)(0, 1, settleP * 900, 60, 12);
     const displayed = Math.max(0, Math.min(118, value * wob));
-    const frac = (0, easing_1.clamp01)(displayed / 100) * (0, easing_1.easeOutCubic)((0, easing_1.clamp01)(p / 0.8));
+    const frac = (0, easing_1.clamp01)(displayed / 100) * (0, easing_1.easeOutCubic)(settleP);
     // U12: the grab wobble - the needle RESISTS the host's hand: a damped
     // oscillation (2.1Hz, 0.02rad decaying over ~700ms) keyed to the grab
     // instant. The printed value keeps its lockstep (the wobble rides ON
@@ -2036,21 +2076,27 @@ function statCard(ctx, opts) {
     ctx.textBaseline = 'alphabetic';
     let bigText = big;
     // REPORT-U7 (THE PLATES COUNT): every stat plate rolls its leading
-    // number on the land clock (700ms ease-out) — the audit's stat-room law
-    // (a designed event, not a parked number). Clean numbers roll fully via
+    // number on the land clock — the audit's stat-room law (a designed
+    // event, not a parked number). Clean numbers roll fully via
     // bigIsNumber (unchanged); ranges and unit strings roll the LEADING
     // token and keep the suffix, so '1.4-1.5%' and '$700-730B' animate too.
-    const rollEnv = landT !== undefined ? (0, easing_1.easeOutCubic)((0, easing_1.clamp01)((t - landT) / 700)) : 1;
+    // U-04 (VFX review F-22c): roll window 700 -> 300ms so the plate reads
+    // its true value within the sentence that cites it.
+    // U-05 (VFX review F-02): rolled text keeps thousands separators
+    // (minimumFractionDigits preserves the decimals during the roll).
+    const rollEnv = landT !== undefined ? (0, easing_1.easeOutCubic)((0, easing_1.clamp01)((t - landT) / 300)) : 1;
     const mLead = big.match(/^([^0-9]*)([0-9]+(?:\.[0-9]+)?)(.*)$/);
     if (opts.bigIsNumber) {
         const v = parseFloat(big.replace(/[^0-9.\-]/g, ''));
         if (!Number.isNaN(v)) {
             const decimals = opts.decimals ?? (String(v).includes('.') ? 1 : 0);
-            bigText = (v * (0, easing_1.easeOutCubic)(ap)).toFixed(decimals) + big.replace(/^[^0-9.\-]+/, '').replace(/[0-9.]+$/, '');
+            const rolled = v * (0, easing_1.easeOutCubic)(ap);
+            bigText = rolled.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+                + big.replace(/^[^0-9.\-]+/, '').replace(/[0-9.]+$/, '');
             if (big.startsWith('$'))
                 bigText = '$' + bigText;
             if (big.endsWith('T'))
-                bigText = bigText.replace(/(\d+(\.\d+)?)$/, '$1T');
+                bigText = bigText.replace(/([\d,]+(\.\d+)?)$/, '$1T');
         }
     }
     else if (mLead && rollEnv < 1) {

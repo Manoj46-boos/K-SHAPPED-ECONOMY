@@ -846,7 +846,16 @@ function handGlyphCore(ctx, x, y, forearmAngle, s, col, rigScale = 1, mode = und
     // the contact verbs fire. The palm floor rises to 24px screen space and
     // the fingertip to 16px (below) — the smallest hand that reads as a
     // hand WITH a gesture at a side rig, per the report's own floors.
-    s = Math.max(s, 24 / Math.max(0.5, rigScale));
+    // U-06 (VFX review F-13): the 24px screen-space palm floor applies to
+    // HERO rigs only (>= 1.5) where contact verbs fire. At background rigs
+    // (~0.8) the old inverse floor inflated the drawn hand toward head mass
+    // (24/0.8 = 30 local units vs a ~27-unit head) — mascot-parody hands.
+    // Small rigs keep a proportional floor capped at 18 local units (~60%
+    // of head height), the largest hand that still reads as a hand without
+    // dominating the silhouette.
+    s = rigScale >= 1.5
+        ? Math.max(s, 24 / Math.max(0.5, rigScale))
+        : Math.max(s, Math.min(24 / Math.max(0.5, rigScale), 18));
     // P1-2 (100-judge audit, Table 3 — HANDS): the FIST + COUNT glyphs.
     // "Featureless mitts in every pose" / "a withered claw" — and the
     // count poses had nothing to count WITH. The fist: a rounded mass + a
@@ -1482,7 +1491,25 @@ function groundShadowV2(ctx, cx, groundY, scale, skewX = 0, rot = 0) {
  */
 function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     curScale = scale; // U8: viseme amplitude keys to the current rig
-    const pose0 = r.pose;
+    // U-06 (VFX review F-16): pose sanitizer at the solver's only door.
+    // No NaN/Infinity angle may reach the limb math (a degenerate angle
+    // folds a limb through the torso), and authored extremes stay inside
+    // the numeric domain. Limits sit ABOVE every authored angle in the
+    // POSES table (max |angle| = 222, facepalm's forearm) and above the
+    // walk/take blends, so every shipped pose is pixel-identical — the
+    // clamp catches only degenerate inputs (NaN, |v| > 240). The stale
+    // REACH proxy comment below is corrected to state that the proxy
+    // intentionally exceeds the drawn geometry (36+33/92) — retuning it
+    // would re-stage all 33 contact call sites, so it stays a documented
+    // heuristic, not a bug.
+    const safeAng = (v) => v === undefined || !Number.isFinite(v) ? 0 : Math.max(-240, Math.min(240, v));
+    const pose0 = {
+        ...r.pose,
+        rAU: safeAng(r.pose.rAU), rAL: safeAng(r.pose.rAL),
+        lAU: safeAng(r.pose.lAU), lAL: safeAng(r.pose.lAL),
+        rLU: safeAng(r.pose.rLU), rLL: safeAng(r.pose.rLL),
+        lLU: safeAng(r.pose.lLU), lLL: safeAng(r.pose.lLL),
+    };
     const alpha = r.alpha ?? 1;
     if (alpha <= 0.001)
         return;
@@ -1558,6 +1585,11 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
         // rig skeleton literals (the rig constants below are declared after the
         // body plan): legs 50+46, torso 84 → span proxy 180; arms 58+54 = 112.
         // U6: the proxy follows the stouter plan (was 182 on legs 54/50+78).
+        // U-06 (VFX review F-16): these are STYLIZED reach heuristics, not the
+        // drawn segment lengths (36+33 limbs / 92 torso) — the proxy runs
+        // ~12% long on purpose so the root-shift reads as a step, tuned
+        // against all 33 contact call sites. Retuning to drawn geometry would
+        // re-stage every contact in the film; documented, not drift.
         const REACH = 1.0 * scale * 180 * 0.62;
         const shSceneX0 = cx + (r.flip ? -1 : 1) * 4 * scale;
         const shSceneY0 = groundY - 180 * scale;
@@ -1920,6 +1952,7 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
     // with an ivory brim-edge line so the cap reads as a DIFFERENT
     // silhouette at 320px — the ownerWorker pair becomes cast, not copies.
     const worker = r.variant === 'worker';
+    const chapterAccent = r.chapterAccent;
     // REPORT-U4 (audit upgrade 4 — THE THREE-PERSON CAST): 'main' is Main
     // Street (the worker's flat-cap silhouette, coral vest — the mood side of
     // the K), 'market' is The Market (teal vest + tie, no cap). Same rig, one
@@ -2301,6 +2334,29 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
                 ctx.lineWidth = 2.4;
                 ctx.stroke();
             }
+            // U-06 (VFX review F-15): the cast sheet promises The Market a tie
+            // ("teal vest + tie, no cap") — the tie now ships at side-host rigs
+            // (>= 1.35, the panel-fix threshold) as well as hero rigs: the film's
+            // only market-variant walker stages at 1.45, where the old feedRig
+            // gate (< 1.5) silently skipped it. Gold keeps the house
+            // single-accent discipline (the Becker one-owned-color rule).
+            if (market && scale >= 1.35) {
+                ctx.fillStyle = theme_1.PALETTE.goldDisplay;
+                ctx.beginPath();
+                ctx.moveTo(rX(0.955, 0), rY(0.955, 0));
+                ctx.lineTo(rX(0.90, wW * 0.10), rY(0.90, wW * 0.10));
+                ctx.lineTo(rX(0.80, wW * 0.085), rY(0.80, wW * 0.085));
+                ctx.lineTo(rX(0.44, wW * 0.05), rY(0.44, wW * 0.05));
+                ctx.lineTo(rX(0.40, 0), rY(0.40, 0));
+                ctx.lineTo(rX(0.44, -wW * 0.05), rY(0.44, -wW * 0.05));
+                ctx.lineTo(rX(0.80, -wW * 0.085), rY(0.80, -wW * 0.085));
+                ctx.lineTo(rX(0.90, -wW * 0.10), rY(0.90, -wW * 0.10));
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = theme_1.PALETTE.goldDeep;
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+            }
             // BUTTONS: two deep-gold dots ON the right vest front (the overlap
             // edge) — hero rigs only (they fuse into the vest mass at feed rigs)
             if (!feedRig) {
@@ -2344,6 +2400,19 @@ function drawStickmanV2(ctx, cx0, groundY0, scale, t, r, seed = 0) {
             ctx.beginPath();
             ctx.moveTo(lX(0.045, wH * 0.86), lY(0.045, wH * 0.86));
             ctx.lineTo(rX(0.045, wH * 0.86), rY(0.045, wH * 0.86));
+            ctx.stroke();
+        }
+        // F10 (visual review — CHAPTER IDENTITY): a small lapel pin in the
+        // current chapter's accent tone — the host's outfit marks WHERE in the
+        // film you are (the chapter-tone system rides the body, not just the
+        // room). Ink-outlined so it reads as a PIN at feed scale, not a stain.
+        if (r.chapterAccent && !prof && !worker && !main && !market) {
+            ctx.fillStyle = r.chapterAccent;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(rX(0.42, wH * 0.72), rY(0.42, wH * 0.72), Math.max(3.5, wS * 0.16), 0, Math.PI * 2);
+            ctx.fill();
             ctx.stroke();
         }
     }

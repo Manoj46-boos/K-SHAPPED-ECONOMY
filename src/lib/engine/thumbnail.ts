@@ -395,24 +395,16 @@ export function drawThumbnail(
     // UNDER it at the sub-hero register; the completion chip keeps the
     // question hanging. Scan order: number → words → face.
     {
-      const numSize = fitCheck(ctx, [v.badge.big], 230, 120, W * 0.52, FONT_UI);
-      const strokeW = Math.max(14, Math.round(numSize * 0.085));
-      ctx.save();
-      ctx.translate(80, H * 0.42);
-      ctx.textAlign = 'left';
-      ctx.lineJoin = 'round';
-      ctx.miterLimit = 2;
-      ctx.lineWidth = strokeW;
-      ctx.strokeStyle = INK;
-      ctx.strokeText(v.badge.big, 0, 0);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(v.badge.big, 0, 0);
-      ctx.restore();
-      // the punch — two lines under the number
-      const pSize = fitCheck(ctx, v.punch, 84, 40, W * 0.52, FONT_UI);
+      // U8 (visual review — ONE NUMBER LAW): the badge plate below already
+      // carries the numeral, so the headline does NOT repeat it — the
+      // question owns the top band alone and the number reads exactly once
+      // on the thumbnail (the review's "+20% appears twice" flag). The
+      // freed top band lets the punch rise, so the question reads larger.
+      // the punch — two lines, risen into the freed top band
+      const pSize = fitCheck(ctx, v.punch, 96, 48, W * 0.52, FONT_UI);
       const psW = Math.max(8, Math.round(pSize * 0.085));
       ctx.save();
-      ctx.translate(84, H * 0.52);
+      ctx.translate(84, H * 0.44);
       ctx.textAlign = 'left';
       ctx.lineJoin = 'round';
       ctx.miterLimit = 2;
@@ -537,7 +529,7 @@ export function drawThumbnail(
       ctx.fillText('-7%', px2 + 34, py2 + 62);
       setFont(ctx, 30, 600, FONT_UI);
       ctx.fillStyle = INK;
-      ctx.fillText('DRIVING', px2 + 34, py2 + 98);
+      ctx.fillText('FEELINGS', px2 + 34, py2 + 98); // U8 (visual review): the cryptic 'DRIVING' stat names its series — the sentiment line — so the second card decodes in one glance at 320px
       ctx.restore();
     }
   }

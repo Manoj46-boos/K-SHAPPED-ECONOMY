@@ -446,6 +446,9 @@ function hostSmall(
       // commits to the 0.85 floor / 180ms ramp: arrive, don't condense.
       pose: walking ? wr.pose : pose, alpha: walking ? 0.85 + 0.15 * clamp01(g.beatT / 300) : 0.85 + 0.15 * clamp01((g.beatT - 20) / 180), // R4/F-11: the walk-in starts COMMITTED — no ghost host
       look: dir === 'right' ? 0.5 : -0.5, talk, smear,
+      // F10: the chapter lapel pin — the host's outfit marks the chapter
+      // (accent tone alternates with the film's chapter-tone rotation).
+      chapterAccent: g.chapterIdx % 2 ? '#C2542E' : '#0B6E63',
       // PHASE 3: the drawn three-speedline arm smear — same two-tier
       // accent envelope (accentPulse, content-word strikes, reaction-
       // paused): the audit's restored smear rides the film's real strikes.
@@ -634,14 +637,15 @@ export function chartTwinScene(g: SceneCtx): void {
       // outperformance was invisible ("both charts look like the same
       // chart"). S&P stays teal; Nasdaq — the star of the beat — renders
       // in display gold so the eye reads winner vs baseline instantly.
-      series: [{ name: '', tone: i === 0 ? 'up' : 'gold', points: c.points }],
+      // F1 de-monotony: per-chart tone override (the Gallup rebound twin renders crash=coral / rebound=teal)
+      series: [{ name: '', tone: (c.tone as any) ?? (i === 0 ? 'up' : 'gold'), points: c.points }],
       // U-FIX F-20: the twin stagger tightens 220ms -> 120ms — at the cut's
       // first quarter-second the right card's axis rendered as a ghost while
       // the left chart was already building (verified at 85.2s); both cards
       // now build visibly together, the cascade stays readable.
       p: clamp01((t - 150 - i * 120) / 1100),
       t,
-      yFormat: 'idx100', showYAxis: true, gridLines: 3,
+      yFormat: ((s.yFormat as string) || 'idx100') as any, showYAxis: true, gridLines: 3, // F1: passthrough for non-index twins (eci etc.)
       // Fix 5.7: the FEED-SCALE AXIS — 50px weight-600 inkSoft labels
       // (TYPE_FLOOR × 1.25) inside their own in-card gutter. At the 320px
       // feed the axis now reads as text, not noise; the default-size
@@ -660,7 +664,9 @@ export function chartTwinScene(g: SceneCtx): void {
       // Fix 5.7: two ANCHORED stops (start/end) at the feed-scale size —
       // three 50px labels cannot fit a 467px plot without yielding one
       // away, and the anchored pair reads cleaner at the 320px gate.
-      xLabels: [
+      // F1: per-chart xLabels override — each twin carries its own window
+      // (the hard-coded c3 stops would print wrong dates on any other twin)
+      xLabels: (c.xLabels as any) ?? [
         { at: 0, label: '12 mo ago', anchor: 'start' },
         { at: 40, label: "Jul '26", anchor: 'end' },
       ],
@@ -5652,7 +5658,10 @@ export function ownerWorkerScene(g: SceneCtx): void {
   }
   const panels: [any, number, string][] = [[L, W * 0.08, 'left'], [R, W * 0.55, 'right']];
   panels.forEach(([pnl, x, side], i) => {
-    const ap = clamp01((g.sceneT - i * 700) / 800);
+    // F6 (visual review): the two family panels commit by 400/1000ms — the
+    // old 700/1500ms stagger left the film's best metaphor reading as a
+    // near-empty room for its first second.
+    const ap = clamp01((g.sceneT - i * 400) / 600);
     if (ap <= 0) return;
     const tone = TONE(pnl.tone);
     ctx.save();
@@ -5819,7 +5828,15 @@ export function ownerWorkerScene(g: SceneCtx): void {
         // clips under the worst push+truck stack (header cut at 686.6s in the
         // committed render). The stub now sits fully INSIDE the B5-certified
         // camera-safe right bound (1590 design px): right edge 1440+150=1590.
-        const sx = 1440, sy = branchBFlat + 6; // VFXU3-STUB: clear of the 34px caption wrap right edge (~1600)
+        // VFXU3-STUB + VISUAL-REVIEW FIX (STAMP-OVER-SUBLINE): the stub hung
+        // BELOW the flat run (branchBFlat+6, 96 tall) — exactly where the
+        // side caption rows sit (baselines hy+56, two rows ≈ +10..+100), so
+        // the coral header + 'wages' plate printed over '…not a paycheck
+        // for whoever doesn't' for the whole hold (703-713s). The stub now
+        // rests ON TOP of the counter run (paper lying on a counter) —
+        // clear of the caption rows below and of the figure (right shoe
+        // ends ~1420 < sx 1440).
+        const sx = 1440, sy = branchBFlat - sh - 6;
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
         ctx.globalAlpha = tp;

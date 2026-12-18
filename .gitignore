@@ -107,3 +107,8 @@ download/before-after/
 .audit-build/
 .audit-build-before/
 .render-check-build/
+audio-mix*.wav
+.build-head/
+.thumb-build/
+.thumb-build-head/
+head-tree/

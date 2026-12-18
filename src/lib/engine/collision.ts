@@ -216,12 +216,36 @@ export function setGuardOverlay(on: boolean): void {
  *  resetGuard() path as every other registration, so nothing leaks.
  *  R3 (F66): `opts.card` tags a card PLATE (theme.card) for the soft
  *  card-vs-card pass. */
+/** U7 (visual-review upgrade — THE ALWAYS-ON FRAME LEDGER): every
+ *  registerRect/registerText (non-screen) lands here in the shipping render
+ *  as well, giving late on-top layers a cheap "what did this frame already
+ *  draw" query. Guard-independent, per-frame, cleared by resetFrameRects. */
+const frameRects: Array<{ id: string; x: number; y: number; w: number; h: number }> = [];
+export function resetFrameRects(): void { frameRects.length = 0; }
+export function noteFrameRect(id: string, x: number, y: number, w: number, h: number): void {
+  if (w <= 0 || h <= 0) return;
+  if (x > 2400 || y > 1400 || x + w < -100 || y + h < -100) return; // camera-bleed fills etc.
+  frameRects.push({ id, x, y, w, h });
+}
+/** Returns the id of the first ledger rect whose padded box meets [x..x+w]. */
+export function frameRectHit(x: number, y: number, w: number, h: number, air = 18): string | null {
+  for (const r of frameRects) {
+    if (x - air < r.x + r.w && x + w + air > r.x && y - air < r.y + r.h && y + h + air > r.y) return r.id;
+  }
+  return null;
+}
+
 export function registerRect(
   id: string, x: number, y: number, w: number, h: number,
   cls: 'content' | 'host' | 'contact' = 'content',
   opts: { edge?: boolean; card?: boolean; soft?: boolean } = {}
 ): void {
   const g = collisionGuard;
+  // U7 (visual-review upgrade — THE ALWAYS-ON FRAME LEDGER): unlike the
+  // guard registry this ledger populates in the SHIPPING render too, so
+  // late, on-top systems (the director's echo chips) can arbitrate against
+  // everything the scene already drew, not only when a harness runs.
+  noteFrameRect(id, x, y, w, h);
   if (!g.enabled || w <= 0 || h <= 0) return;
   // Ignore degenerate far-offscreen rects (camera bleed fills etc.)
   // R3 (F66): frame size is the threaded g.W/g.H, not hard-coded 1920×1080.
@@ -244,6 +268,7 @@ export function registerRect(
  *  check untransformed and is NOT treated as camera-riding content. */
 export function registerText(id: string, x: number, y: number, w: number, h: number, screen = false): void {
   const g = collisionGuard;
+  if (!screen) noteFrameRect(id, x, y, w, h);
   if (!g.enabled || w <= 0 || h <= 0) return;
   // R3 (F66): threaded frame size, not hard-coded 1920×1080.
   if (x > g.W || y > g.H || x + w < 0 || y + h < 0) return;

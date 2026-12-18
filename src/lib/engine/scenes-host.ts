@@ -3203,6 +3203,7 @@ function miniPanel(
   ctx.fillStyle = tone;
   ctx.textAlign = 'left';
   ctx.fillText(title, x + 38, y + 62);
+  let badgeSecondRow = false;
   // the value badge — the chart's headline number, the film's own data
   // B2 (market review — THE CUT BADGE): the badge carried from→low→latest
   // while the plot already ticks the low ('spring low') — the triple text
@@ -3223,13 +3224,26 @@ function miniPanel(
         setFont(ctx, bSize, 700);
       }
       const bw = ctx.measureText(chart.badge).width;
-      const bx = x + w - 38 - bw - 36;
+      let bx = x + w - 38 - bw - 36;
+      let by = y + 34;
+      // VISUAL-REVIEW FIX (SENTIMEN clip): at the narrowed 0.26W panel the
+      // title ('SENTIMENT' = 202px @34) and the badge box collide — the
+      // badge's tone fill plated over the title's final glyph, shipping
+      // 'SENTIMEN' at 433s/1146s. When the two boxes overlap, the badge
+      // drops to its own left-aligned row under the title (the plot's top
+      // edge shifts down 16px to make room) instead of covering reading
+      // text. Same box, same type size — no floor violation.
+      if (bx - 6 < x + 38 + ctx.measureText(title).width) {
+        bx = x + 38;
+        by = y + 72;
+        badgeSecondRow = true;
+      }
       ctx.fillStyle = tone;
-      roundRect(ctx, bx, y + 34, bw + 36, 44, 22);
+      roundRect(ctx, bx, by, bw + 36, 44, 22);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'left';
-      ctx.fillText(chart.badge, bx + 18, y + 65);
+      ctx.fillText(chart.badge, bx + 18, by + 31);
       ctx.globalAlpha = ap;
     }
   }
@@ -3238,7 +3252,7 @@ function miniPanel(
   // point ticked when the data has one (the sentiment panel)
   const px0 = x + 38;
   const px1 = x + w - 38;
-  const py0 = y + 118;
+  const py0 = y + (badgeSecondRow ? 134 : 118); // VISUAL-REVIEW FIX: second-row badge (SENTIMENT) pushes the plot down 16px
   const py1 = y + h - 96;
   const vals = chart.series.map((p) => p[1]);
   const vmin = Math.min(...vals) - (chart.lowLabel ? 2.5 : 6);

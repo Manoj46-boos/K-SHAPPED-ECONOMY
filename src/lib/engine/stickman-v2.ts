@@ -1727,6 +1727,8 @@ export function drawStickmanV2(
      *  a cap". Accessory + color per role, never scale: the ownerWorker
      *  panels read as CAST, not copies. */
     variant?: 'prof' | 'worker' | 'main' | 'market';
+    /** F10: the chapter's accent tone — drawn as a lapel pin (chapter identity). */
+    chapterAccent?: string;
     /** BLUEPRINT Phase 2 (report §11): the reaction-beat jaw multiplier —
      *  the shock/wry/warm poses drive a 2x jaw opening on the twist so the
      *  gasp reads at 320px. Drive from the reaction envelope at the call
@@ -2286,6 +2288,7 @@ export function drawStickmanV2(
   // with an ivory brim-edge line so the cap reads as a DIFFERENT
   // silhouette at 320px — the ownerWorker pair becomes cast, not copies.
   const worker = r.variant === 'worker';
+  const chapterAccent = r.chapterAccent as string | undefined;
   // REPORT-U4 (audit upgrade 4 — THE THREE-PERSON CAST): 'main' is Main
   // Street (the worker's flat-cap silhouette, coral vest — the mood side of
   // the K), 'market' is The Market (teal vest + tie, no cap). Same rig, one
@@ -2746,6 +2749,19 @@ export function drawStickmanV2(
       ctx.beginPath();
       ctx.moveTo(lX(0.045, wH * 0.86), lY(0.045, wH * 0.86));
       ctx.lineTo(rX(0.045, wH * 0.86), rY(0.045, wH * 0.86));
+      ctx.stroke();
+    }
+    // F10 (visual review — CHAPTER IDENTITY): a small lapel pin in the
+    // current chapter's accent tone — the host's outfit marks WHERE in the
+    // film you are (the chapter-tone system rides the body, not just the
+    // room). Ink-outlined so it reads as a PIN at feed scale, not a stain.
+    if (r.chapterAccent && !prof && !worker && !main && !market) {
+      ctx.fillStyle = r.chapterAccent;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(rX(0.42, wH * 0.72), rY(0.42, wH * 0.72), Math.max(3.5, wS * 0.16), 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     }
   }

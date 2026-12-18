@@ -41,6 +41,7 @@ exports.drawForegroundPlane = drawForegroundPlane;
 const theme_1 = require("./theme");
 const easing_1 = require("./easing");
 const composition_1 = require("./composition");
+const collision_1 = require("./collision"); // U-02/F-24: the plank joins the registry
 /** per-family stage tuning: [horizonY, mullionCount, mullionAlpha, floorAlpha] */
 // U9 (market review Table 5 — FILL THE EMPTY FIELDS INSIDE THE VALUE
 // DISCIPLINE): the 3-12% ink alphas were tuned for texture and landed
@@ -165,6 +166,10 @@ function drawStageWorld(ctx, W, H, t) {
 function drawForegroundPlane(ctx, W, H) {
     const ink = theme_1.PALETTE.inkDeep;
     const plankY = H - 34;
+    // U-02 (VFX review F-24): the plank draws AFTER the scene but was never
+    // registered — a guard-invisible layer. It now registers as soft fixed
+    // chrome (it plates nothing by design: y ≥ H-34), so the harness sees it.
+    (0, collision_1.registerRect)('stage:foregroundPlank', W * 0.40, plankY, W * 0.60 + 40, H - plankY, 'content', { edge: false, soft: true });
     // the plank — a soft ink mass with a lit top edge (left end rounded, the
     // right end bleeds off the frame)
     const g = ctx.createLinearGradient(0, plankY, 0, H);

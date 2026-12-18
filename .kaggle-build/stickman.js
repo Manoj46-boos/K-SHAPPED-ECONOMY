@@ -11,6 +11,8 @@ exports.setBeatTone = setBeatTone;
 exports.resetBeatTone = resetBeatTone;
 exports.blendPose = blendPose;
 exports.drawStickman = drawStickman;
+exports.clearImpulses = clearImpulses;
+exports.noteImpulse = noteImpulse;
 exports.walkIn = walkIn;
 exports.walkOut = walkOut;
 exports.riseIn = riseIn;
@@ -613,17 +615,34 @@ class Stickman {
         // benchmark the film is judged against.
         const smileCeil = beat_tone_1.SMILE_CEILING[BEAT_TONE];
         const browMin = beat_tone_1.BROW_FLOOR[BEAT_TONE];
+        // F13c: the data-landing flinch — a 300ms dip+settle keyed to the
+        // nearest registered landing (statCard hero, chip rows). Subtle at
+        // feed scale; the point is the body ANSWERS the data.
+        let impP = 0;
+        for (const imp of IMPULSES) {
+            if (t >= imp.at - 40 && t <= imp.at + 300) {
+                impP = Math.max(impP, (0, easing_1.landPulse)(t - imp.at) * imp.mag);
+            }
+        }
+        const recoiled = impP > 0
+            ? {
+                ...leaned,
+                rootY: leaned.rootY + 7 * impP,
+                lean: leaned.lean - 3.5 * impP,
+                headTilt: leaned.headTilt - 2 * impP,
+            }
+            : leaned;
         if (smileCeil < 1 || browMin > 0) {
             return {
-                ...leaned,
-                smile: Math.min(leaned.smile, smileCeil),
-                browAngle: Math.max(leaned.browAngle, browMin),
-                headTilt: leaned.headTilt + headLag,
+                ...recoiled,
+                smile: Math.min(recoiled.smile, smileCeil),
+                browAngle: Math.max(recoiled.browAngle, browMin),
+                headTilt: recoiled.headTilt + headLag,
             };
         }
         return {
-            ...leaned,
-            headTilt: leaned.headTilt + headLag,
+            ...recoiled,
+            headTilt: recoiled.headTilt + headLag,
         };
     }
     /** walk-cycle pose: phase 0..1 one full stride pair.
@@ -1132,6 +1151,17 @@ function walkEase(p) {
     const m = (1 - p) / (1 - B);
     return 1 - vMax * (1 - B) * sInt(m);
 }
+/** VISUAL-REVIEW UPGRADE (F13c — DATA-LANDING RECOIL): scenes register
+ *  deterministic stat/chip landing instants; poseAt consumes them so the
+ *  figure FLINCHES (dips, settles back) when data lands beside it — the
+ *  body answers the data instead of floating past it. Pure function of t:
+ *  the director re-pushes the same list every frame, so scrubbing is safe. */
+const IMPULSES = [];
+function clearImpulses() { IMPULSES.length = 0; }
+function noteImpulse(at, mag = 1) {
+    if (Number.isFinite(at) && at >= 0)
+        IMPULSES.push({ at, mag });
+}
 function walkIn(t, from, to, dur, 
 /** AUDIT-3 / §1.2: the pose to settle INTO (the caller's presenting
  *  gesture). When provided, the last 16% of the walk blends the cycle
@@ -1148,7 +1178,11 @@ rigScale = 1,
  *  everywhere (workers amble, owners stride). Omitted: the personality
  *  derives from the route itself (from→to), so every walk on the same
  *  path still matches — scrub-stable either way. */
-pSeed) {
+pSeed, 
+/** U-02 (VFX review F-17): the gait — 'walk' (default), 'run',
+ *  'hurry', 'slump'. Selects the keyed gait table so emotional state
+ *  changes the body, not just the speed. */
+gait = 'walk') {
     const p = dur > 0 ? (0, easing_1.clamp01)(t / dur) : 1;
     const e = walkEase(p);
     const x = (0, easing_1.lerp)(from, to, e);
@@ -1173,7 +1207,17 @@ pSeed) {
     const phase = ((to - from) * e) / stridePx;
     let pose;
     if (walking) {
-        pose = Stickman.walkPose(phase, speed * (1 + cruiseWob));
+        // U-02 (VFX review F-17): the gait library goes live — runPose /
+        // hurryWalk / slumpWalk were exported key tables with ZERO call sites
+        // (one gait for every emotional state). `gait` selects the table;
+        // 'walk' (default) is pixel-identical to the old behavior. Benchmarks:
+        // Sam O'Nella personality (state changes the body), CGP Grey motion
+        // density (a walk is an event, not a translation).
+        const gaitTable = gait === 'run' ? Stickman.runPose
+            : gait === 'hurry' ? Stickman.hurryWalk
+                : gait === 'slump' ? Stickman.slumpWalk
+                    : Stickman.walkPose;
+        pose = gaitTable(phase, speed * (1 + cruiseWob));
         // PREMIUM UPGRADE M1: WALK ACCELERATION LEAN. The torso leans forward
         // during the first 22% of the walk (acceleration), returns to neutral
         // in the cruise, and leans back -4° in the last 22% (deceleration). A
@@ -1441,7 +1485,10 @@ function take(pose, t, t0) {
         lean: (pose.lean ?? 0) + 2.4 * bounce,
         rootY: (pose.rootY ?? 0) + 1.5 * bounce,
         // the blink: closed through the overshoot, opening across the settle
-        blinkT: dt < 200 ? 0 : undefined,
+        // U-06 (VFX review F-14): blinkT is the CLOSURE amount in the v2
+        // renderer (0 = open). The old `0 : undefined` shipped an open-eyed
+        // take — the designed micro-expression never fired.
+        blinkT: dt < 200 ? 1 : Math.max(0, 1 - (dt - 200) / 180),
     };
 }
 /**
@@ -1489,7 +1536,10 @@ function heroTake(pose, t, t0) {
         headTilt: (pose.headTilt ?? 0) - 6 * bounce,
         lean: (pose.lean ?? 0) + 4.5 * bounce,
         rootY: (pose.rootY ?? 0) + 2.5 * bounce,
-        blinkT: dt < 200 ? 0 : undefined,
+        // U-06 (VFX review F-14): same closure-convention fix as take() —
+        // the hero take now blinks closed through the strike and opens on
+        // the settle (the audit's "brow/blink spike" actually ships).
+        blinkT: dt < 200 ? 1 : Math.max(0, 1 - (dt - 200) / 180),
     };
 }
 exports.mixPose = blendPose;

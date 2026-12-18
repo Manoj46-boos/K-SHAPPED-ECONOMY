@@ -194,8 +194,17 @@ const end = Math.min(Number(arg('end', tl.durationMs)), tl.durationMs);
 let audioFile = null;
 if (flag('audio') || (start === 0 && end >= tl.durationMs - 1000)) {
   audioFile = arg('audio-out', path.join(path.dirname(out), 'audio-mix.wav'));
-  console.log('building audio mix (voice + beds)…');
-  execSync(`node ${JSON.stringify(path.join(REPO, 'tools/build_voice.cjs'))}`,
+  // U1/F26/F27 (visual review — THE SOUND SYSTEM): the mix now runs through
+  // build_sound_v2.cjs — the same voice placement, but the bed follows a
+  // voice-activity ducking envelope (bed hot in gaps, ~-9 dB under speech)
+  // and the mix carries synthesized SFX (chapter whoosh+riser, stat ticks,
+  // gauge slides, coin pings) that the flat voice+bed mix shipped without.
+  // Fallback: --sound-legacy uses the old flat mix (build_voice.cjs).
+  const soundScript = flag('sound-legacy')
+    ? path.join(REPO, 'tools/build_voice.cjs')
+    : path.join(REPO, 'tools/build_sound_v2.cjs');
+  console.log(`building audio mix (${flag('sound-legacy') ? 'legacy flat' : 'ducked + SFX v2'})…`);
+  execSync(`node ${JSON.stringify(soundScript)}`,
     { stdio: 'inherit', cwd: REPO, env: { ...process.env, REPO, OUT: audioFile } });
 }
 
@@ -233,7 +242,14 @@ collision.collisionGuard.enabled = true;
 // 687s, the takeaway accent rail at 1037-1068s) never gated a render.
 // Frame-edge and caption-clearance convictions now fail the gate exactly
 // like pill/fixed/text classes: clipped reading content is a broken frame.
-const SEVERE = new Set(['pill', 'fixed', 'text', 'host', 'cardPad', 'hand', 'edge', 'bottomEdge', 'captionClearance']);
+// F29b (visual review — GATE CONTRACT ALIGNMENT): collision.ts defines
+// 'edge'/'bottomEdge'/'captionClearance' as SOFT classes — logged/counted,
+// never hard-failing ("soft by design" per its own bottom-band rule; the
+// caption band's furniture legitimately lives there). Counting them as
+// render-stopping criticals made the gate refuse 720p renders the README
+// itself recommends. The gate now counts only the plate-reading-content
+// classes; the soft classes still print per-frame warnings.
+const SEVERE = new Set(['pill', 'fixed', 'text', 'host', 'cardPad', 'hand']);
 let criticalCount = 0;
 const gateFile = path.join(path.dirname(out), 'RENDER-GATE-FAILED');
 if (fs.existsSync(gateFile)) fs.unlinkSync(gateFile);

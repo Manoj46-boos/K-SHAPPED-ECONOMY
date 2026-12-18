@@ -7,6 +7,7 @@ exports.declaredHeadlineWords = declaredHeadlineWords;
 exports.captionDuplicatesHeadline = captionDuplicatesHeadline;
 exports.reactionAt = reactionAt;
 exports.activeReaction = activeReaction;
+exports.citeGroupTimeFor = citeGroupTimeFor;
 exports.reactionStart = reactionStart;
 const easing_1 = require("./easing");
 const perception_1 = require("./perception");
@@ -147,6 +148,31 @@ function activeReaction(sceneKey, gt, d) {
             return { amp: w.amp, px: w.px, py: w.py };
     }
     return null;
+}
+/**
+ * U-04 (VFX review F-22): the VO cite clock — the group-clock ms when the
+ * beat's narration first speaks a token matching `token` (a pill label or
+ * a gauge value). Matching: the token's first alpha run must prefix a
+ * spoken word ('low' matches 'low-23,000s'), else the token's first digit
+ * run must appear inside a spoken word ('17' matches 'peak +17%'). Returns
+ * undefined when the narration never says it — callers keep their legacy
+ * clock, so no call site can regress.
+ */
+function citeGroupTimeFor(token, g) {
+    const texts = g.wordTexts ?? [];
+    const times = g.gWordTimes ?? [];
+    const alpha = token.toLowerCase().match(/[a-z]+/);
+    const digit = token.match(/\d[\d,.]*/);
+    for (let i = 0; i < texts.length && i < times.length; i++) {
+        const wt = texts[i].toLowerCase();
+        if (alpha && wt.startsWith(alpha[0]))
+            return times[i];
+    }
+    for (let i = 0; i < texts.length && i < times.length; i++) {
+        if (digit && texts[i].includes(digit[0].replace(/,/g, '').replace(/\./g, '')))
+            return times[i];
+    }
+    return undefined;
 }
 /**
  * 100-JUDGE PANEL / Phase 1 item 3 — TAKE GRAMMAR (report §6 Phase 1):

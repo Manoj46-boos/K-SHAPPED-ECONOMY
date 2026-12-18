@@ -39,6 +39,9 @@ exports.resetGuard = resetGuard;
 exports.declareHostContact = declareHostContact;
 exports.setGuardCamera = setGuardCamera;
 exports.setGuardOverlay = setGuardOverlay;
+exports.resetFrameRects = resetFrameRects;
+exports.noteFrameRect = noteFrameRect;
+exports.frameRectHit = frameRectHit;
 exports.registerRect = registerRect;
 exports.registerText = registerText;
 exports.registeredBounds = registeredBounds;
@@ -147,8 +150,34 @@ function setGuardOverlay(on) {
  *  resetGuard() path as every other registration, so nothing leaks.
  *  R3 (F66): `opts.card` tags a card PLATE (theme.card) for the soft
  *  card-vs-card pass. */
+/** U7 (visual-review upgrade — THE ALWAYS-ON FRAME LEDGER): every
+ *  registerRect/registerText (non-screen) lands here in the shipping render
+ *  as well, giving late on-top layers a cheap "what did this frame already
+ *  draw" query. Guard-independent, per-frame, cleared by resetFrameRects. */
+const frameRects = [];
+function resetFrameRects() { frameRects.length = 0; }
+function noteFrameRect(id, x, y, w, h) {
+    if (w <= 0 || h <= 0)
+        return;
+    if (x > 2400 || y > 1400 || x + w < -100 || y + h < -100)
+        return; // camera-bleed fills etc.
+    frameRects.push({ id, x, y, w, h });
+}
+/** Returns the id of the first ledger rect whose padded box meets [x..x+w]. */
+function frameRectHit(x, y, w, h, air = 18) {
+    for (const r of frameRects) {
+        if (x - air < r.x + r.w && x + w + air > r.x && y - air < r.y + r.h && y + h + air > r.y)
+            return r.id;
+    }
+    return null;
+}
 function registerRect(id, x, y, w, h, cls = 'content', opts = {}) {
     const g = exports.collisionGuard;
+    // U7 (visual-review upgrade — THE ALWAYS-ON FRAME LEDGER): unlike the
+    // guard registry this ledger populates in the SHIPPING render too, so
+    // late, on-top systems (the director's echo chips) can arbitrate against
+    // everything the scene already drew, not only when a harness runs.
+    noteFrameRect(id, x, y, w, h);
     if (!g.enabled || w <= 0 || h <= 0)
         return;
     // Ignore degenerate far-offscreen rects (camera bleed fills etc.)
@@ -172,6 +201,8 @@ function registerRect(id, x, y, w, h, cls = 'content', opts = {}) {
  *  check untransformed and is NOT treated as camera-riding content. */
 function registerText(id, x, y, w, h, screen = false) {
     const g = exports.collisionGuard;
+    if (!screen)
+        noteFrameRect(id, x, y, w, h);
     if (!g.enabled || w <= 0 || h <= 0)
         return;
     // R3 (F66): threaded frame size, not hard-coded 1920×1080.

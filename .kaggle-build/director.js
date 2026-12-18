@@ -1033,6 +1033,119 @@ function chapterEntry(ctx, W, H, gt, chapterIdx) {
     }
     ctx.restore();
 }
+let echoPlanCache = null;
+function planEchoChips(tl) {
+    if (echoPlanCache && echoPlanCache.tl === tl)
+        return echoPlanCache.chips;
+    const chips = [];
+    const beatKeyOf = (tMs) => {
+        for (const b of tl.beats) {
+            if (tMs >= b.startMs && tMs < b.endMs)
+                return { key: `${b.chapter}-${b.beatIndex}`, type: b.beat.scene.type };
+        }
+        return null;
+    };
+    const perBeat = {};
+    let last = -1e9;
+    for (const cl of tl.captionLines) {
+        for (const w of cl.words) {
+            if (!/\d/.test(w.w))
+                continue;
+            const bk = beatKeyOf(w.t);
+            if (!bk)
+                continue;
+            perBeat[bk.key] = perBeat[bk.key] || 0;
+            if (w.t - last < 3200 || perBeat[bk.key] >= 4)
+                continue;
+            last = w.t;
+            perBeat[bk.key]++;
+            const focal = ['host', 'bigText', 'stampCard', 'quoteCard', 'takeaways', 'commentPrompt', 'endScreen'].includes(bk.type)
+                ? { x: 1180, y: 330 }
+                : { x: 900, y: 420 };
+            chips.push({ tMs: w.t, dur: Math.min(2200, w.d + 800), token: w.w, fx: focal.x, fy: focal.y });
+        }
+    }
+    echoPlanCache = { tl, chips };
+    return chips;
+}
+function drawEchoChips(ctx, tl, t) {
+    // VISUAL-REVIEW FIX (F19 root cause + U7): the echo layer stamped its
+    // token plates over chart furniture — at 500s the 'January'/'2023' pair
+    // plated straight through the band label ('Jan 2023 level') and other
+    // tokens printed gray bars across the x-label row. Two fixes, one law:
+    //   1. the layer is SCALE-AWARE — focal points and clamps derive from the
+    //      canvas size (the old constants were 1920x1080 design-space, so at
+    //      720p chips clamped below the canvas and drifted under the camera);
+    //   2. the layer is COLLISION-AWARE — each chip tests its design-space
+    //      rect against the frame ledger (everything the scene registered) and
+    //      against chips already drawn this frame; a hit skips the chip (the
+    //      spoken word stays in the caption — the echo is decoration, never
+    //      worth covering reading content).
+    const SW = ctx.canvas.width;
+    const SH = ctx.canvas.height;
+    const sx = SW / 1920;
+    const sy = SH / 1080;
+    const drawnThisFrame = [];
+    for (const c of planEchoChips(tl)) {
+        const dt = t - c.tMs;
+        if (dt < 0 || dt > c.dur)
+            continue;
+        const alpha = dt < 120 ? dt / 120 : dt > c.dur - 240 ? (c.dur - dt) / 240 : 1;
+        const back = (p) => { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+        const pop = dt < 180 ? back(dt / 180) : 1;
+        const size = 46;
+        (0, theme_1.setFont)(ctx, size, 700, theme_1.FONT_UI);
+        const tw = ctx.measureText(c.token).width;
+        const w = (Math.ceil(tw) + 86) * sx;
+        const h = 66 * sy;
+        const fx = c.fx * sx;
+        const fy = c.fy * sy;
+        const x = Math.max(110 * sx, Math.min(SW - 110 * sx - w, fx - w / 2));
+        const y = Math.max(90 * sy, Math.min(SH - 260 * sy - h, fy - h / 2));
+        // collision arbitration (design space = the space the scenes register in)
+        if ((0, collision_1.frameRectHit)(x, y, w, h, 18))
+            continue;
+        let stacked = false;
+        for (const d of drawnThisFrame) {
+            if (x - 12 < d.x + d.w && x + w + 12 > d.x && y - 12 < d.y + d.h && y + h + 12 > d.y) {
+                stacked = true;
+                break;
+            }
+        }
+        if (stacked)
+            continue;
+        drawnThisFrame.push({ x, y, w, h });
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.96;
+        ctx.translate(x + w / 2, y + h / 2);
+        ctx.scale(pop, pop);
+        ctx.translate(-w / 2, -h / 2);
+        ctx.fillStyle = theme_1.PALETTE.card;
+        ctx.strokeStyle = theme_1.PALETTE.cardBorder;
+        ctx.lineWidth = 2;
+        (0, theme_1.roundRect)(ctx, 0, 0, w, h, 14);
+        ctx.fill();
+        ctx.stroke();
+        // gold K tick — the brand answers the number
+        ctx.strokeStyle = theme_1.PALETTE.gold;
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(26, 15);
+        ctx.lineTo(26, h - 15);
+        ctx.moveTo(26, h / 2);
+        ctx.lineTo(48, 15);
+        ctx.moveTo(35, h / 2 + 4);
+        ctx.lineTo(50, h - 15);
+        ctx.stroke();
+        // the spoken number in the AA-safe gold ink
+        ctx.fillStyle = theme_1.PALETTE.goldDeep;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(c.token, 62, h / 2 + 1);
+        ctx.restore();
+    }
+}
 /** Draw one complete frame of the video at absolute time tMs. */
 function drawFrame(ctx, tl, tMs, opts) {
     const W = ctx.canvas.width;
@@ -1052,8 +1165,14 @@ function drawFrame(ctx, tl, tMs, opts) {
     ctx.fillRect(0, 0, W, H);
     // v9 (report P0-1): per-frame collision-guard reset (no-op unless the
     // harness enabled it — zero cost in the studio render path)
+    // U-08 (VFX review F-10): thread the ACTUAL frame dimensions into the
+    // guard reset — the old call relied on the 1920x1080 defaults, so any
+    // portrait/letterboxed path reset its registry with landscape bounds and
+    // every registration below y=1080 was silently discarded.
     if (collision_1.collisionGuard.enabled)
-        (0, collision_1.resetGuard)(`t=${Math.round(t)}ms`);
+        (0, collision_1.resetGuard)(`t=${Math.round(t)}ms`, W, H);
+    (0, collision_1.resetFrameRects)(); // U7 ledger: repopulated by every register* call this frame
+    (0, stickman_1.clearImpulses)(); // F13c: scenes/director re-push the same landings each frame
     // PHASE 1 (100-Judge audit Table 6): the scale-law figure registry and
     // the prop-ledger usage registry reset per frame alongside the guard —
     // the harness asserts THIS frame's stagings and props, never stale ones.
@@ -1065,6 +1184,25 @@ function drawFrame(ctx, tl, tMs, opts) {
     // a scene's declared headline only suppresses captions on its own frame.
     (0, scene_context_1.resetHeadlineDedup)();
     const beat = (0, timeline_1.beatAt)(tl, t);
+    // F13c: deterministic data-landing impulses for the figure's recoil —
+    // statCard hero/chips, magChips phase landings, splitNumbers card pops.
+    // Pure function of the timeline (re-pushed every frame), so scrub-safe.
+    {
+        const bt = beat.startMs;
+        const type = String(beat.beat?.scene?.type || '');
+        if (type === 'statCards') {
+            (0, stickman_1.noteImpulse)(bt + 1300, 1);
+            (0, stickman_1.noteImpulse)(bt + 1850, 0.7);
+            (0, stickman_1.noteImpulse)(bt + 2400, 0.7);
+        }
+        else if (type === 'magChips') {
+            for (let k = 0; k < 4; k++)
+                (0, stickman_1.noteImpulse)(bt + 690 + k * 1400, 0.7);
+        }
+        else if (type === 'splitNumbers') {
+            (0, stickman_1.noteImpulse)(bt + 900, 0.8);
+        }
+    }
     const group = groupAt(tl, t);
     if (!beat || !group) {
         ctx.restore();
@@ -1695,6 +1833,85 @@ function drawFrame(ctx, tl, tMs, opts) {
             // pill stands down for windows that repeat its words.
             dedup: true,
         });
+        // U-02 (VFX review F-18): the echo chips draw INSIDE the design-space
+        // transform (they scale with letterbox like the captions) and clamp
+        // themselves above the caption band, so the karaoke pill owns its zone.
+        // VISUAL-REVIEW UPGRADE (F2/U4c — THE SECOND-LAYER REVEAL): holds longer
+        // than 8s gain one extra committed event — the beat's own hero stat
+        // re-pops as a small gold chip in the top-right rail at 55% of the hold.
+        // Benchmark: change-density (new visual information every few seconds on
+        // long holds). Placement self-guards against the U7 frame ledger: if the
+        // slot meets anything the scene registered, the chip is skipped — a
+        // reveal never covers reading content.
+        {
+            const type = String(beat.beat?.scene?.type || '');
+            const dur = (beat.endMs || 0) - beat.startMs;
+            if (dur > 8000 && (type === 'statCards' || type === 'splitNumbers')) {
+                const sceneProps = beat.beat.scene;
+                const heroBig = sceneProps.cards?.[0]?.big ?? sceneProps.stats?.[0]?.big;
+                if (heroBig) {
+                    const layer2At = beat.startMs + dur * 0.55;
+                    const dt = t - layer2At;
+                    if (dt > 0 && dt < 3400) {
+                        const lp = (0, easing_1.clamp01)(dt / 420);
+                        const back = (pp) => { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(pp - 1, 3) + c1 * Math.pow(pp - 1, 2); };
+                        const pop = dt < 220 ? back(lp) : 1;
+                        const fade = dt > 3000 ? (0, easing_1.clamp01)((3400 - dt) / 400) : 1;
+                        const chipText = String(heroBig);
+                        ctx.save();
+                        (0, theme_1.setFont)(ctx, 40, 700, theme_1.FONT_UI);
+                        const cw2 = ctx.measureText(chipText).width + 74;
+                        const ch2 = 62;
+                        // two candidate slots (top-right rail, then low-left rail above
+                        // the caption zone); the ledger picks — a slot that meets anything
+                        // the scene registered is rejected, so the reveal never plates.
+                        const slots = [
+                            [Math.round(W / 2 - cw2 / 2), Math.round(H * 0.045)],
+                            [W - 64 - cw2, Math.round(H * 0.043)],
+                        ];
+                        let placed2 = false;
+                        let x2 = 0, y2 = 0;
+                        for (const [sx2, sy2] of slots) {
+                            if (!(0, collision_1.frameRectHit)(sx2, sy2, cw2, ch2, 10)) {
+                                x2 = sx2;
+                                y2 = sy2;
+                                placed2 = true;
+                                break;
+                            }
+                        }
+                        if (placed2) {
+                            ctx.globalAlpha = fade;
+                            ctx.translate(x2 + cw2 / 2, y2 + ch2 / 2);
+                            ctx.scale(pop, pop);
+                            ctx.translate(-(x2 + cw2 / 2), -(y2 + ch2 / 2));
+                            ctx.fillStyle = theme_1.PALETTE.card;
+                            ctx.strokeStyle = (0, theme_1.rgba)(theme_1.PALETTE.gold, 0.6);
+                            ctx.lineWidth = 2.5;
+                            (0, theme_1.roundRect)(ctx, x2, y2, cw2, ch2, 16);
+                            ctx.fill();
+                            ctx.stroke();
+                            ctx.strokeStyle = theme_1.PALETTE.gold;
+                            ctx.lineWidth = 4.5;
+                            ctx.beginPath();
+                            ctx.moveTo(x2 + 26, y2 + 14);
+                            ctx.lineTo(x2 + 26, y2 + ch2 - 14);
+                            ctx.moveTo(x2 + 26, y2 + ch2 / 2);
+                            ctx.lineTo(x2 + 44, y2 + 14);
+                            ctx.moveTo(x2 + 34, y2 + ch2 / 2 + 3);
+                            ctx.lineTo(x2 + 46, y2 + ch2 - 14);
+                            ctx.stroke();
+                            ctx.fillStyle = theme_1.PALETTE.goldDeep;
+                            ctx.textAlign = 'left';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(chipText, x2 + 58, y2 + ch2 / 2 + 1);
+                        }
+                        ctx.restore();
+                    }
+                }
+            }
+        }
+        if (opts.captions !== 'off' && opts.echoChips !== false)
+            drawEchoChips(ctx, tl, t);
         ctx.restore();
     }
     // watermark — PANEL-10 (guard v2): drawn BEFORE collectViolations so its
