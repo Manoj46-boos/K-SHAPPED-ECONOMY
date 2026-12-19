@@ -91,7 +91,7 @@ export function drawCaptions(
   // YouTube's own caption register; the extra weight survives the platform
   // transcode at 480p.
   const fontSize = 46;
-  const maxW = Math.min(W - 460, W * 0.66); // hard cap: 66% of frame
+  const maxW = W * 0.52; // QC-1: hard cap 52% of frame — wide 66% pills reached the side-host foot bands and the splitNumbers band label (half-label captionClearance 39px); 52% keeps every pill inside the center column the hosts flank
   setFont(ctx, fontSize, 700, FONT_UI);
   const spaceW = ctx.measureText(' ').width;
 
@@ -617,6 +617,15 @@ export function drawChapterCard(
     titleLines = [title];
   }
   ctx.fillStyle = PALETTE.ink;
+  // AN-3 / CE-2 (visual review — THE DUPLICATED HEADLINE): the card's title
+  // was still readable when the next scene's own title/kicker faded in —
+  // the same sentence printed twice in different styles for ~0.4s. The
+  // card's TEXT now retires early (gone by 52% of the card window + 320ms),
+  // while the plate and numeral keep the full window — the transition
+  // reads as one headline handing to the next, never two at once.
+  const textOut = easeInOutSine(clamp01((t - dur * 0.52) / 320));
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, 1 - textOut);
   titleLines.forEach((ln, i) => {
     const ty = H * (titleLines.length > 1 ? 0.525 + i * 0.055 : 0.56);
     ctx.fillText(ln, W / 2, ty);
@@ -628,11 +637,12 @@ export function drawChapterCard(
       Math.ceil(titleSize * 1.3)
     );
   });
+  ctx.restore();
   // R7: the chapter promise — the chapter's first spoken sentence, two
   // wrapped lines at the read floor, arriving with the title's own ease.
   // Sits in the band between the title and the rail (0.565-0.65H).
   if (promise) {
-    const pp = easeOutCubic(clamp01((t - 500) / 500));
+    const pp = easeOutCubic(clamp01((t - 500) / 500)) * Math.max(0, 1 - textOut); // AN-3: retires with the title
     ctx.save();
     ctx.globalAlpha = a * pp;
     setFont(ctx, 34, 600);

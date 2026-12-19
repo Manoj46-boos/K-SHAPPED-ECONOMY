@@ -453,16 +453,19 @@ export default function StudioPage() {
     ];
     variants.forEach(({ v, name }) => {
       const c = document.createElement('canvas');
-      c.width = 1280;
-      c.height = 720;
+      // QC-3/U4 (visual review): YouTube's 2026 recommended thumbnail spec is
+      // 3840×2160 (min 640px; A/B winners judged on watch time). The
+      // generator draws W/H-parameterized — supersample to 4K.
+      c.width = 3840;
+      c.height = 2160;
       const ctx = c.getContext('2d')!;
-      drawThumbnail(ctx, 1280, 720, v);
+      drawThumbnail(ctx, 3840, 2160, v);
       c.toBlob((blob) => {
         if (!blob) return;
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `k-shaped-economy-thumb-${name}-1280x720.png`;
+        a.download = `k-shaped-economy-thumb-${name}-3840x2160.png`;
         // stagger downloads so the browser treats each as user-initiated
         setTimeout(() => {
           a.click();

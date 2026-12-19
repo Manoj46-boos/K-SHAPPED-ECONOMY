@@ -11,6 +11,7 @@ import { SceneCtx, declareOnScreenHeadline } from './scene-context';
 import { reactionAt } from './scene-context';
 import { Stickman, POSES, blendPose, take } from './stickman';
 import { pivotTakeStart } from './pivots';
+import { resolveProp } from './scene-props';
 import { HERO } from './perception';
 import { drawStickmanV2 } from './stickman-v2';
 import { wrapText } from './charts';
@@ -348,7 +349,12 @@ export function bigTextScene(g: SceneCtx): void {
       // body envelope clear of the field and inside the frame at the 2-row
       // caption camera.
       // REPORT-U4: 1.7 law tier (was 1.17)
-      drawStickmanV2(ctx, 1490, H * 0.681, 1.7, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, prop: 'holdCard' as const, holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
+      // QC-1 (visual review — THE BYPASSED LEDGER): the holdCard draw never
+      // resolved through the prop ledger, so every bigText frame flagged
+      // "bypassed resolveProp" and the gate ran red. Resolved like satchel:
+      // the ledger's holdCard row gains 'bigText' (the host carries the
+      // beat's own 7-of-500 card), and the draw is gated on resolveProp.
+      drawStickmanV2(ctx, 1490, H * 0.681, 1.7, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, prop: resolveProp('bigText', 'holdCard', true) ? ('holdCard' as const) : undefined, holdCardData: { value: '7', label: 'of 500 decide the year' } }, 31);
   }
 }
 
@@ -524,7 +530,11 @@ export function stampCardScene(g: SceneCtx): void {
         // camera state (the panel caught the unclamped column slicing at
         // the frame edge).
         const chx = Math.min(colX + 20, W - cw - 44);
-        const chy = cy + 4;
+        // AR-3 (visual review): the chip dropped 116px into its OWN row — the
+        // tilted plate's bottom-right corner (+ the check/sub stack) made the
+        // corner a three-element pile; the chip now reads as the column's
+        // third item, clear of the plate's rotated corner by ~30px.
+        const chy = cy + 120;
         ctx.fillStyle = PALETTE.white;
         roundRect(ctx, chx, chy, cw, 74, 37);
         ctx.fill();
@@ -663,7 +673,17 @@ export function quoteCardScene(g: SceneCtx): void {
     wrapped = lines.map((ln) => wrapText(ctx, ln, quoteWrap, quoteSize, 700));
     rows = wrapped.reduce((a, ls) => a + ls.length, 0);
   }
-  const leading = rows > 4 ? 60 : 72;
+  // QC-1 (visual review): a 4th rung — the longest quotes still reached
+  // footY 880 and the registered quote rect bottomed at 911, inside the
+  // caption pill band (top 864). At 36px (above the 34 floor) even 8-row
+  // quotes close the foot rule at ≤828 — 36px clear of the pill.
+  if (rows > 7 && lines.length) {
+    quoteSize = 36;
+    setFont(ctx, quoteSize, 700, FONT_DISPLAY);
+    wrapped = lines.map((ln) => wrapText(ctx, ln, quoteWrap, quoteSize, 700));
+    rows = wrapped.reduce((a, ls) => a + ls.length, 0);
+  }
+  const leading = rows > 7 ? 52 : rows > 4 ? 60 : 72;
   const qY0 = 340;
   const lastY = qY0 + Math.max(0, rows - 1) * leading + Math.max(0, lines.length - 1) * 14;
   // THE SHEET — the editorial column: a full-bleed, edge-to-edge paper
@@ -857,7 +877,7 @@ export function quoteCardScene(g: SceneCtx): void {
   // R3 FIX: the foot rule tracks the measured quote block — 46px under the
   // last row's baseline — instead of a fixed y=596 that crossed wrapped
   // rows. The host contact (below) rides the same value.
-  const footY = Math.max(596, lastY + 46);
+  const footY = Math.min(828, Math.max(596, lastY + 46)); // QC-1: foot rule + quote rect close ≥36px above the caption pill
   {
     const fp = clamp01((t - 560) / 500);
     if (fp > 0) {
@@ -984,7 +1004,7 @@ export function quoteCardScene(g: SceneCtx): void {
     // (variant 'main', the film's second character) instead of the gold-vest
     // host quoting someone else. The debate becomes a two-hander.
     const quoted = Boolean((g.beat as { voice?: string } | undefined)?.voice);
-    drawStickmanV2(ctx, 1585, H * 0.72, 1.7, t, { pose, alpha: hp, look: -0.7, parallax: true, variant: quoted ? 'main' : undefined, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
+    drawStickmanV2(ctx, 1585, H * 0.68, 1.7, t, { pose, alpha: hp, look: -0.7, parallax: true, variant: quoted ? 'main' : undefined, contact: { x: 1428, y: Math.min(footY - 6, 806), hand: 'palm' } }, 33); // QC-1: ground 0.72→0.68 — feet+shadow envelope clears the 1-row pill top (864); contact target rides up with the foot rule
   }
 }
 
@@ -1120,7 +1140,7 @@ export function takeawaysScene(g: SceneCtx): void {
     // AUDIT-F15: the palm brace targeted card 3's edge at (1561, 480) —
     // with the row stepped left the brace target is open air, so the
     // intro draw drops the contact verb (the presenting pose carries it).
-    drawStickmanV2(ctx, 1596, H * 0.622, 1.7, t, { pose, alpha: clamp01(t / 600), look: -0.5 }, 34); // S28: ground 0.667→0.622 — the feet band clears the 2-row caption pill
+    drawStickmanV2(ctx, 1596, H * 0.585, 1.7, t, { pose, alpha: clamp01(t / 600), look: -0.5 }, 34); // S28: ground 0.667→0.622 — the feet band clears the 2-row caption pill // QC-1: 0.622→0.585 — the feet+shadow envelope clears the 1-row pill top (864) by >=20px (measured 866-894 BEFORE)
   } else {
     // focused card zooms; other two minimized to the left rail
     for (let i = 1; i <= 3; i++) {
@@ -1269,18 +1289,19 @@ export function takeawaysScene(g: SceneCtx): void {
     let showStrip = true;
     let pointSize = 40;
     let ch = stackH(ptGap, lineStep, true);
-    if (y + ch > 780) {
+    ch = Math.min(ch, 672); // QC-1: hard card-bottom cap 845 (173+672) — 19px clear of the pill
+    if (y + ch > 700) {  // QC-1: clears the 1-row caption pill (top 864) with plate pad
       ptGap = 26;
       lineStep = 46;
       ch = stackH(ptGap, lineStep, true);
     }
-    if (y + ch > 780) {
+    if (y + ch > 700) {  // QC-1: clears the 1-row caption pill (top 864) with plate pad
       showStrip = false;
       ptGap = 40;
       lineStep = 52;
       ch = stackH(ptGap, lineStep, false);
     }
-    if (y + ch > 780) {
+    if (y + ch > 700) {  // QC-1: clears the 1-row caption pill (top 864) with plate pad
       // certified 34px fallback: re-wrap at 34, strip restored, gaps tuned
       const pointLines34 = pts.map((pt) => wrapText(ctx, pt, cw - 260, 34, 600));
       pointLines.length = 0;
@@ -1291,6 +1312,7 @@ export function takeawaysScene(g: SceneCtx): void {
       lineStep = 44;
       ch = stackH(ptGap, lineStep, true);
     }
+    ch = Math.min(ch, 630); // QC-1: hard cap AFTER the ladder (the rungs re-assign ch) — plate bottom ≤803, clears the 1-row pill with camera headroom
     ctx.save();
     ctx.globalAlpha = ap;
     ctx.translate(0, (1 - easeOutCubic(ap)) * 40);
@@ -1542,7 +1564,7 @@ export function takeawaysScene(g: SceneCtx): void {
       // 1010.8s (guard: stickman@395,704, depth 13px). The figure steps to
       // the 1.85 law tier and grounds at 0.632H — the head still clears the
       // title band, the feet band re-clears the pill (guard re-verified).
-      drawStickmanV2(ctx, focus === 2 ? 1390 : 420, H * 0.632, 1.85, t,
+      drawStickmanV2(ctx, focus === 2 ? 1390 : 420, H * 0.598, 1.85, t, // QC-1: 0.632→0.598 — the focused host's feet band clears the 1-row pill under the guard camera
         {
           pose, alpha: hp, look: focus === 2 ? -0.6 : 0.6, // VFXW2-F42-HOSTSTAGE: the mirrored beat's host presents from the card's right side
           prop: focus === 3 && rP <= 0.5 ? 'thumb' : undefined,
@@ -1674,6 +1696,11 @@ export function commentPromptScene(g: SceneCtx): void {
   // wide 'my portfolio…' bubble needs ~745px, which only fits once every
   // bubble yields). First-fit in script order, wrap to the other row,
   // never a silent drop while any pass can place all five.
+  // SB-4 (visual review — REAL COMMENTS, NOT A FORM): anonymous tone dots
+  // read as radio buttons. Each bubble now carries a sender name and
+  // initials INSIDE the avatar disc (a fixed, deterministic viewer roster —
+  // no runtime randomness), the grammar real comment UIs use.
+  const SENDERS = ['JR', 'MK', 'AS', 'TL', 'PW'];
   const placedComments: { i: number; x: number; y: number; row: number; fs: number; tw: number }[] = [];
   // One pack pass: width-DESCENDING order onto the LESS-loaded row (a
   // balanced pack — script-order first-fit stranded the wide bubble). Pass
@@ -1745,15 +1772,15 @@ export function commentPromptScene(g: SceneCtx): void {
     ctx.closePath();
     ctx.fillStyle = i % 2 ? PALETTE.upSoft : PALETTE.goldWash;
     ctx.fill();
-    // sender avatar — a tone dot with a white core
+    // sender avatar — a tone disc with white initials (SB-4: a sender, not a radio dot)
     ctx.beginPath();
-    ctx.arc(x - tw / 2 - 26 - AV + 30, y - 3, 11, 0, Math.PI * 2);
+    ctx.arc(x - tw / 2 - 26 - AV + 30, y - 3, 13, 0, Math.PI * 2);
     ctx.fillStyle = rgba(toneCol, 0.85);
     ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x - tw / 2 - 26 - AV + 30, y - 3, 4.5, 0, Math.PI * 2);
+    setFont(ctx, 13, 700);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillText(SENDERS[i % SENDERS.length], x - tw / 2 - 26 - AV + 30, y + 1);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
     ctx.fillText(c, x - tw / 2 + 6, y + 6);
@@ -1764,7 +1791,13 @@ export function commentPromptScene(g: SceneCtx): void {
   // critical at 1166s). The host now presents with the narrow talk
   // register toward the bubbles he is asking about — the envelope clears
   // the frame bound and the bubble rows at every camera.
-  const pose = Stickman.poseAt(t, { gesture: 'talkB', speaking: false });
+  // CR-2 (visual review — THE CLOSED IDLE): the talkB narrow register put
+  // the near arm across the torso with the hand parked at the hip — a
+  // defensive pose on the scene that ASKS for participation. The open
+  // 'present' register (arms out toward the bubble field, look -0.5)
+  // reads as an invitation; the anchor/ground certs below keep the wider
+  // envelope inside the guard's frame bound.
+  const pose = Stickman.poseAt(t, { gesture: 'present', speaking: false });
   // v3 (panel P0-3): v2 renderer
   // P1-1 (report): +30% (0.96 → 1.25); ground → H*0.667 (envelope 765).
   // PANEL-12 / P2-1: foreground parallax.

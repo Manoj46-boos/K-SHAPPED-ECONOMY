@@ -676,7 +676,10 @@ export function toneRoom(
 ): void {
   const { ruleX = x + 34, ruleY = y + 26, ruleW = 64, ruleH = 8, grow = 1, alpha = 1,
           heroMaterial = false } = opts;
-  registerRect(`toneRoom@${Math.round(x)},${Math.round(y)}`, x, y, w, h);
+  // QC-1: the room plane is a full-bleed VALUE PLATE — its edges legitimately
+  // run past the frame (the slide-in entry reads as the room arriving).
+  // The guard's bleed-safe opt (noEdge) applies; content rules still assert.
+  registerRect(`toneRoom@${Math.round(x)},${Math.round(y)}`, x, y, w, h, 'content', { edge: false });
   ctx.save();
   ctx.globalAlpha = alpha;
   // B16 (Visual Quality Audit — THE MONEY-SHOT RENDERS AS A BROKEN SLAB):
@@ -1449,6 +1452,14 @@ export function getRoomFamily(): string | null { return roomFamily; }
  *  themselves inherit it. -1 = untinted (the pre-audit behaviour). */
 let washChapter = -1;
 export function setWashChapter(i: number): void { washChapter = i; }
+// AD-4 (visual review — THE ABRUPT TONE JUMP): chapter washes switched at
+// the card boundary in one frame — two big changes (K-wipe + hue flip) on
+// the same instant. The director now declares a cross-fade: the PREVIOUS
+// chapter's tint mixes out over ±600ms around the card. Pure numbers, no
+// new state beyond the two fields below.
+let washBlendFrom = -1;
+let washBlendK = 0;
+export function setWashBlend(from: number, k: number): void { washBlendFrom = from; washBlendK = k; }
 
 /** PHASE 4: the chapter index -> its room-architecture family. The film's
  *  nine chapters map to eight families; close/end keep the clean stage
@@ -1520,6 +1531,12 @@ export function paintBg(
     };
     const t2 = tint[washChapter];
     if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);
+    // AD-4: cross-fade the previous chapter's tint out across the card.
+    const tp = washBlendFrom >= 0 ? tint[washBlendFrom] : undefined;
+    if (tp && washBlendK > 0.001) {
+      const washPrev = mixHex(chapterTone === 'up' || chapterTone === 'neutral' ? PALETTE.up : chapterTone === 'down' ? PALETTE.down : PALETTE.gold, tp[0], tp[1]);
+      wash = mixHex(wash, washPrev, washBlendK);
+    }
   }
   // v8.1 recheck: the first pass shipped 2.8–3.2% and corner probes moved
   // only 1–2/255 — imperceptible, graded NOT_FIXED. v8.1 raised it to
@@ -1552,6 +1569,21 @@ export function paintBg(
   // 100-JUDGE AUDIT / fix 6.3: the journey climbs one more audible step —
   // teal 0.215 / gold 0.20 / neutral 0.185 / coral 0.17. Room changes now
   // read as narrative events at the feed; the light register holds.
+  // BP-1 (visual review — THE TWO-LAYER STAGE): a mid-ground wall layer —
+  // two soft window panels + a console hairline on the back wall at 5-7%
+  // alpha, riding the same wash tone. The stage reads as a ROOM with depth,
+  // not a wall+floor sandwich. Deterministic in t; background plane (never
+  // guard-registered).
+  {
+    const wa = 0.055 + 0.012 * Math.sin(t / 5200);
+    ctx.fillStyle = rgba('#FFFFFF', wa);
+    roundRect(ctx, W * 0.115, H * 0.16, W * 0.14, H * 0.26, 10);
+    ctx.fill();
+    roundRect(ctx, W * 0.74, H * 0.14, W * 0.115, H * 0.24, 10);
+    ctx.fill();
+    ctx.fillStyle = rgba('#FFFFFF', wa * 0.8);
+    ctx.fillRect(W * 0.09, H * 0.575, W * 0.82, 3);
+  }
   const strength =
     chapterTone === 'neutral'
       ? 0.185

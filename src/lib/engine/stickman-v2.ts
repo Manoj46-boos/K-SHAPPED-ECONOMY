@@ -2222,8 +2222,18 @@ export function drawStickmanV2(
   const hipLY = pelvisY + hipRise, hipRY = pelvisY - hipRise;
   const leanR2 = pose.lean * D2R + hipT * 0.5;
   const leanR = leanR2;
-  const neckX = Math.sin(leanR2) * TORSO;
-  const neckY = (hipLY + hipRY) / 2 - Math.cos(leanR2) * TORSO;
+  // U2 / CA-1 / AN-1 (visual review — IDLE SECONDARY MOTION): the hold was
+  // frozen except the mouth — no breathing sway, no weight shift, the exact
+  // "paused slide" tell. A deterministic breathe now rides the NECK anchor
+  // (head, scarf, shoulders and hanging arms inherit it; feet stay planted).
+  // Amplitude is contact-safe (≤1.3 rig px — well inside the hand-ink
+  // gate's tolerance) and only active when the figure is NOT walking, so
+  // the walk keeps its own weight rhythm. Pure function of (t, seed) —
+  // scrub-safe like everything else in the engine.
+  const idleBreath = r.walkPhase === undefined ? Math.sin((t / 2400) * Math.PI * 2 + seed * 2.7) : 0;
+  const idleSway = r.walkPhase === undefined ? Math.sin((t / 3400) * Math.PI * 2 + seed) : 0;
+  const neckX = Math.sin(leanR2) * TORSO + idleSway * 0.9;
+  const neckY = (hipLY + hipRY) / 2 - Math.cos(leanR2) * TORSO + idleBreath * 1.3;
 
   // ground (v2 layered shadow; P3-2 skew + P3-3 one-light offset inside)
   // AUDIT-ROUND-2 (fix 19): the shadow belongs to the FAR pass — it grounds
@@ -3163,7 +3173,10 @@ export function drawStickmanV2(
     ctx.fill();
     ctx.save();
     ctx.translate(bagX, bagY);
-    ctx.rotate(((r.walkPhase !== undefined ? Math.sin(t / 260 + seed) * 0.06 : 0)) + (pose.pelvisTilt ?? 0) * 0.004);
+    // U2 (idle secondary motion): the bag pendulum previously ran ONLY on
+    // walk frames — in holds the strap hung rigid. A hold swing (slower,
+    // 0.05 rad) now answers the torso breathe; walk keeps its stronger 0.06.
+    ctx.rotate(((r.walkPhase !== undefined ? Math.sin(t / 260 + seed) * 0.06 : Math.sin((t / 1900) * Math.PI * 2 + seed) * 0.05)) + (pose.pelvisTilt ?? 0) * 0.004);
     // the bag body — deep ink outline, the object-mass the sticker lacked
     ctx.fillStyle = '#F6F1E3';
     ctx.strokeStyle = PALETTE.ink;
@@ -3912,10 +3925,19 @@ export function drawStickmanV2(
     ctx.fill();
     // the crown seam — an ivory arc at the dome's lower edge so the cap
     // reads as a cap ON the head, not a darker skullcap region
-    ctx.strokeStyle = rgba('#F7EFD8', 0.9);
-    ctx.lineWidth = 3;
+    // CD-3 (visual review): at feed scale the single 3px seam went muddy and
+    // the cap read as ambiguous hair. A rolled BEANIE edge now — a wider
+    // ivory band arc plus a parallel ink roll line — two strokes of clear
+    // separation that survive the 320px gate (the beanie silhouette test).
+    ctx.strokeStyle = rgba('#F7EFD8', 0.95);
+    ctx.lineWidth = 4.6;
     ctx.beginPath();
     ctx.ellipse(0, -27, 35, 24, 0, Math.PI * 0.10, Math.PI * 0.90);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#F7EFD8', 0.55);
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -24.5, 35, 24, 0, Math.PI * 0.16, Math.PI * 0.84);
     ctx.stroke();
     ctx.restore();
     // the brim — a flat bar jutting toward the look direction

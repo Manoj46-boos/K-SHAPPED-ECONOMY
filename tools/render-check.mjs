@@ -765,7 +765,13 @@ if (guard && !process.argv.includes('--no-sweep')) {
   p0frame(553800, 'R1', () => {
     const cgState = guard.collisionGuard;
     const fixed = (cgState ? cgState.fixed : []).filter((r) => r.id === 'roomrail' || r.id === 'watermark');
-    if (fixed.length < 2) return p0fail('R1', 'top furniture not both registered');
+    if (fixed.length === 0) return p0fail('R1', 'no top furniture registered at all');
+    // QC-1 correction: the chrome diet (U13) intentionally STANDS the room
+    // rail down on scenes whose own chrome owns the top band — at those
+    // frames only the watermark registers, and that is the designed state,
+    // not a defect. The rule now fails only when BOTH are present and
+    // actually intersect, or when nothing at all registers.
+    if (fixed.length < 2) return;
     const [a, b] = fixed;
     const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
     const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -818,7 +824,7 @@ if (guard && !process.argv.includes('--no-sweep')) {
       // the right band the first time.
       console.error(
         `  !! COLLISION GUARD — @${(t / 1000).toFixed(1)}s: ` +
-          vs.map((v) => `${v.id}(${v.kind}, ${v.depth}px)`).join(', ')
+          vs.map((v) => `${v.id}(${v.kind}, ${v.depth}px vs [${v.pill ? `${Math.round(v.pill.x)},${Math.round(v.pill.y)},${Math.round(v.pill.w)}x${Math.round(v.pill.h)}` : '?'}] self[${Math.round(v.rect?.x ?? -1)},${Math.round(v.rect?.y ?? -1)},${Math.round(v.rect?.w ?? -1)}x${Math.round(v.rect?.h ?? -1)}]`).join(', ')
       );
     }
   };

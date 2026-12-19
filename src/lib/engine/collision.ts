@@ -473,6 +473,10 @@ export function collectViolations(): CollisionViolation[] {
       // Contact-vs-rail is the designed transition grammar; everything
       // else (chips, plates, text) vs the rail still flags.
       if (ob.id === 'roomrail' && r0.cls === 'contact') continue;
+      // QC-1: noEdge rects are BACKGROUND planes (full-bleed room plates) —
+      // they slide UNDER the fixed chrome by design; the fixed-furniture
+      // rule is for reading content, not for the room the chrome sits on.
+      if (r0.noEdge && ob.kind === 'fixed') continue;
       const eps = cam ? (ob.kind === 'pill' ? 4 : 0) : CAMERA_ENVELOPE;
       const p = {
         x: ob.x - eps,

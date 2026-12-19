@@ -332,12 +332,17 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
     : yFormat === 'eci' ? 'net %'
     : '';
   if (unitLabel) {
+    // MG-1 (visual review): the unit chip drew at y-10 — ABOVE the card's
+    // top border, the "K pts crosses the card edge" conviction. It now sits
+    // INSIDE the plot gutter, below the border, above the first tick.
+    // AR-2: ink 0.92 + weight 700 — the label stays readable at the 320px
+    // feed (the pale 0.75 wash vanished there).
     ctx.save();
-    setFont(ctx, 34, 600);
+    setFont(ctx, 34, 700);
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = rgba(roomInk().ink, 0.75);
-    ctx.fillText(unitLabel, x - 14, y - 10);
+    ctx.fillStyle = rgba(roomInk().ink, 0.92);
+    ctx.fillText(unitLabel, x - 14, y + 34);
     ctx.restore();
   }
   // collect tick values first (float-noise safe)

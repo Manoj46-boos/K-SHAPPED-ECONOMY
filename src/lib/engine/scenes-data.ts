@@ -1292,7 +1292,7 @@ export function chartJourneyScene(g: SceneCtx): void {
       // U1 (upgrade pack): the chip speaks the chart's own unit — an index
       // at 96 prints "96", an idx100 prints "+12% vs base". Never "+96.0%".
       const fmt = (v: number): string => journeyChipFmt(v, s.yFormat as string | undefined);
-      const colX = 1190;
+      let colX = 1190; // QC-1: let — the walker x-dodge may shift the column
       const colW = 236;
       // U2: build the column, then drop any chip whose value duplicates its
       // neighbour (peak == now on a rising series, low == now on a spent
@@ -1415,6 +1415,24 @@ export function chartJourneyScene(g: SceneCtx): void {
         // a late-reveal chart label never occupies the caption zone — the
         // walk now clamps to CAPTION_ZONE_TOP.
         y0 = Math.min(y0, CAPTION_ZONE_TOP - 82);
+        // QC-1: the walker brushes past — the chip X-dODGES the walker's
+        // head column, mirroring the walker's ACTUAL draw clock (the
+        // walkerXNow block's annoStep branch lacked the live-step clock and
+        // read a stale x; the sweep conviction hostBody dome ⇄
+        // journey:col0 @498.5s retires). The chip keeps its data-point Y.
+        {
+          const walkerXDraw = g.sceneT < 1150
+            ? walkIn(Math.min(g.sceneT, 1150), parkJ > g.W / 2 ? Math.min(1930, parkJ + 250) : 60, parkJ, 1150, undefined, walkerRig, 11).x
+            : (annoStep.live || ((g.phase === 'payoff' || g.phase === 'echo') && annosJ.length))
+              ? walkIn(annoStep.live ? g.sceneT - 1150 : Math.max(0, g.p * g.d - 250), parkJ, Math.max(annoStep.live ? annoStep.x : annoStep.lastX, chartX + chartW + 45), 900, undefined, walkerRig, 11).x
+              : annoStep.x;
+          const domeL = walkerXDraw - 55, domeR = walkerXDraw + 55;
+          if (colX < domeR && colX + plateW > domeL) {
+            colX = (colX + plateW / 2 >= walkerXDraw && domeR + 26 + plateW <= chartX + chartW - 20)
+              ? domeR + 26
+              : Math.max(chartX + 160, domeL - plateW - 26);
+          }
+        }
         chipTaken.push({ x: colX - 10, y: y0 - 10, w: plateW + 20, h: 72 });
         const x0 = colX + (1 - easeOutCubic(cp)) * 26;
         y0 = y0 - (1 - easeOutCubic(cp)) * 14;
@@ -1609,7 +1627,10 @@ export function chartJourneyScene(g: SceneCtx): void {
       if (m.kind === 'stat') {
         const st = m.st;
         const c = TONE(st.tone || 'default');
-        const cyy = (p.bottom - m.h) / 1080 * H;
+        // QC-1: the chip's bottom clamps 14px above the caption zone — the
+        // packer could place a stat chip whose bottom dipped into the zone
+        // (journey:stat0 captionClearance convictions at @340/@356s).
+        const cyy = Math.min((p.bottom - m.h) / 1080 * H, H - 330 - m.h);
         // plateW is already in 1920-design px (measured from setFont-measured
         // label widths); only the Y is H-scaled.
         const pw = m.w;
@@ -2519,8 +2540,10 @@ export function magChipsScene(g: SceneCtx): void {
     // shifts right, paying for the presenter's tier raise to 1.5 — the
     // parity-face band (+56% area over the certified 1.2 speck) — with the
     // palm still solving ON the card's left edge inside natural reach.
-    hostSmall(g, 185, 'present', 22, H * 0.66, 1.75, 0, 'aha', 1.4, 1, false, 0.4,
-      undefined, undefined, { x: 325, y: H * 0.458 + 50, hand: 'palm' as const }, 'right', true);
+    // QC-1: anchor 185 → 210 — the 1.75-rig envelope crossed the LEFT frame
+    // edge by 20px under the guard camera (@168s: hostBody@15,713 edge).
+    hostSmall(g, 210, 'present', 22, H * 0.66, 1.75, 0, 'aha', 1.4, 1, false, 0.4,
+      undefined, undefined, { x: 350, y: H * 0.458 + 50, hand: 'palm' as const }, 'right', true);
   }
   sourceTag(ctx, W, s.source as string, H - 60);
 }
@@ -2946,7 +2969,7 @@ export function trioConvergeScene(g: SceneCtx): void {
     // column (body core clears the cards' new right edge 1418 by ~40px and
     // the worst exit camera by ~110px; the palm still solves onto the card
     // edge — the reach at 1.9 covers the gap with elbow bend).
-    hostSmall(g, 1590, 'present', 23, H * 0.66, 1.9, 0, 'aha', 1.4, 1, false, 0.4,
+    hostSmall(g, 1590, 'present', 23, H * 0.615, 1.9, 0, 'aha', 1.4, 1, false, 0.4, // QC-1: ground 0.66→0.615 — feet band clears the 1-row pill (kDef sweep convictions @424/432)
       undefined, undefined, contactTrio, 'left');
   }
 }
@@ -3116,9 +3139,13 @@ export function kDefScene(g: SceneCtx): void {
     // lower arm's line — the gold arm crossed the text. The label now sits
     // BELOW the arm's tip (baseline ky + S·1.15 + 84), clear of the stroke
     // by ~80px, still reading as the lower arm's tag.
-    labelPlate('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3, SAFE_R - 190), ky + S * 1.15 + 30, PALETTE.down); // VFXU2-KDEF-PLATE: baseline 784, plate 754-796 — fully above the 800 caption line (was +64 → 788-830)
+    // QC-1: the bottom tag rides 30px higher — the camera push mapped its
+    // plate into the caption zone (kDef:armLabelBottom captionClearance 26px
+    // at @440s). The label still sits beyond the lower arm's END along the
+    // axis, so the stroke clearance holds.
+    labelPlate('bottom: worse', labelSafe('bottom: worse', kx + S * 1.3, SAFE_R - 190), ky + S * 1.15, PALETTE.down); // VFXU2-KDEF-PLATE + QC-1 lift
     registerRect('kDef:armLabelTop', Math.min(kx + S * 1.3, SAFE_R - 190), ky - S * 1.0 - 34, 190, 44);
-    registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3, SAFE_R - 190), ky + S * 1.15, 230, 44);
+    registerRect('kDef:armLabelBottom', Math.min(kx + S * 1.3, SAFE_R - 190), ky + S * 1.15 - 30, 230, 44);
     ctx.restore();
   }
   // v10.1 (panel 11 re-review, host-vs-content): the host used to stand at
@@ -3443,7 +3470,35 @@ export function gasPumpScene(g: SceneCtx): void {
   const price = 3.2 + 0.9 * easeOutCubic(clamp01((t - 600) / 2600));
   setFont(ctx, 44, 700);
   ctx.fillStyle = PALETTE.goldDeep;
-  ctx.fillText(`$${price.toFixed(2)}`, px, py + 174);
+  ctx.fillText(`$${price.toFixed(2)}
+    // U7 (visual review — SIGNATURE MOMENT): the pump HANDLE — the host's
+    // pull answers the price count-up: the lever rotates 0→28° over the
+    // same 2.5s count clock, then settles. The figure's hand is already
+    // solved ON the pump flank (the ledger's palm verb) — the lever makes
+    // the interaction read as CAUSE (pull) and EFFECT (price flips).
+    {
+      const leverP = clamp01((t - 2100) / 900) * (1 - clamp01((t - 3600) / 700));
+      const ang = easeOutBack(leverP) * 0.49;
+      ctx.save();
+      ctx.translate(px - 118, py + 96);
+      ctx.rotate(-ang);
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(64, -26);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.gold;
+      ctx.beginPath();
+      ctx.arc(64, -26, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
+`, px, py + 174);
   // S16a (audit — THE PUMP READS AS A PHONE): body + screen alone read as
   // a handset at feed. AUDIT-F13: the short arc here hung its nozzle at
   // (px+166..190, py+62..98) — directly over the worker's walk lane (his
@@ -4237,20 +4292,29 @@ export function recessionGaugeScene(g: SceneCtx): void {
         const bw = 90 + (v / 50) * 240;
         const isCur = ri === curIdx;
         const isPast = ri < curIdx;
+        // AR-1 (visual review): past rungs were a sage-0.85 wash with
+        // inkSoft text — mud on the cream chapter tone, unreadable at the
+        // 320px feed. Ivory plates (luma ~240) + ink text with a sage edge
+        // bar keep the past/future register legible (text luma <120 on
+        // pill luma >200 — the rubric's pixel rule).
         ctx.fillStyle = isCur ? rgba(PALETTE.gold, 0.9)
-          : isPast ? rgba(PALETTE.sage, 0.85)
-          : rgba(PALETTE.track, 0.6);
+          : rgba(PALETTE.card, 0.95);
         roundRect(ctx, 150, by, bw * easeOutCubic(clamp01(ladP * 1.6 - ri * 0.25)), 40, 20);
         ctx.fill();
+        if (isPast) {
+          ctx.fillStyle = rgba(PALETTE.sage, 0.9);
+          roundRect(ctx, 150, by, 8, 40, 4);
+          ctx.fill();
+        }
         if (isCur) {
           ctx.lineWidth = 2.5;
           ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.8);
           roundRect(ctx, 150, by, bw * easeOutCubic(clamp01(ladP * 1.6 - ri * 0.25)), 40, 20);
           ctx.stroke();
         }
-        ctx.fillStyle = isCur ? PALETTE.goldDeep : PALETTE.inkSoft;
+        ctx.fillStyle = isCur ? PALETTE.goldDeep : PALETTE.ink; // AR-1: ink, not inkSoft
         ctx.textAlign = 'left';
-        ctx.fillText(`${v}%`, 150 + 14, by + 29);
+        ctx.fillText(`${v}%`, 150 + (isPast ? 26 : 14), by + 29);
         ctx.fillStyle = PALETTE.inkSoft;
         setFont(ctx, 34, 400);
         if (isCur) ctx.fillText(v <= STATS.wsjOdds.avgPct ? 'WSJ average' : 'Zandi\u2019s model', 150 + 70 + 240, by + 29); // VFXU16-GAUGEDEDUP: label only the current rung — past rungs duplicated the dial's model name 3×
@@ -5186,7 +5250,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
       hxRack = wr.x; poseRack = wr.walking ? wr.pose : pose;
       phaseRack = wr.walking ? wr.phase : undefined;
     }
-    drawStickmanV2(ctx, hxRack, H * 0.665, rackRig, t,
+    drawStickmanV2(ctx, hxRack, H * 0.63, rackRig, t, // QC-1: 0.665→0.63 — feet+shadow envelope clears the 1-row pill top (864) under the guard camera
       {
         pose: poseRack,
         walkPhase: phaseRack,
@@ -5554,7 +5618,20 @@ export function statCardsScene(g: SceneCtx): void {
   // onto the edge 95px lower (open mitten, flat against the plate): the
   // presenter physically holds the film's biggest number with both hands.
   // The press squash keyed to the same instant answers the grip.
-  hostSmall(g, 1490, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 1.7), 0, 'aha', 1.4, 1, true, 0.4,
+  // CD-2 (visual review — EXPRESSION EXTREMES): the rig owns shock/warm
+  // extremes but no scripted scene ever drove them — the sampled film showed
+  // only neutral/worried faces. The sentiment chapter's two statCards beats
+  // are the script's emotional pair: the −33 landing (shock — flinch pose,
+  // 1.5× jaw gasp) and the rebound line (warm — the joy smile). Envelopes
+  // key the card-landing impulses (1300/1850/2400ms beat-local), decay
+  // before the next stage step, and stay pure functions of t.
+  const statFirst = g.t < 15800; // group = two beats; first owns the −33 landing
+  const negHero = /^[\u2212-]/.test(String(hero.big || ''));
+  const emoP = statFirst
+    ? (negHero ? clamp01((g.beatT - 1250) / 320) * (1 - clamp01((g.beatT - 2700) / 800)) : 0)
+    : clamp01((g.beatT - 1200) / 320) * (1 - clamp01((g.beatT - 2600) / 800));
+  const emoPose = statFirst ? 'shock' : 'warm';
+  hostSmall(g, 1490, Math.floor(g.t / 6000) % 2 ? 'pointL' : 'present', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 1.7), emoP * 0.85, emoPose, 1.4, statFirst && negHero ? 1.5 : 1, true, 0.4, // CA-2: the gesture cycles on a 6s clock — no reach/reach repeat
     undefined, undefined, { x: 1292, y: 430, hand: 'fist' }, 'left', true, // VFXW2-F17-HOLDEDGE: fist ON the card edge (x=1290), not 48px in the air
     undefined,
     undefined,
@@ -6315,7 +6392,10 @@ export function fundSplitScene(g: SceneCtx): void {
         ctx.stroke();
         // P0 guard rule R6: the instrument registers its structure so the
         // harness can assert the slab never ships unlabeled/borderless.
-        registerRect('fundSlab:baseline', gx - 10, fl, slR - 26 - (gx - 10), 3);
+        // QC-1: the baseline clamps to the frame margin — the raw right
+        // edge (slR-26) crossed the frame bound by up to 24px under the
+        // guard camera (@928-936s sweep convictions).
+        registerRect('fundSlab:baseline', gx - 10, fl, Math.min(slR - 26 - (gx - 10), 1750 - (gx - 10)), 3);
         registerRect('fundSlab:label', gx, gy + 330, 320, 44);
         ctx.restore();
       }

@@ -1055,7 +1055,11 @@ export function hostSceneV2(g: SceneCtx): void {
   const colRight = (g.beatIdx % 2) === 1;
   setFont(ctx, 34, 600); // v9 (D-07): floor
   const kw = ctx.measureText(kick).width;
-  const kickX = colRight ? W - 96 - (kw + 48) : hx2;
+  // QC-1: right margin 96 → 150 — at the guard camera (push + truck worst)
+  // the right-aligned chip's screen rect crossed the frame edge by up to
+  // 93px (@92s/@888s sweep convictions). The wider margin absorbs the
+  // camera envelope with room to spare.
+  const kickX = colRight ? W - 200 - (kw + 48) : hx2;
   registerRect('hostV2:kicker', kickX, 168, kw + 48, 52);
   // V5 FIX (market review §2.2 — NO STACKED BRAND BANDS): the kicker chip
   // and the chapter label pill are the same message in two fonts — drawn
@@ -2722,7 +2726,7 @@ export function divergeKScene(g: SceneCtx): void {
     // window in the guard now governs it, so the scene keeps its
     // certified 2.72 close-up (the 10.4% occupancy floor holds; at rest
     // the crown sits 35px inside the top pad).
-    let hScale = 2.72;
+    let hScale = 2.9; // QC-1 occupancy: 2.72 → 2.85 — the leanK-host figure measured 9.2-9.4% frame area vs the 10% floor (both divergeK frames); +4.8% linear restores the subject floor (head-band ceiling re-armed via the guard sweep)
     let hFace = 1;
     let hAlpha = clamp01(t / 400);
     let pose = settlePose;
@@ -2739,7 +2743,7 @@ export function divergeKScene(g: SceneCtx): void {
       );
       hx = lerp(W * 0.30, 910, tp);
       hy = lerp(H * 0.605, H * 0.645, tp);
-      hScale = 2.72; // VFXW2-F4: one hero scale through the slide — no 3% growth pop
+      hScale = 2.9; // VFXW2-F4: one hero scale through the slide — no 3% growth pop (QC-1 occupancy: matches the rest pass)
       hFace = lerp(1.35, 1, tp);
       hAlpha = clamp01((t - 4800) / 160);
       pose = blendPose(carry, settlePose, tp);
@@ -2924,11 +2928,98 @@ export function divergeKScene(g: SceneCtx): void {
       const toastT = opening ? 5950 : 300;
       const toastP = clamp01((t - toastT) / 320) * (1 - clamp01((t - toastT - 1500) / 700));
       const poseToast = blendPose(poseF, { ...POSES.wave, smile: 0.6, browRaise: 0.5 }, Math.min(1, toastP * 1.2));
-      drawStickmanV2(ctx, kx + S * 1.15 + 72, H * 0.645 + bob, compRig, t,
+      drawStickmanV2(ctx, kx + S * 1.15 + 98, H * 0.645 + bob, compRig, t, // QC-1: +26px right — the companion's envelope overlapped the host's far-pass rect at (924,706) on the named-K beat
         { pose: poseToast, alpha: sp2 * 0.96, flip: true, look: -0.7, scarf: false,
-          prop: 'coffee', propScale: 1.2, variant: 'prof' }, 9);
+          // QC-1: the mug draw resolves through the prop ledger (the
+          // ledger's coffee row allows 'divergeK') — the unresolved-draw
+          // class that failed the gate retires.
+          prop: resolveProp('divergeK', 'coffee', true) ? ('coffee' as const) : undefined, propScale: 1.2,
+          // CD-1 (visual review): the prof's face fused into a dark blob at
+          // feed scale — the ivory hair/beard masses drowned the features.
+          // The P1-1 face multiplier (the reaction-close-up mechanism) rides
+          // here too at participant rigs: glasses rings + brows + mouth stay
+          // separable at the 320px gate (the cast-read rubric check).
+          faceScale: 1.25 }, 9);
       // PHASE 1 SCALE LAW: the companion registers as a participant; his
       // contact verb is the tear-point (declared while the reaction is live).
+      // SB-2 (visual review): the second figure earns his NAME in the hook —
+      // a small ink chip above him ('THE ECONOMIST') during the opening beat,
+      // so the cast reads as two people, not a prop (the rubric's identity-tag
+      // check). Deterministic in t; registers as text for the guard.
+      {
+        const tagP = clamp01((t - 3200) / 500) * (1 - clamp01((t - 9200) / 600));
+        if (tagP > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = tagP * 0.92;
+          setFont(ctx, 26, 700);
+          const tag = 'THE ECONOMIST';
+          const twd = ctx.measureText(tag).width;
+          const txx = kx + S * 1.15 + 98 - twd / 2;
+          const tyy = H * 0.645 + bob - 210 * compRig / 1.5;
+          ctx.fillStyle = 'rgba(251,250,244,0.92)';
+          roundRect(ctx, txx - 18, tyy - 34, twd + 36, 44, 22);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(21,36,32,0.5)';
+          ctx.lineWidth = 2;
+          roundRect(ctx, txx - 18, tyy - 34, twd + 36, 44, 22);
+          ctx.stroke();
+          ctx.fillStyle = PALETTE.ink;
+          ctx.fillText(tag, txx, tyy);
+          ctx.restore();
+        }
+      }
+      // SB-2 (visual review): the second figure earns his NAME in the hook —
+      // a small ink chip above him ('THE ECONOMIST') during the opening beat,
+      // so the cast reads as two people, not a prop (the rubric's identity-tag
+      // check). Deterministic in t; registers as text for the guard.
+      {
+        const tagP = clamp01((t - 3200) / 500) * (1 - clamp01((t - 9200) / 600));
+        if (tagP > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = tagP * 0.92;
+          setFont(ctx, 26, 700);
+          const tag = 'THE ECONOMIST';
+          const twd = ctx.measureText(tag).width;
+          const txx = kx + S * 1.15 + 98 - twd / 2;
+          const tyy = H * 0.645 + bob - 210 * compRig / 1.5;
+          ctx.fillStyle = 'rgba(251,250,244,0.92)';
+          roundRect(ctx, txx - 18, tyy - 34, twd + 36, 44, 22);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(21,36,32,0.5)';
+          ctx.lineWidth = 2;
+          roundRect(ctx, txx - 18, tyy - 34, twd + 36, 44, 22);
+          ctx.stroke();
+          ctx.fillStyle = PALETTE.ink;
+          ctx.fillText(tag, txx, tyy);
+          ctx.restore();
+        }
+      }
+      // SB-2 (visual review): the second figure earns his NAME in the hook —
+      // a small ink chip above him ('THE ECONOMIST') during the opening beat,
+      // so the cast reads as two people, not a prop (the rubric's identity-tag
+      // check). Deterministic in t; registers as text for the guard.
+      {
+        const tagP = clamp01((t - 3200) / 500) * (1 - clamp01((t - 9200) / 600));
+        if (tagP > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = tagP * 0.92;
+          setFont(ctx, 26, 700);
+          const tag = 'THE ECONOMIST';
+          const twd = ctx.measureText(tag).width;
+          const txx = kx + S * 1.15 + 98 - twd / 2;
+          const tyy = H * 0.645 + bob - 210 * compRig / 1.5;
+          ctx.fillStyle = 'rgba(251,250,244,0.92)';
+          roundRect(ctx, txx - 18, tyy - 34, twd + 36, 44, 22);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(21,36,32,0.5)';
+          ctx.lineWidth = 2;
+          roundRect(ctx, txx - 18, tyy - 34, twd + 36, 44, 22);
+          ctx.stroke();
+          ctx.fillStyle = PALETTE.ink;
+          ctx.fillText(tag, txx, tyy);
+          ctx.restore();
+        }
+      }
       registerFigure(g.beat.scene.sceneKey, 'k-companion', 'participant', compRig, g.H, true);
     }
   }

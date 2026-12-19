@@ -234,7 +234,9 @@ export const PROP_LEDGER: Record<string, string[]> = {
   // U12 (VISUAL MARKET REVIEW - THE STAT-CARD-IN-HAND LANGUAGE): the
   // holdCard prop extends to every stat scene - the host carries the
   // numbers he presents (dotGrid keeps the coin stack, its own verb).
-  holdCard: ['statCards', 'recessionGauge', 'pieChart', 'fundSplit'],
+  // QC-1: 'bigText' joins — the SEVEN COMPANIES statement host holds the
+  // beat's own 7-of-500 card (ledger-resolved at the draw site now).
+  holdCard: ['statCards', 'recessionGauge', 'pieChart', 'fundSplit', 'bigText'],
   coinStack: ['dotGrid'],
 };
 

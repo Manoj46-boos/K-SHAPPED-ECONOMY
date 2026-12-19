@@ -6,7 +6,7 @@
  */
 
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hash01 , hashStr } from './easing';
-import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook, roundRect } from './theme';
+import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setWashBlend, setRoomLook, roundRect } from './theme';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
@@ -710,6 +710,16 @@ function cameraV2(
   // the guaranteed walks, the mid-scene reframe and the scene events.
   let camX = Math.sin(gt / 6100) * 52 * driftK;
   let camY = Math.cos(gt / 7600) * 30 * driftK;
+  // SB-3 (visual review): the named-K pass (c1-k) frames LOWER + a touch
+  // tighter than the cold open's c1-k-open — the second K staging reads as
+  // progress (a changed frame), not a rerun. One changed element, exactly
+  // the report's prescription.
+  if (sceneKey === 'c1-k') { camY += 26; camX -= 14; }
+  // SB-3 (visual review): the named-K pass (c1-k) frames LOWER + a touch
+  // tighter than the cold open's c1-k-open — the second K staging reads as
+  // progress (a changed frame), not a rerun. One changed element, exactly
+  // the report's prescription.
+  if (sceneKey === 'c1-k') { camY += 26; camX -= 14; }
   // UP-5: the re-stage's truck flip — the odd ≥9s stat groups travel the
   // drift in the OPPOSITE direction, so side-by-side frames from the two
   // framings read as two shots, not one shot nudged.
@@ -1300,6 +1310,22 @@ export function drawFrame(
     ?? CHAPTER_TONES[Math.min(beat.chapter, CHAPTER_TONES.length - 1)];
   // B15 (MINT MONOTONY): the wash tint derives from the chapter.
   setWashChapter(beat.chapter);
+  // AD-4: wash cross-fade — the previous chapter's tint mixes out across
+  // ±600ms around each chapter card, so the room change eases instead of
+  // snapping on the same frame as the K-wipe.
+  {
+    let prevChapter = -1;
+    let k = 0;
+    for (const ccl of tl.chapterCards) {
+      const dt = t - ccl.startMs;
+      if (Math.abs(dt) <= 600) {
+        prevChapter = Math.max(0, beat.chapter - 1);
+        k = clamp01((600 - Math.abs(dt)) / 600);
+        break;
+      }
+    }
+    setWashBlend(prevChapter, k * 0.7);
+  }
 
   // speaking state + word times (local to beat)
   const wordTimes: number[] = [];
@@ -1573,6 +1599,29 @@ export function drawFrame(
   // surface and commit no depth cue. The committed depth stack is the
   // stage world's own planes + the vignette; the lens plane is gone.
   // (fgBokeh skips statement frames above — now it skips every frame.)
+  // AN-2 (visual review — THE SEAM RESET FLASH): at a continuation seam
+  // (a reframe group of the SAME sceneKey) the stage builder restarts its
+  // clock, so the first ~0.3s reads near-empty while the VO continues —
+  // a hiccup the eye catches mid-sentence. A room-colored veil now dissolves
+  // OUT over the first 240ms of every continuation seam (the same-plate
+  // grammar a live camera uses to re-settle between setups). Scene-change
+  // cuts keep their designed hard cut + punch; chapter cards and the final
+  // group are exempt. Pure function of gt — scrub-safe.
+  {
+    const prev = allGroups[groupIdx - 1];
+    const sameScene = prev !== undefined &&
+      tl.beats[prev.beatIdx]?.beat?.scene?.sceneKey === beat.beat.scene.sceneKey;
+    const isSlam = beat.beat.scene.type === 'bigText' || beat.beat.scene.type === 'stampCard';
+    const underCard = tl.chapterCards.some((c) => t >= c.startMs - 200 && t < c.endMs);
+    if (sameScene && !isSlam && !underCard && groupIdx > 0 && gt < 240) {
+      const vA = (1 - gt / 240) * 0.85;
+      ctx.save();
+      ctx.globalAlpha = vA;
+      ctx.fillStyle = PALETTE.bgTop;
+      ctx.fillRect(-80, -80, W + 160, H + 160);
+      ctx.restore();
+    }
+  }
   ctx.restore();
   // B9 RE-SPEC (Visual Quality Audit §3.2 — FURNITURE COLLISIONS): the
   // chapter room-rail is FIXED room architecture — it draws HERE, in
@@ -1860,6 +1909,14 @@ export function drawFrame(
     'magChips', 'pieChart', 'statCards', 'barsCompare', 'oddsSpread', 'dotGrid',
     'gasPump', 'recessionGauge', 'aiDatacenter', 'kDef', 'credibilityChips',
     'trioConverge', 'fundSplit', 'chartTwin', 'chartJourney',
+    // QC-1 (visual review): the remaining 2-row scenes owned the caption-band
+    // collision class — their reading plates (takeaway card 940, quote block
+    // 911) reached into the 2-row pill envelope (top 756-796). One-row
+    // captions film-wide (pill top 864) give every plate a fixed clearance
+    // line; the karaoke window keeps the same 7-word discipline as the
+    // other one-row scenes.
+    'takeaways', 'quoteCard', 'bigText', 'stampCard', 'commentPrompt',
+    'ownerWorker', 'paradoxResolve', 'recapSplit', 'divergeK',
   ]);
   const isOneRowScene = isHostScene || ONE_ROW_TYPES.has(beat.beat.scene.type);
   // R3 FIX (F1/U2a): the brand plate drew LAST and covered the karaoke
@@ -1891,7 +1948,12 @@ export function drawFrame(
     ctx.save();
     if (letterboxed) ctx.translate(lbOx, lbOy);
     ctx.scale(sx, sy);
-    drawCaptions(ctx, 1920, 1080, t, tl.captionLines, {
+    // CE-3 (visual review — THE CAPTION IN THE CLICK LANE): the end screen's
+    // only job is the WATCH NEXT click; karaoke pills kept ticking in the
+    // same bottom-center lane and competed with the CTA at the exact moment
+    // of decision. The end-screen beat now runs caption-free (its VO is the
+    // farewell; the last chapter's captions end with it).
+    if (beat.beat.scene.type !== 'endScreen') drawCaptions(ctx, 1920, 1080, t, tl.captionLines, {
       mode: opts.captions,
       maxRows: isOneRowScene ? 1 : 2,
       maxWords: isOneRowScene ? 7 : 8, // REPORT-T3: 7-word one-row windows cut the pill churn ~14%
